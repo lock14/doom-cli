@@ -432,13 +432,22 @@ func DiscoverAndExtractContext(
 	fmt.Fprintln(out)
 	switch {
 	case foundCount > 0:
-		fmt.Fprintf(out, "Extracted %d game file(s) into %s\n", foundCount, wadsDir)
+		noun := "files"
+		if foundCount == 1 {
+			noun = "file"
+		}
+		fmt.Fprintf(out, "Extracted %d game %s into %s\n", foundCount, noun, wadsDir)
 	case !force && existingCount > 0:
+		noun := "files"
+		if existingCount == 1 {
+			noun = "file"
+		}
 		fmt.Fprintf(
 			out,
 			"No new game files found to extract "+
-				"(%d existing file(s) already installed; pass --force to re-extract).\n",
+				"(%d existing %s already installed; pass --force to re-extract).\n",
 			existingCount,
+			noun,
 		)
 	default:
 		fmt.Fprintf(

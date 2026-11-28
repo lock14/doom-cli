@@ -51,7 +51,8 @@ Follow these rules whenever adding, modifying, linting, extracting, or launching
     (`heretic`, `hexen`, `strife`) must explicitly declare `"game"`, validated by `LintCatalog`.
 *   **Curated edition policy and taxonomy metadata**: Every `LayerCurated` preset in `catalog/preset.<id>.json` must
     declare `author`, `release-date`, `category`, `genre`, `difficulty`, `quality`, `links` (with `PrimaryURL()`
-    rendered as a clickable title in [README.md](../../README.md)), and a unique positive `sort` integer spaced by 10s.
+    rendered as a clickable title in [README.md](../../README.md)), and a unique positive `sort` integer spaced in
+    increments of 10.
     When an author releases a sanctioned compatibility update or rebalanced edition (such as *Going Down Turbo*
     (`gdturbo.wad`) for `mouldy`'s 2024 remaster of *Going Down*, or `Veddge`'s April 2025 update of *MyHouse.pk3* for
     GZDoom 4.14 and UZDoom), curate the definitive edition rather than keeping broken older mirrors, and route shorthand

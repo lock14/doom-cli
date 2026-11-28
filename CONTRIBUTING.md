@@ -44,7 +44,7 @@ All contributions must respect the core repository invariants:
     filesystem write.
 *   **Two-tier settings precedence and disk-as-state separation**: CLI settings (`theme`, `nerd-fonts`, `wads-dir`,
     `wads-dirs`, `bin-dir`, and `soundfonts-dir`) resolve in a strict two-tier hierarchy (`config` in `config.json`
-    takes precedence over platform `default` values), with `DOOM_CONFIG_DIR` as the sole application environment
+    takes precedence over platform `default` values), with `DOOM_CONFIG_DIR` as the sole app environment
     variable and zero global persistent flags or per-setting `DOOM_*` environment variables. Never store installed-game
     state in `config.json`; derive installed optional games (`heretic`, `hexen`, `strife`) directly from IWADs on disk
     via `Catalog.InstalledOptionalGames` (with explicit `--games` overrides on `doom setup`, `doom wads scan`, and
@@ -72,7 +72,7 @@ All contributions must respect the core repository invariants:
         `DisallowUnknownFields()` on entity and theme decoders, separating typed WAD `complevel` integers (`0..17` or
         `21`), per-engine `engine-args` maps, and universal `args` slices rather than scraping or stripping flag strings
         across engine families at runtime.
-    *   **Exact vs fuzzy lookup safety and soundtrack hygiene**: Read and launch commands (`doom <wad>`, `wads show`,
+    *   **Exact versus fuzzy lookup safety and soundtrack hygiene**: Read and launch commands (`doom <wad>`, `wads show`,
         `wads fetch`) use 4-tier `Catalog.Find`, whereas mutating or destructive commands (`wads set`, `reset`,
         `remove`, `uninstall`, and `engines set`, `reset`, `remove`) must use `Catalog.FindExact` or `FindEngine`
         without substring guessing. Enable optional `idkfa 2024.wad` by default only on presets using stock Doom or Doom
@@ -84,7 +84,7 @@ All contributions must respect the core repository invariants:
         `README.md` and surfaced alongside `Engine`, `Genre`, `Difficulty`, and `Quality` in `doom wads list`,
         `doom wads show`, and the interactive TUI preview pane and fuzzy filter). When a mapset has an author-sanctioned
         rebalanced or source-port compatibility edition (such as *Going Down Turbo* (`gdturbo.wad`), `mouldy`'s 2024
-        10th-anniversary remaster of *Going Down* (`gd.wad`), or `Veddge`'s April 2025 update of *MyHouse.pk3* for
+        tenth-anniversary remaster of *Going Down* (`gd.wad`), or `Veddge`'s April 2025 update of *MyHouse.pk3* for
         GZDoom 4.14 and UZDoom), curate the definitive edition rather than duplicating versions or keeping incompatible
         older mirrors, and route shorthand queries (`doom gd`, `doom going-down`) to the canonical preset via
         `NormalizePresetQuery`.
@@ -144,7 +144,7 @@ flowchart TD
     subgraph Engines ["Target Source Ports"]
         DSDA["DSDA-Doom\n(MBF21 / Vanilla / Demo-Accurate)"]
         UZDoom["UZDoom\n(ZScript / UDMF / ZMAPINFO / Raven)"]
-        CustomEngines["Custom Ports\n(Woof!, GZDoom, Crispy, etc.)"]
+        CustomEngines["Custom Ports\n(Woof!, GZDoom, Crispy Doom)"]
     end
 
     Setup -->|Auto-Discover| Steam
@@ -164,7 +164,7 @@ flowchart TD
 
 The repository features a unified, zero-dependency Go CLI (`doom`) that compiles to a single static binary:
 
-```
+```text
 doom-cli/
 ├── embed.go                # Single root embed.FS (catalog/*.json, configs/*/*.cfg, skills/doom-cli/SKILL.md)
 ├── catalog/                # One-entity-per-file curated catalog (engine.<id>.json, preset.<id>.json)
@@ -176,7 +176,7 @@ doom-cli/
 ├── cmd/doom/               # Command-line interface definitions using Cobra
 │   ├── main.go             # Entrypoint, root direct game launcher, path and catalog helpers
 │   ├── games.go            # Game-scope (--games), megawad (--wads), target list, and missing-arg hint helpers
-│   ├── wads.go             # 'doom wads' TUI browser (list, show, fetch, uninstall, scan, add, set, reset, remove, lint, build)
+│   ├── wads.go             # 'doom wads' TUI browser and subcommands (list, show, fetch, uninstall, scan, add, set)
 │   ├── engines.go          # 'doom engines' TUI manager (list, install, add, set, reset, remove, cfg)
 │   ├── config.go           # 'doom config' interactive TUI settings editor and subcommands (show, get, set, themes)
 │   ├── setup.go            # 'doom setup' turnkey installation workflow
@@ -285,7 +285,7 @@ Because user entities in `<ConfigDir>/catalog.d/preset.<id>.json` share the exac
      cp ~/.config/doom-cli/catalog.d/preset.my-mapset.json catalog/preset.my-mapset.json
      ```
      Then ensure `author`, `release-date`, `category`, `genre`, `difficulty`, `quality`, `links`, and a unique positive
-     `sort` integer (spaced by 10s in display order) are set.
+     `sort` integer (spaced in increments of 10 in display order) are set.
    - **IWAD separation and optional game metadata**: Do not include the base game IWAD in `files`. Omit `"game"` on
      Doom-family presets (inferred automatically from `iwad` as `"doom"`), and set `"game"` explicitly (`"heretic"`,
      `"hexen"`, `"strife"`) on non-Doom id Tech 1 presets.
@@ -324,7 +324,7 @@ Because user entities in `<ConfigDir>/catalog.d/preset.<id>.json` share the exac
        `TagDSDA`, and `TagUZDoom`.
      - **10% focused accent**: `BrandCap`, `BrandText`, `BrandBg`, `Prompt`, `CursorBar`, `CursorText`, and `Keycap`.
    - Ensure high contrast for readability across dark terminal backgrounds.
-3. Update the theme list in `README.md` and `llms.txt`.
+3. Update the built-in theme list in `README.md` and `.agents/rules/monospace-tui.md`.
 4. Test with:
    ```bash
    go run ./cmd/doom config themes
@@ -377,7 +377,9 @@ The repository includes a `Makefile` for developer verification and local builds
 | `make bench` | `go test -bench=. -benchmem ./...` | Runs performance benchmarks with allocation tracking |
 | `make lint` | `go vet && revive` | Performs static analysis via `go vet` and Revive |
 | `make format` | `gofmt -s -w .` | Simplifies and formats all Go source files |
-| `make tidy` | `go mod tidy && git diff` | Tidies and verifies `go.mod` and `go.sum` hygiene |
+| `make format-check` | `gofmt -s -l .` | Verifies Go source files are formatted without modifying files |
+| `make tidy` | `go mod verify && go mod download` | Verifies module checksums and downloads Go dependencies |
+| `make tidy-check` | `go mod verify && go mod tidy && git diff` | Verifies `go.mod` and `go.sum` are tidy with zero diff |
 | `make check` | Full test and lint pipeline | Runs formatting, tidy, linters, tests, and path invariant audit |
 | `make clean` | `rm -rf bin` | Cleans temporary build artifacts |
 | `make help` | Target list | Displays available developer targets |

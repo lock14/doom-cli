@@ -27,9 +27,11 @@ comments, commit messages, or pull request descriptions.
     column headers (capitalizing only the first word and proper nouns like `CLI`, `TUI`, `WAD`, `WADs`, `IWAD`, `PWAD`,
     `UZDoom`, `DSDA-Doom`, `Linux`, `macOS`, `Windows`, `JSON`, `ANSI`, `Nerd Fonts`, `README`, `Go`, `Makefile`, and
     `Git`), with no trailing punctuation.
-*   **No decorative symbols or arrows in prose**: Omit decorative emojis, GitHub emoji shortcodes, LaTeX math
-    expressions, ASCII arrows (`->`, `<-`, `<->`, `=>`), and inequality signs as prose connectors outside code blocks
-    and diagrams. Write plain English verbs ("maps to", "resolves to", "takes precedence over") instead.
+*   **No decorative symbols, abbreviations, or arrows in prose**: Omit decorative emojis, GitHub emoji shortcodes,
+    LaTeX math expressions, ASCII arrows (`->`, `<-`, `<->`, `=>`), Latin abbreviations (`e.g.`, `i.e.`, `etc.`,
+    `vs.`), optional plurals (`file(s)`), and symbolic prose connectors (`&`, `+`, and inequality signs) outside code
+    blocks and diagrams. Write plain English words ("for example", "such as", "that is", "and more", "versus", "and",
+    "maps to", "resolves to", "takes precedence over") instead.
 *   **No horizontal section dividers**: Never place horizontal rules (`---`) between sections; Markdown headings provide
     structural hierarchy (YAML frontmatter `---` at line 1 of `.agents/` and `skills/` files is permitted).
 *   **Clean punctuation and list discipline**: Never use italic parenthetical asides (`*(Note: ...)*`, `*(Tip: ...)*`,
@@ -49,11 +51,11 @@ comments, commit messages, or pull request descriptions.
     so interactive keybindings, CLI flags, and environment variables appear both conceptually in prose and tabularly in
     reference tables. Document only behavior verified against the current codebase (zero aspirational features), and
     never expose internal developer details or hidden maintainer commands (`doom wads build`, `doom engines cfg sync`).
-*   **Developer guide**: Dedicate `CONTRIBUTING.md` to human open-source contributors covering architecture, Makefile
+*   **Developer guide**: Dedicate `CONTRIBUTING.md` to human open source contributors covering architecture, Makefile
     targets, Go code style, how-to workflows, testing requirements, and pull request guidelines.
 *   **Agent constitution**: Keep [AGENTS.md](../../AGENTS.md) at the repository root (with zero `.agents/AGENTS.md`
-    copies or `CLAUDE.md` symlinks) as the universal always-on summary, delegating contributor rules and TUI workflows
-    to `.agents/rules/*.md` and `.agents/skills/*/SKILL.md` while keeping the player-facing CLI skill isolated at
+    copies or `CLAUDE.md` symlinks) as the universal always-on summary. Delegate contributor rules and TUI workflows
+    to `.agents/rules/*.md` and `.agents/skills/*/SKILL.md`, and keep the player-facing CLI skill isolated at
     [SKILL.md](../../skills/doom-cli/SKILL.md).
 *   **LLM summary**: Keep [llms.txt](../../llms.txt) synchronized whenever CLI commands, flags, environment variables,
     packages, or core invariants change.

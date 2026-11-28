@@ -58,7 +58,7 @@ func newWadsCmd() *cobra.Command {
 		Short: "Display detailed metadata, file resolution, and launch preview for a WAD preset",
 		Args: exactArgsWithHint(
 			1,
-			"specify a WAD preset to inspect (e.g. 'doom wads show eviternity'); "+
+			"specify a WAD preset to inspect (such as 'doom wads show eviternity'); "+
 				"run 'doom wads list --all' to see all presets",
 		),
 		RunE: runWadsShow,
@@ -71,10 +71,10 @@ func newWadsCmd() *cobra.Command {
 	)
 	fetchCmd := &cobra.Command{
 		Use:   "fetch <name[,name...]|all>",
-		Short: "Extract commercial IWADs from Steam/GOG and download community megawads",
+		Short: "Extract commercial IWADs from Steam and GOG and download community megawads",
 		Args: exactArgsWithHint(
 			1,
-			"specify a WAD preset to fetch (e.g. 'doom wads fetch eviternity'), "+
+			"specify a WAD preset to fetch (such as 'doom wads fetch eviternity'), "+
 				"or run 'doom wads fetch all' to download all curated megawads",
 		),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -201,7 +201,7 @@ func newWadsCmd() *cobra.Command {
 		Short: "Remove downloaded PWAD, PK3, DeHackEd, and README files for a WAD preset",
 		Args: exactArgsWithHint(
 			1,
-			"specify one or more WAD presets to uninstall (e.g. 'doom wads uninstall sunder'); "+
+			"specify one or more WAD presets to uninstall (such as 'doom wads uninstall sunder'); "+
 				"run 'doom wads list' to see installed presets",
 		),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -286,7 +286,7 @@ func newWadsCmd() *cobra.Command {
 		Short: "Add a custom WAD or preset to your personal catalog",
 		Args: exactArgsWithHint(
 			1,
-			"specify a name for the custom WAD preset (e.g. 'doom wads add \"My Map\" --files mymap.wad')",
+			"specify a name for the custom WAD preset (such as 'doom wads add \"My Map\" --files mymap.wad')",
 		),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := strings.TrimSpace(args[0])
@@ -362,7 +362,7 @@ func newWadsCmd() *cobra.Command {
 		Short: "Configure per-preset overrides (engine, iwad, extra args, extra files, excluded files)",
 		Args: exactArgsWithHint(
 			1,
-			"specify a WAD preset to configure (e.g. 'doom wads set sunlust -e uzdoom --args \"-skill 4\"')",
+			"specify a WAD preset to configure (such as 'doom wads set sunlust -e uzdoom --args \"-skill 4\"')",
 		),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := strings.TrimSpace(args[0])
@@ -478,7 +478,7 @@ func newWadsCmd() *cobra.Command {
 	resetCmd := &cobra.Command{
 		Use:   "reset <name>",
 		Short: "Clear custom launch overrides for a WAD preset",
-		Args:  exactArgsWithHint(1, "specify a WAD preset to reset (e.g. 'doom wads reset sunlust')"),
+		Args:  exactArgsWithHint(1, "specify a WAD preset to reset (such as 'doom wads reset sunlust')"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := strings.TrimSpace(args[0])
 			paths, _, cat, err := loadAppStateWithErr(cmdErr(cmd))
@@ -504,7 +504,7 @@ func newWadsCmd() *cobra.Command {
 		Short: "Remove a custom WAD preset from your personal catalog",
 		Args: exactArgsWithHint(
 			1,
-			"specify a custom WAD preset to remove (e.g. 'doom wads remove my-map'), "+
+			"specify a custom WAD preset to remove (such as 'doom wads remove my-map'), "+
 				"or use 'doom wads uninstall <name>' to delete downloaded WAD files",
 		),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -609,7 +609,7 @@ func bindWadCommonFlags(cmd *cobra.Command, f *wadOptionFlags, defaultEngine, de
 		&f.files, "files", nil, "Comma-separated list of PWAD and DeHackEd files",
 	)
 	cmd.Flags().StringVar(
-		&f.complevel, "complevel", "", "Boom/MBF compatibility level (e.g. 2, 3, 4, 9, 11, 21)",
+		&f.complevel, "complevel", "", "Boom or MBF compatibility level (such as 2, 3, 4, 9, 11, or 21)",
 	)
 	cmd.Flags().StringArrayVar(
 		&f.engineArgs,

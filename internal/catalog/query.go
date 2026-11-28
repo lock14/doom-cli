@@ -199,7 +199,7 @@ func presetInitialisms(p Preset) (exact []string, prefix []string) {
 	}
 	exact = append(exact, full.String())
 
-	// Episode shorthand (e.g. "Back to Saturn X: Episode 1" -> "btsx1" and series prefix "btsx")
+	// Episode shorthand (such as "Back to Saturn X: Episode 1" mapping to "btsx1" and series prefix "btsx")
 	if len(tokens) >= 3 && tokens[len(tokens)-2] == "episode" {
 		var epShort strings.Builder
 		for i, tok := range tokens {
@@ -223,7 +223,7 @@ func presetInitialisms(p Preset) (exact []string, prefix []string) {
 		}
 	}
 
-	// Edition suffix shorthand (e.g. "Going Down Turbo" -> "gd")
+	// Edition suffix shorthand (such as "Going Down Turbo" mapping to "gd")
 	if len(tokens) >= 3 && tokens[len(tokens)-1] == "turbo" {
 		var baseShort strings.Builder
 		for _, tok := range tokens[:len(tokens)-1] {
@@ -341,7 +341,7 @@ func (c *Catalog) findMatches(target string, allowFuzzy bool) []int {
 		return matches
 	}
 
-	// Tier 2c: Implicit "doom" prefix (e.g. "II", "ii", "2" -> "doom-ii"; "1", "i" -> "doom"; "zero" -> "doom-zero").
+	// Tier 2c: Implicit "doom" prefix ("II", "ii", "2" map to "doom-ii"; "1", "i" to "doom"; "zero" to "doom-zero").
 	doomNorm := "doom" + normTarget
 	doomRoman := "doom" + romanTarget
 	for i := range c.Presets {
@@ -361,7 +361,7 @@ func (c *Catalog) findMatches(target string, allowFuzzy bool) []int {
 		return matches
 	}
 
-	// Tier 2d: Multi-word initialisms / acronyms (e.g. "av", "aa", "btsx1", "btsx2", "nrftl", "sod", "lor", "gd").
+	// Tier 2d: Multi-word initialisms and acronyms (such as "av", "aa", "btsx1", "btsx2", "nrftl", "sod", "lor", "gd").
 	for i := range c.Presets {
 		exactInit, _ := presetInitialisms(c.Presets[i])
 		if sliceContainsAny(exactInit, normTarget, romanTarget) {
@@ -372,7 +372,7 @@ func (c *Catalog) findMatches(target string, allowFuzzy bool) []int {
 		return matches
 	}
 
-	// Tier 3: Whole-word token sequence or series-prefix initialism (e.g. "evilution", "revilution", "btsx").
+	// Tier 3: Whole-word token sequence or series-prefix initialism (such as "evilution", "revilution", "btsx").
 	queryTokens := tokenizePresetQuery(clean)
 	if len(queryTokens) > 0 && len(normTarget) >= 3 {
 		for i := range c.Presets {

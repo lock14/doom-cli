@@ -62,7 +62,7 @@ func parseEngineArgsFlags(entries []string) (map[string][]string, error) {
 		engKey = strings.TrimSpace(engKey)
 		if !ok || engKey == "" {
 			return nil, fmt.Errorf(
-				"invalid --engine-args %q (expected <engine>=<flags>, e.g. dsda-doom=\"-solonet\")",
+				"invalid --engine-args %q (expected <engine>=<flags>, such as dsda-doom=\"-solonet\")",
 				raw,
 			)
 		}

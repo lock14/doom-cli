@@ -114,7 +114,11 @@ func UninstallPreset(
 		return 0, nil
 	}
 
-	fmt.Fprintf(out, "✓ Uninstalled %s (%d file(s) removed)\n", p.Name, removed)
+	noun := "files"
+	if removed == 1 {
+		noun = "file"
+	}
+	fmt.Fprintf(out, "✓ Uninstalled %s (%d %s removed)\n", p.Name, removed, noun)
 	return removed, nil
 }
 

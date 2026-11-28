@@ -318,7 +318,7 @@ func TestConfigPreset_ExcludeFilesAndBaseAndOverride(t *testing.T) {
 			pSunlust.ArgsForEngine("uzdoom"))
 	}
 
-	// Verify default-disabled optional files (nostalgia) vs default-enabled (no-end-in-sight) and IncludeFiles toggle
+	// Verify default-disabled optional files (nostalgia) versus default-enabled (no-end-in-sight) and IncludeFiles.
 	pNEIS, err := mergedSunlustCat.FindExact("no-end-in-sight")
 	if err != nil || len(pNEIS.Files) != 3 || !pNEIS.Files[2].Optional || pNEIS.Files[2].Disabled {
 		t.Fatalf("expected no-end-in-sight to include default-enabled idkfa 2024.wad, got %+v (err=%v)", pNEIS, err)

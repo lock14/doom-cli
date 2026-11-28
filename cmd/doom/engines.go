@@ -104,7 +104,7 @@ func newEnginesCmd() *cobra.Command {
 		Short: "Register a custom Doom source port in catalog.d",
 		Args: exactArgsWithHint(
 			1,
-			"specify a name for the custom engine (e.g. 'doom engines add \"Woof!\" --binary woof --style boom')",
+			"specify a name for the custom engine (such as 'doom engines add \"Woof!\" --binary woof --style boom')",
 		),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := strings.TrimSpace(args[0])
@@ -179,7 +179,7 @@ func newEnginesCmd() *cobra.Command {
 		Short: "Configure binary path, arguments, or metadata overrides for an engine",
 		Args: exactArgsWithHint(
 			1,
-			"specify an engine to configure (e.g. 'doom engines set dsda-doom --args \"-complevel 21\"')",
+			"specify an engine to configure (such as 'doom engines set dsda-doom --args \"-complevel 21\"')",
 		),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := strings.TrimSpace(args[0])
@@ -253,7 +253,7 @@ func newEnginesCmd() *cobra.Command {
 	resetCmd := &cobra.Command{
 		Use:   "reset <name>",
 		Short: "Clear custom engine overrides for a source port",
-		Args:  exactArgsWithHint(1, "specify an engine to reset (e.g. 'doom engines reset dsda-doom')"),
+		Args:  exactArgsWithHint(1, "specify an engine to reset (such as 'doom engines reset dsda-doom')"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := strings.TrimSpace(args[0])
 			paths, _, cat, err := loadAppStateWithErr(cmdErr(cmd))
@@ -271,7 +271,7 @@ func newEnginesCmd() *cobra.Command {
 	removeCmd := &cobra.Command{
 		Use:   "remove <name>",
 		Short: "Remove a custom engine from user catalog",
-		Args:  exactArgsWithHint(1, "specify a custom engine to remove (e.g. 'doom engines remove woof')"),
+		Args:  exactArgsWithHint(1, "specify a custom engine to remove (such as 'doom engines remove woof')"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := strings.TrimSpace(args[0])
 			paths, _, cat, err := loadAppStateWithErr(cmdErr(cmd))

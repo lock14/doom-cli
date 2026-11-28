@@ -1,0 +1,47 @@
+# Project overrides for technical-writing deterministic verification (tw-lint).
+
+# Domain proper nouns recognized by sentence-case heading checks.
+vocab:
+  - ACS
+  - Bubble Tea
+  - CP437
+  - DeHackEd
+  - DECORATE
+  - Doom
+  - doom-cli
+  - DSDA-Doom
+  - FAQ
+  - FluidSynth
+  - Go
+  - ID24
+  - id Tech 1
+  - IWAD
+  - IWADs
+  - Lip Gloss
+  - MBF
+  - MBF21
+  - MIDI
+  - Nerd Fonts
+  - Nightdive
+  - OTEX
+  - PK3
+  - PWAD
+  - PWADs
+  - Software-Plus
+  - SoundFonts
+  - Steam
+  - UDMF
+  - UZDoom
+  - WAD
+  - WADs
+  - Zip Slip
+  - ZScript
+
+# Skip vendored upstream mono-tui v0.2.5 specification files during directory discovery.
+exclude:
+  - ".agents/skills/mono-tui-design/references/**"
+
+# Preserve verbatim upstream quotes verified by TestMonospaceTUIOverridesNotStale.
+verbatim_quote_prefixes:
+  - "**Original**:"
+  - "**Original:**"

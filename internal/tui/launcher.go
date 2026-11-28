@@ -466,7 +466,7 @@ func (m *model) applyFetchComplete(msg fetchCompleteMsg) {
 		return
 	}
 	if msg.steamErr != nil {
-		m.statusMsg = fmt.Sprintf("✗ Steam/GOG scan failed: %v", msg.steamErr)
+		m.statusMsg = fmt.Sprintf("✗ Steam and GOG scan failed: %v", msg.steamErr)
 		return
 	}
 	if m.dirIndex != nil && m.dirIndex.IsPresetInstalled(msg.preset) {

@@ -114,7 +114,7 @@ func (m *model) openLaunchOptions() tea.Cmd {
 
 	warpInput := textinput.New()
 	warpInput.Prompt = ""
-	warpInput.Placeholder = "e.g. 01 or 1 1"
+	warpInput.Placeholder = "01 or 1 1"
 	warpInput.PlaceholderStyle = m.styles.Placeholder
 	warpInput.CharLimit = 16
 	warpInput.Width = 20

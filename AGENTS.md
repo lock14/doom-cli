@@ -19,9 +19,9 @@
 Keep `AGENTS.md` as the single root entry point (do not create `.agents/AGENTS.md` or `CLAUDE.md` symlinks). Read the
 corresponding domain file before modifying its area:
 
-*   **Catalog and WAD curation**: [catalog-curation.md](.agents/rules/catalog-curation.md) covers `dsda-doom` vs
-    `uzdoom` engine pairing, the explicit `complevel` matrix, edition and taxonomy rules, canonical archive filenames vs
-    `files[].aliases`, DeHackEd ordering, and `idkfa 2024.wad` soundtrack hygiene.
+*   **Catalog and WAD curation**: [catalog-curation.md](.agents/rules/catalog-curation.md) covers `dsda-doom` versus
+    `uzdoom` engine pairing, the explicit `complevel` matrix, edition and taxonomy rules, canonical archive filenames
+    versus `files[].aliases`, DeHackEd ordering, and `idkfa 2024.wad` soundtrack hygiene.
 *   **Markdown and documentation**: [documentation-style.md](.agents/rules/documentation-style.md) covers typography
     (one format per span, sentence-case headings, zero decorative emojis, zero `---` dividers, zero ASCII arrows or `/`
     alternatives in prose), Diátaxis player-only `README.md` boundaries, and commit and PR formatting.
@@ -65,7 +65,7 @@ corresponding domain file before modifying its area:
 *   **Five-pillar CLI and unified launch synthesis**: Organize commands around `doom [wad] [flags]`, `doom wads`,
     `doom engines`, `doom config`, and `doom setup` (plus environment helpers `doom completion` and `doom skill`, which
     embeds player-only [SKILL.md](skills/doom-cli/SKILL.md) separately from contributor `.agents/skills/`), restricting
-    `DisableFlagParsing: true` + `UnknownFlags: true` strictly to root `doom` (zero `reflect` on unexported Cobra or
+    `DisableFlagParsing: true` and `UnknownFlags: true` strictly to root `doom` (zero `reflect` on unexported Cobra or
     pflag fields), enforcing `cobra.NoArgs` on non-positional commands and `exactArgsWithHint` on positional
     subcommands, and wiring `signal.NotifyContext` into `ExecuteContext`. `PrepareLaunch` (`filepath.Abs`
     canonicalization) and pure zero-I/O `FormatLaunchPreview` must share `resolveEngineConfig` and `buildEngineArgs`;
