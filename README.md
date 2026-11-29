@@ -114,8 +114,8 @@ go build -o $HOME/bin/doom.exe ./cmd/doom
 
 ## Automated setup (`doom setup`)
 
-Configure engines, templates, audio, and official Doom game files in a single step (with optional `--wads`, `--games`,
-`--from`, and `--force` flags):
+Configure engines, templates, audio, and official Doom game files in a single command. Customize the run with `--wads`,
+`--games`, `--from`, or `--force`:
 
 ```bash
 # Core 4-step setup (configs, engines, soundfont, and Steam or GOG Doom IWADs)
@@ -138,33 +138,33 @@ id Tech 1 games (`heretic`, `hexen`, `strife`) whose base IWAD is already presen
 2. **Installs source ports**: Downloads portable binaries for UZDoom and DSDA-Doom into your local binary path.
 3. **Deploys MIDI SoundFont**: Downloads and installs the Roland SC-55 SoundFont (`GeneralUser-GS.sf2`) for FluidSynth
    MIDI playback.
-4. **Extracts official game files**: Scans Steam (`steamapps/common` and Proton `compatdata`), GOG, GOG Galaxy, Xbox
-   (`XboxGames`), Epic, Heroic, Lutris, Bottles, CrossOver, Whisky, and Linux system WAD directories across drives (or
-   explicit `--from` directories) for *Doom* and *Doom II* (2024 rerelease), plus *Heretic*, *Hexen*, or *Strife* when
-   already installed or requested via `--games`, skipping filesystem walks when all target files are already installed
-   unless `--force` is passed, importing commercial IWADs and official expansions (prioritizing Nightdive `rerelease/`
-   widescreen IWADs over legacy `base/` files), and synthesizing the `idkfa 2024.wad` soundtrack from `extras.wad` into
-   your WADs directory.
+4. **Extracts official game files**: Imports commercial IWADs, official expansions, and the `idkfa 2024.wad` soundtrack
+   (synthesized from `extras.wad`) into your WADs directory.
+   - Searches Steam (`steamapps/common` and Proton `compatdata`), GOG, Xbox (`XboxGames`), and Epic libraries by default.
+     Also checks Linux compatibility wrappers (Heroic, Lutris, Bottles, CrossOver, Whisky) and explicit `--from`
+     directories.
+   - Targets *Doom* and *Doom II* (2024 rerelease) by default, plus *Heretic*, *Hexen*, or *Strife* when already
+     installed or requested via `--games`.
+   - Prioritizes Nightdive `rerelease/` widescreen IWADs over legacy `base/` files and skips filesystem walks once all
+     target files are installed unless `--force` is passed.
 
-Passing `--wads all` or `--wads <name[,name...]>` adds a fifth step that fetches and extracts SHA-256 verified community
-megawads (*Eviternity* and *Eviternity II*, *Back to Saturn X*, *Ancient Aliens*, *Doom Zero*, *Sunder*, *Sunlust*, and
-others) and DeHackEd patches from idgames, DSDA, and community mirrors (skipping presets whose base IWAD is missing
-during bulk downloads).
+Pass `--wads all` or `--wads <name[,name...]>` to add a fifth step that fetches SHA-256 verified community megawads and
+DeHackEd patches from idgames, DSDA, and community mirrors. Bulk runs skip presets whose base IWAD is missing.
 
 ## CLI command reference
 
-The `doom` CLI is organized around five primary commands (`doom [wad]`, `doom wads`, `doom engines`, `doom config`, and
-`doom setup`), plus `doom completion` for shell autocompletion and `doom skill` for AI agent integration. `doom [wad]`
-accepts preset IDs, unquoted multi-word WAD names (`doom Doom II`, `doom Ancient Aliens -skill 4`), Roman or Arabic
-numerals (`doom doom2`, `doom 2`, `doom sigil2`), WAD stems and filenames (`doom av`, `doom plutonia`,
-`doom sunlust.wad`), and multi-word acronyms (`doom btsx1`, `doom d2twid`, `doom nrftl`). Pass `-e` or `--engine` to
-override the source port, `--dry-run` to preview the resolved command without starting the game, or `-v` or `--version`
-to print build metadata; other engine flags and console commands (such as `-skill 4`, `-warp 15`, or `+map MAP01`) pass
-directly to the target source port engine. Preset browsers and listings (`doom wads` and `doom wads list`) show
-installed presets by default and accept `--all` to display the full curated catalog, while `doom setup`,
-`doom wads scan`, and `doom wads fetch` accept `--from <dir[,dir...]>` for custom search directories and
-`--games <list|all>` (on `doom setup`, `doom wads scan`, and `doom wads fetch all`) to include optional non-Doom games
-(`heretic`, `hexen`, `strife`):
+The `doom` CLI centers on five core commands (`doom [wad]`, `doom wads`, `doom engines`, `doom config`, and
+`doom setup`), plus `doom completion` for shell autocompletion and `doom skill` for AI agent integration.
+
+- **Flexible WAD lookup**: `doom [wad]` accepts preset IDs, unquoted titles (`doom Doom II`,
+  `doom Ancient Aliens -skill 4`), and Roman or Arabic numerals (`doom doom2`, `doom 2`, `doom sigil2`). It also
+  matches WAD filenames (`doom av`, `doom sunlust.wad`) and acronyms (`doom btsx1`, `doom d2twid`, `doom nrftl`).
+- **Direct launch flags**: Pass `-e` or `--engine` to override the source port, `--dry-run` to preview the command, or
+  `-v` or `--version` to print build metadata. Other flags (such as `-skill 4`, `-warp 15`, or `+map MAP01`) pass
+  directly to the target source port.
+- **Library scoping and discovery**: `doom wads` and `doom wads list` show installed presets by default and accept
+  `--all` for the full catalog. Use `--from <dir[,dir...]>` for custom search directories and `--games <list|all>` to
+  include *Heretic*, *Hexen*, or *Strife* during `doom setup`, `doom wads scan`, and `doom wads fetch`.
 
 ### Core commands
 
@@ -190,7 +190,7 @@ installed presets by default and accept `--all` to display the full curated cata
 | :--- | :--- |
 | `doom wads [--all]` | Opens the interactive TUI WAD browser (`--all` opens in full catalog mode) |
 | `doom wads list [--all]` | Lists installed presets by default, or all curated and custom presets with `--all` |
-| `doom wads show <name>` | Displays resolved game, engine, IWAD, PWADs, `Launch Cmd:` preview, sources, links, and status |
+| `doom wads show <name>` | Displays resolved game, engine, WAD files, `Launch Cmd:` preview, sources, and readiness status |
 | `doom wads fetch <name[,name...]\|all>` | Downloads community megawads or extracts Steam and GOG files for named presets or `all` |
 | `doom wads fetch <target> --games <list\|all>` | Scopes `doom wads fetch all` to include optional non-Doom games (`heretic`, `hexen`, `strife`, or `all`) |
 | `doom wads fetch <target> --from <dir[,dir...]>` | Scans custom game or storefront directories when extracting missing commercial IWADs |
@@ -289,24 +289,18 @@ interface powered by Bubble Tea:
 
 ![Interactive preset browser](assets/tui-presets.png)
 
-- **Installed library and catalog toggle**: Shows installed presets (plus custom user presets) by default so unowned
-  games and uninstalled megawads stay out of your way, automatically opens the full catalog (`Catalog (37 • 0 ready)`)
-  when zero presets are installed on a fresh setup, dims uninstalled presets in catalog mode, and switches between
-  `Installed` and `Catalog` views at any time with `F3` or `Ctrl+T` (or starts in catalog mode via `doom wads --all`).
-- **Fuzzy search**: Type characters to filter presets immediately by name, WAD filename, game (`doom`, `heretic`,
-  `hexen`, `strife`), engine, category, genre, difficulty, quality, compatibility (`MBF21`, `Boom`, `Vanilla`, `ID24`),
-  or readiness (`ready`, `installed`, `missing`), use `Home` and `End` to move the filter text cursor, use `↑`,
-  `Ctrl+P`, or `Ctrl+K` and `↓`, `Ctrl+N`, or `Ctrl+J` to move the selection cursor, page through the preset list with
-  `PgUp` or `Ctrl+U` and `PgDn` or `Ctrl+D`, and press `Enter` to launch the selected preset.
-- **Side-by-side preview pane**: Displays the required IWAD, PWAD file list, DeHackEd patches, launch arguments, genre,
-  difficulty, quality rating, optional non-Doom game badge (`[Optional Game]`), documentation link, and release
-  metadata.
+- **Installed library and catalog toggle**: Shows installed and custom presets by default so unowned games stay out of
+  your way. Automatically opens the full catalog (`Catalog (37 • 0 ready)`) on a fresh setup, dims uninstalled entries,
+  and switches views via `F3`, `Ctrl+T`, or `doom wads --all`.
+- **Fuzzy search**: Type to filter presets by name, filename, game, or engine. Queries also match genre, difficulty,
+  quality, compatibility (`MBF21` or `Boom`), and readiness (`ready` or `missing`).
+- **Side-by-side preview pane**: Shows required IWAD and PWAD files, DeHackEd patches, launch arguments, and
+  documentation links. Also displays genre, difficulty, quality rating, release metadata, and optional game badges.
 - **File readiness indicators**: Displays `[✓ Found]` when files resolve on disk, `[✗ Missing]` when required files are
   absent, `[Optional]` when enabled optional files are absent, and `[Disabled]` when optional files default to off.
-- **Launch options and preset configuration**: Press `Ctrl+O` or `F4` to configure target engine, skill level
-  (`-skill`), map warp (`-warp`), gameplay flags (`-pistolstart`, `-fast`, `-nomonsters`, `-respawn`, `-solonet`),
-  compatibility level (`-complevel`), optional WAD toggles (such as `idkfa 2024.wad`), and extra arguments with a live
-  command preview.
+- **Launch options and preset configuration**: Press `Ctrl+O` or `F4` to edit the target engine, skill (`-skill`), map
+  warp (`-warp`), and compatibility level (`-complevel`). Toggle gameplay flags (`-pistolstart`, `-fast`, `-nomonsters`,
+  `-respawn`, `-solonet`) and optional WADs with a live command preview.
 - **In-app configuration manager**: Press `Ctrl+G` or `F2` (or run `doom config` or `doom engines` directly) to open a
   3-tab configuration manager for CLI settings, engine overrides, and source port configuration deployment and diffs.
 - **In-app asset acquisition**: Press `Ctrl+F` to extract Steam and GOG IWADs or download community WADs for the
@@ -315,8 +309,7 @@ interface powered by Bubble Tea:
 - **In-app README viewer**: Press `Tab` or `Ctrl+R` on any preset to read its bundled idgames `.txt` documentation in a
   scrollable viewport with automatic CP437 box-drawing decoding.
 - **Contextual help**: Press `F1` or `Alt+?` from any view (or `?` on non-text fields and document or diff viewers) to
-  inspect context-aware keybindings and search tokens, scroll with viewport keys (`g`, `Home`, `G`, `End`), and close
-  help with `F1`, `Alt+?`, `?`, `Esc`, `q`, or `Q`.
+  inspect keybindings and search tokens. Scroll with standard viewport keys and close with `Esc`, `q`, or `F1`.
 - **Single-shot launch and readiness guard**: Launches the selected preset and exits when the game closes, or stays in
   the browser with an actionable prompt (`Ctrl+F`) if required WADs are missing, and exits cleanly with `Esc` or
   `Ctrl+C`. Configure color themes and Nerd Fonts badges via `doom config set theme <name>`,
@@ -326,7 +319,7 @@ interface powered by Bubble Tea:
 
 | Key | Action |
 | :--- | :--- |
-| Character keys | Filter presets by name, WAD filename, game, engine, category, genre, difficulty, quality, compatibility, or readiness |
+| Character keys | Filter presets by name, filename, game, engine, metadata, or readiness |
 | `Home` or `End` | Move text cursor to start or end of filter input |
 | `↑`, `Ctrl+P`, or `Ctrl+K` | Move selection up |
 | `↓`, `Ctrl+N`, or `Ctrl+J` | Move selection down |
@@ -343,13 +336,9 @@ interface powered by Bubble Tea:
 
 ### Launch options and preset configuration controls
 
-When configuring a preset via `Ctrl+O` or `F4`, move between fields with `↑`, `↓`, `Tab`, `Shift+Tab`, `Ctrl+P`,
-`Ctrl+N`, `Ctrl+K`, or `Ctrl+J` (Boom-only `-solonet` and `-complevel` rows are dimmed and skipped when a ZDoom-family
-engine is selected), cycle spin selectors (`Engine`, `Skill`, `Complevel`) with `←` and `→`, toggle checkboxes
-(`-pistolstart`, `-fast`, `-nomonsters`, `-respawn`, `-solonet`, and optional WADs) with `Space`, press `Enter` for an
-ephemeral one-shot launch, press `Ctrl+S` to save persistent overrides to `catalog.d/override.preset.<id>.json`, press
-`Ctrl+R` to reset overrides to catalog defaults, press `F1`, `Alt+?`, or `?` for help, or press `Esc` to return to the
-browser:
+Open the launch options dialog with `Ctrl+O` or `F4` to customize a preset before launching. Boom-only `-solonet` and
+`-complevel` rows dim and skip automatically when a ZDoom-family engine is active. Press `Enter` for a one-shot launch,
+or save persistent overrides to `catalog.d/override.preset.<id>.json` with `Ctrl+S`:
 
 | Key | Action |
 | :--- | :--- |
@@ -366,15 +355,9 @@ browser:
 
 ### Configuration manager controls
 
-When managing settings via `Ctrl+G` or `F2`, switch between `1. CLI Settings`, `2. Engine Overrides`, and
-`3. Port Configs` with `1`, `2`, `3`, `[`, or `]`. Move between fields with `↑`, `↓`, `Tab`, `Shift+Tab`, `Ctrl+P`,
-`Ctrl+N`, `Ctrl+K`, or `Ctrl+J`, cycle spin selectors (`Theme`, `Engine`, `Args Style`) or Tab 3 action buttons
-(`< View Diff >`, `< Deploy Configs >`, `< Save Personal Overrides >`) with `←` and `→`, and toggle checkboxes or run
-Tab 3 actions with `Space` or `Enter`. Save the active tab (or personal port overrides on Tab 3) atomically with
-`Ctrl+S`, reset engine or port overrides on Tab 2 and Tab 3 with `Ctrl+R`, press `F1`, `Alt+?`, or `?` for help, or
-press `Esc` to close and revert unsaved live theme and Nerd Fonts previews. Inside the Configuration Diff viewer on
-Tab 3, scroll with `↑`, `↓`, `PgUp`, `PgDn`, `g`, `Home`, `G`, or `End` and close the diff with `q`, `Q`, `Esc`, or
-`Enter`:
+Open the 3-tab configuration manager with `Ctrl+G` or `F2` to edit CLI settings, engine overrides, and source port
+configurations. Theme and Nerd Fonts changes preview live and revert automatically if you close with `Esc`. On Tab 3,
+inspect rendered configuration diffs, deploy updated templates, or save personal port overrides atomically:
 
 | Key | Action |
 | :--- | :--- |
@@ -395,10 +378,9 @@ Tab 3, scroll with `↑`, `↓`, `PgUp`, `PgDn`, `g`, `Home`, `G`, or `End` and 
 
 ![Built-in README viewer](assets/tui-readme.png)
 
-When viewing a preset's documentation via `Tab` or `Ctrl+R`, scroll line-by-line with `↑` or `k` and `↓` or `j`, page
-through with `PgUp`, `b`, `u`, `Ctrl+U`, `PgDn`, `f`, `d`, `Space`, or `Ctrl+D`, jump to the top or bottom with `g`,
-`Home`, `G`, or `End`, press `Enter` to launch the selected preset, press `F1`, `Alt+?`, or `?` for help, or press
-`Tab`, `Ctrl+R`, `Esc`, `q`, or `Q` to return to the preset list:
+Open a preset's bundled `.txt` documentation with `Tab` or `Ctrl+R` to read release notes, map lists, and credits
+without leaving the launcher. Navigate with standard pager or Vim-style keys, or press `Enter` to launch directly from
+the viewer:
 
 | Key | Action |
 | :--- | :--- |
@@ -500,8 +482,9 @@ user drop-in files in `<config-dir>/catalog.d/*.json`.
 
 ### Add custom engines
 
-Register any source port installed on your system (such as Woof!, Crispy Doom, GZDoom, or PrBoom+) with `--id`,
-`--binary`, `--style`, `--args`, `--prefix-args`, `--badge`, or `--description`:
+Register any installed source port (such as Woof!, Crispy Doom, GZDoom, or PrBoom+) via `doom engines add`. Configure
+identity and binary resolution with `--id`, `--binary`, `--style`, and `--description`. Customize launch defaults and
+TUI display with `--args`, `--prefix-args`, and `--badge`:
 
 ```bash
 # Add Woof! source port (Boom argument style with -file and -deh)
@@ -516,10 +499,9 @@ doom engines list
 
 ### Configure engine overrides
 
-Customize binary paths (`--binary`), argument styles (`--style`), early prefix arguments (`--prefix-args`), badges
-(`--badge`), display names (`--display-name`), or default flags (`--args`) for any built-in or custom engine
-(`catalog.d/override.engine.<id>.json`), or clear overrides with `doom engines reset`, without modifying
-curated engine definitions:
+Override any built-in or custom engine in `catalog.d/override.engine.<id>.json` without editing curated definitions.
+Update launch behavior with `--binary`, `--style`, `--prefix-args`, or `--args`. Customize TUI presentation with
+`--badge` or `--display-name`, or clear overrides with `doom engines reset`:
 
 ```bash
 # Override DSDA-Doom binary path and launcher badge
@@ -564,16 +546,15 @@ doom engines cfg diff
 doom engines cfg reset
 ```
 
-`doom engines cfg save` strips machine-specific display resolutions, refresh rates, and SoundFont paths so
-`<config-dir>/portcfg/dsda-doom.cfg` and `<config-dir>/portcfg/autoexec.cfg` stay portable across Linux, macOS, and
-Windows and can be committed directly to a personal dotfiles repository alongside `config.json`, `catalog.d/`, and
-`themes/`.
+`doom engines cfg save` strips machine-specific display resolutions, refresh rates, and SoundFont paths. The resulting
+`portcfg/dsda-doom.cfg` and `portcfg/autoexec.cfg` files stay portable across Linux, macOS, and Windows and commit
+cleanly alongside `config.json`, `catalog.d/`, and `themes/`.
 
 ### Add custom WADs and presets
 
-Add custom mapsets or community mods to your personal catalog (`catalog.d/preset.<id>.json`) with `--id`, `-e` or
-`--engine`, `--iwad`, `--files`, `--complevel`, `--engine-args`, `--args`, and `--description`. They integrate into
-`doom wads` fuzzy search and direct execution (`doom <wad>`):
+Add custom mapsets or mods to `catalog.d/preset.<id>.json` using `--id`, `-e` (`--engine`), `--iwad`, and `--files`.
+Attach optional `--complevel`, `--engine-args`, `--args`, and `--description` flags to integrate presets into
+`doom wads` fuzzy search and `doom <wad>` launching:
 
 ```bash
 # Add a custom mapset with required IWAD and PWADs
@@ -588,10 +569,9 @@ doom "KDiZD"
 
 ### Configure per-WAD launch options
 
-Customize engine (`-e` or `--engine`), compatibility level (`--complevel`), per-engine arguments (`--engine-args`),
-IWAD (`--iwad`), additional files (`--files`), enabled or excluded optional files (`--include-file` or `--exclude-file`),
-or universal launch arguments (`--args`) for any WAD (`catalog.d/override.preset.<id>.json`), or clear overrides with
-`doom wads reset`, without modifying repository defaults:
+Override any preset in `catalog.d/override.preset.<id>.json` without altering repository defaults. Change launch basics
+with `-e` (`--engine`), `--complevel`, `--iwad`, or `--files`. Tune flags via `--engine-args` and `--args`, toggle
+optional WADs via `--include-file` and `--exclude-file`, or clear overrides via `doom wads reset`:
 
 ```bash
 # Always launch Sunlust in Woof! with ultra-violence skill (inherits complevel 9 automatically)
@@ -788,12 +768,11 @@ The `doom` CLI uses standard, platform-idiomatic paths:
 > Commercial game files are not tracked in Git. This repository contains configuration files, launcher presets, and
 > automated fetch tools. You must provide your own legally acquired game files:
 >
-> - **Commercial IWADs and official expansions**: Acquire `DOOM.WAD`, `DOOM2.WAD`, `PLUTONIA.WAD`, and `TNT.WAD` (plus
->   optional `HERETIC.WAD`, `HEXEN.WAD`, and `STRIFE1.WAD`) from digital storefronts, and run `doom wads scan` (or
->   `doom wads scan --games all` to include *Heretic*, *Hexen*, and *Strife*, and `--from <dir>` for custom archive or
->   drive folders) to auto-discover and import commercial IWADs, official expansions (*Legacy of Rust*, *No Rest for the
->   Living*, *Master Levels*, *Sigil*, *Sigil II*, and `VOICES.WAD` for *Strife*), and the synthesized `idkfa 2024.wad`
->   soundtrack (extracted from `extras.wad`) directly from your Steam, GOG, Xbox, and Epic libraries:
+> - **Commercial IWADs and official expansions**: Acquire official Doom IWADs (`DOOM.WAD`, `DOOM2.WAD`, `PLUTONIA.WAD`,
+>   and `TNT.WAD`) plus optional *Heretic*, *Hexen*, and *Strife* IWADs from digital storefronts. Run `doom wads scan`
+>   (with `--games all` or `--from <dir>`) to import them from Steam, GOG, Xbox, and Epic. Scanning also imports
+>   official expansions (*Legacy of Rust*, *No Rest for the Living*, *Master Levels*, *Sigil*, and *Sigil II*). It
+>   imports `VOICES.WAD` and synthesizes `idkfa 2024.wad` from `extras.wad`:
 >   - *Doom* and *Doom II* (2024 rerelease): [Steam](https://store.steampowered.com/app/2280/DOOM_DOOM_II/) or
 >     [GOG](https://www.gog.com/en/game/doom_doom_ii)
 >   - *Heretic* and *Hexen*: [Steam](https://store.steampowered.com/app/3286930/Heretic__Hexen/) or
@@ -801,10 +780,9 @@ The `doom` CLI uses standard, platform-idiomatic paths:
 >   - *The Original Strife: Veteran Edition*:
 >     [Steam](https://store.steampowered.com/app/317040/The_Original_Strife_Veteran_Edition/) or
 >     [GOG](https://www.gog.com/en/game/strife_veteran_edition)
-> - **Community megawads and expansions**: Fetch *Ancient Aliens*, *Eviternity* and *Eviternity II*, *Back to Saturn X*,
->   *Sunlust*, *Sunder*, and other mapsets individually via `doom wads fetch <name>`, in bulk via `doom wads fetch all`,
->   or from the [Doomworld idgames archive](https://www.doomworld.com/idgames/), and remove installed PWAD files cleanly
->   with `doom wads uninstall <name>`.
+> - **Community megawads and expansions**: Download curated megawads individually via `doom wads fetch <name>`, in bulk
+>   via `doom wads fetch all`, or directly from the [Doomworld idgames archive](https://www.doomworld.com/idgames/).
+>   Remove installed PWAD files cleanly with `doom wads uninstall <name>`.
 
 ## Preconfigured presets
 
