@@ -30,8 +30,9 @@ body:
     id: proposal
     attributes:
       label: Proposed solution and implementation details
-      description: |
-        Describe the proposed CLI behavior, schema changes, or preset details (megawad title, engine choice, IWAD, PWAD load order, DeHackEd patch, and idgames download URL).
+      description: >-
+        Describe the proposed CLI behavior, schema changes, or preset details (megawad title, engine choice, IWAD, PWAD
+        load order, DeHackEd patch, and idgames download URL).
       placeholder: |
         Preset name: ...
         Engine: dsda-doom or uzdoom

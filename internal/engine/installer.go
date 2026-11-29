@@ -369,7 +369,7 @@ func (ins *Installer) extractZipBinary(zipPath, targetName, dest string) error {
 	}
 	_ = os.Chmod(cleanDest, 0o755)
 
-	// Also extract companion files (.wad, .pk3, dlls, soundfonts, etc.)
+	// Also extract companion files such as .wad, .pk3, shared libraries, and soundfonts.
 	binSlash := zipEntrySlashName(binMatch)
 	binParent := path.Dir(binSlash)
 	for _, zf := range zr.File {

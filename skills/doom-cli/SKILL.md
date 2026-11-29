@@ -39,7 +39,7 @@ doom setup
 # Include community megawads and optional non-Doom id Tech 1 games during setup
 doom setup --wads eviternity-ii,ancient-aliens --games heretic,hexen
 
-# List installed presets vs all 37 curated presets (including uninstalled WADs and optional games)
+# List installed presets versus all 37 curated presets (including uninstalled WADs and optional games)
 doom wads list
 doom wads list --all
 
@@ -63,7 +63,7 @@ doom wads fetch all
     (`steamapps/common` and Proton `compatdata`), GOG, GOG Galaxy, Xbox (`XboxGames`), Epic, Heroic, Lutris, Bottles,
     CrossOver, Whisky, and Linux system WAD folders. Pass `--from <dir[,dir...]>` to import commercial IWADs from an
     external drive, network share, or custom archive folder.
-*   **Uninstalling files vs removing presets**: `doom wads uninstall <id[,id...]>` deletes downloaded PWAD, PK3,
+*   **Uninstalling files versus removing presets**: `doom wads uninstall <id[,id...]>` deletes downloaded PWAD, PK3,
     DeHackEd, and `.txt` files from primary `wads-dir` while protecting base IWADs, shared `idkfa 2024.wad` and
     `VOICES.WAD`, and secondary read-only `wads-dirs`. `doom wads remove <id>` deletes a custom
     `catalog.d/preset.<id>.json` definition (curated presets cannot be removed), and `doom wads reset <id>` clears
@@ -100,7 +100,7 @@ doom wads fetch all
         use `--complevel <N>` for Boom compatibility (`default` or `none` on `doom wads set`), repeatable
         `--engine-args <engine>=<flags>` for port-specific options (`--engine-args dsda-doom="-pistolstart -solonet"`),
         and `--args "<flags>"` for universal flags (`-skill 4`, `-warp 15`, `-fast`, `-nomonsters`, `-respawn`).
-    *   Enable or disable optional WADs such as `idkfa 2024.wad` per preset via `--include-file "idkfa 2024.wad"` or
+    *   Include or exclude optional WADs such as `idkfa 2024.wad` per preset via `--include-file "idkfa 2024.wad"` or
         `--exclude-file "idkfa 2024.wad"`.
 
 ```bash
@@ -120,7 +120,7 @@ doom sunlust --dry-run
     extra WAD directories), `bin-dir`, and `soundfonts-dir`. Capture personal in-game keybinds and tweaks into
     `<config-dir>/portcfg/` via `doom engines cfg save [engine|all]` (or clear them with `doom engines cfg reset`) so
     they survive `doom engines cfg install` and `--force` upgrades and stay portable in dotfiles. `DOOM_CONFIG_DIR` is
-    the sole application environment variable; do not invent `DOOM_*` directory variables or global `--config` flags.
+    the sole app environment variable; do not invent `DOOM_*` directory variables or global `--config` flags.
 *   **Common fixes**: Resolve missing commercial IWADs with `doom wads scan`, `doom wads scan --from <dir>`, or
     `doom config set wads-dir <path>`; resolve missing engine binaries or silent FluidSynth MIDI with
     `doom engines install`; re-detect monitor resolution and refresh rate in port configurations with

@@ -294,8 +294,9 @@ func DiscoverAndExtractContext(
 			fmt.Fprintf(out, "Target WADs directory: %s\n\n", wadsDir)
 			fmt.Fprintf(
 				out,
-				"All %d target game file(s) are already installed (pass --force to re-extract).\n",
+				"All %d target game %s are already installed (pass --force to re-extract).\n",
 				existingCount,
+				fileNoun(existingCount),
 			)
 			return 0, nil
 		}
@@ -432,13 +433,14 @@ func DiscoverAndExtractContext(
 	fmt.Fprintln(out)
 	switch {
 	case foundCount > 0:
-		fmt.Fprintf(out, "Extracted %d game file(s) into %s\n", foundCount, wadsDir)
+		fmt.Fprintf(out, "Extracted %d game %s into %s\n", foundCount, fileNoun(foundCount), wadsDir)
 	case !force && existingCount > 0:
 		fmt.Fprintf(
 			out,
 			"No new game files found to extract "+
-				"(%d existing file(s) already installed; pass --force to re-extract).\n",
+				"(%d existing %s already installed; pass --force to re-extract).\n",
 			existingCount,
+			fileNoun(existingCount),
 		)
 	default:
 		fmt.Fprintf(
@@ -449,6 +451,13 @@ func DiscoverAndExtractContext(
 	}
 
 	return foundCount, nil
+}
+
+func fileNoun(count int) string {
+	if count == 1 {
+		return "file"
+	}
+	return "files"
 }
 
 func copyFile(src, dst string) error {

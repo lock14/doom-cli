@@ -87,11 +87,14 @@ doom wads
 
 Settings resolve in two-tier precedence order (`config.json` takes precedence over platform defaults):
 
-- Subcommand flags: `--engine` (`-e`) and `--dry-run` on root `doom`; `--all` on `doom wads` and `doom wads list`;
-  `--engine` (`-e`), `--complevel`, `--engine-args`, `--files`, `--args`, and `--iwad` on `doom wads add` and
-  `doom wads set` (plus `--include-file` and `--exclude-file` on `doom wads set`); `--games` and `--from` on
-  `doom setup`, `doom wads scan`, and `doom wads fetch`; `--wads` on `doom setup`; `--force` on `doom setup`,
-  `doom wads fetch`, `doom wads scan`, and `doom engines install`.
+- Subcommand flags: `--engine` (`-e`), `--dry-run`, and `--version` (`-v`) on root `doom`; `--all` on `doom wads` and
+  `doom wads list`; `--id`, `--engine` (`-e`), `--complevel`, `--engine-args`, `--files`, `--args`, `--iwad`, and
+  `--description` on `doom wads add` and `doom wads set` (plus `--include-file` and `--exclude-file` on
+  `doom wads set`); `--id`, `--binary`, `--style`, `--args`, `--prefix-args`, `--badge`, `--display-name`, and
+  `--description` on `doom engines add` and `doom engines set`; `--games` and `--from` on `doom setup`,
+  `doom wads scan`, and `doom wads fetch`; `--wads` on `doom setup`; `--dir` on `doom skill install` and
+  `doom skill uninstall`; and `--force` on `doom setup`, `doom wads fetch`, `doom wads scan`, `doom engines install`,
+  and `doom skill install`.
 - Environment variables: `DOOM_CONFIG_DIR` overrides the `doom-cli` configuration directory (which holds `config.json`,
   `catalog.d/`, `portcfg/`, and `themes/`), alongside standard OS directory variables (`XDG_CONFIG_HOME`,
   `XDG_DATA_HOME`, `HOME`, `LOCALAPPDATA`, `USERPROFILE`).
@@ -146,7 +149,7 @@ Settings resolve in two-tier precedence order (`config.json` takes precedence ov
   builder, and serializer (`wadfmt.go`).
 - `.agents/`: Glob-scoped domain rules (`.agents/rules/catalog-curation.md`, `.agents/rules/documentation-style.md`,
   `.agents/rules/monospace-tui.md`) and `mono-tui v0.2.5` design and audit skills (`.agents/skills/mono-tui-design/`,
-  `.agents/skills/mono-tui-audit/`).
+  `.agents/skills/mono-tui-audit/`), paired with `.tw-lint.yaml` for repository documentation linting.
 
 ## Key design invariants
 

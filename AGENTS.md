@@ -3,12 +3,12 @@
 ## Commands and workflow
 
 *   **Verify before completion**: Run `make format-check`, `make tidy-check`, `make lint`, `make check` (`go vet`,
-    `revive`, `go test -v -race -shuffle=on ./...`, parity, and personal-path checks), and `govulncheck ./...` (when
-    installed).
+    `revive`, `go test -v -race -shuffle=on ./...`, CLI and catalog doc parity, personal-path checks, and optional
+    `tw-lint docs .`), `make docs-lint`, and `govulncheck ./...` (when installed).
 *   **Catalog and template maintenance**: Run `go run ./cmd/doom wads build` to regenerate the `README.md` preset table
-    after editing `catalog/*.json`, and `go run ./cmd/doom wads lint` to validate catalog schemas, digests,
-    documentation, frontmatter, and package boundaries (`doom wads build` and `doom engines cfg sync` are hidden
-    maintainer commands with `Hidden: true`).
+    after editing `catalog/*.json`, and `make docs-lint` (`go run ./cmd/doom wads lint` plus optional `tw-lint` using
+    `.tw-lint.yaml`) to validate catalog schemas, digests, documentation, frontmatter, and package boundaries
+    (`doom wads build` and `doom engines cfg sync` are hidden maintainer commands with `Hidden: true`).
 *   **PR and learning hygiene**: Follow imperative Chris Beams commit rules, verify `git diff` introduces zero personal
     paths, complete `.github/PULL_REQUEST_TEMPLATE.md`, update PR descriptions via `gh pr edit` on follow-up commits,
     synchronize `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, `.agents/`, `skills/`, and `llms.txt` in the same PR, and
@@ -19,12 +19,13 @@
 Keep `AGENTS.md` as the single root entry point (do not create `.agents/AGENTS.md` or `CLAUDE.md` symlinks). Read the
 corresponding domain file before modifying its area:
 
-*   **Catalog and WAD curation**: [catalog-curation.md](.agents/rules/catalog-curation.md) covers `dsda-doom` vs
-    `uzdoom` engine pairing, the explicit `complevel` matrix, edition and taxonomy rules, canonical archive filenames vs
-    `files[].aliases`, DeHackEd ordering, and `idkfa 2024.wad` soundtrack hygiene.
-*   **Markdown and documentation**: [documentation-style.md](.agents/rules/documentation-style.md) covers typography
-    (one format per span, sentence-case headings, zero decorative emojis, zero `---` dividers, zero ASCII arrows or `/`
-    alternatives in prose), Diátaxis player-only `README.md` boundaries, and commit and PR formatting.
+*   **Catalog and WAD curation**: [catalog-curation.md](.agents/rules/catalog-curation.md) covers `dsda-doom` versus
+    `uzdoom` engine pairing, the explicit `complevel` matrix, edition and taxonomy rules, canonical archive filenames
+    versus `files[].aliases`, DeHackEd ordering, and `idkfa 2024.wad` soundtrack hygiene.
+*   **Markdown and documentation**: [documentation-style.md](.agents/rules/documentation-style.md) defines `doom-cli`
+    surface boundaries, player-only `README.md` rules, code-to-doc parity checks, and `.tw-lint.yaml` integration with
+    the `technical-writing` skill from [lock14/agent-skills](https://github.com/lock14/agent-skills) plus a standalone
+    fallback baseline.
 *   **Terminal UI**: [monospace-tui.md](.agents/rules/monospace-tui.md),
     [mono-tui-design](.agents/skills/mono-tui-design/SKILL.md), and
     [mono-tui-audit](.agents/skills/mono-tui-audit/SKILL.md) cover `mono-tui v0.2.5` overrides, `80x24` and `90`-column
@@ -65,7 +66,7 @@ corresponding domain file before modifying its area:
 *   **Five-pillar CLI and unified launch synthesis**: Organize commands around `doom [wad] [flags]`, `doom wads`,
     `doom engines`, `doom config`, and `doom setup` (plus environment helpers `doom completion` and `doom skill`, which
     embeds player-only [SKILL.md](skills/doom-cli/SKILL.md) separately from contributor `.agents/skills/`), restricting
-    `DisableFlagParsing: true` + `UnknownFlags: true` strictly to root `doom` (zero `reflect` on unexported Cobra or
+    `DisableFlagParsing: true` and `UnknownFlags: true` strictly to root `doom` (zero `reflect` on unexported Cobra or
     pflag fields), enforcing `cobra.NoArgs` on non-positional commands and `exactArgsWithHint` on positional
     subcommands, and wiring `signal.NotifyContext` into `ExecuteContext`. `PrepareLaunch` (`filepath.Abs`
     canonicalization) and pure zero-I/O `FormatLaunchPreview` must share `resolveEngineConfig` and `buildEngineArgs`;

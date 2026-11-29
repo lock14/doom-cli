@@ -25,7 +25,8 @@ body:
     id: environment
     attributes:
       label: Operating system and architecture
-      description: Operating system and CPU architecture (such as Ubuntu 24.04 amd64, macOS Sonoma arm64, or Windows 11 x64).
+      description: >-
+        Operating system and CPU architecture (such as Ubuntu 24.04 amd64, macOS Sonoma arm64, or Windows 11 x64).
       placeholder: Linux x86_64
     validations:
       required: true

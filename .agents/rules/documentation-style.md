@@ -1,68 +1,66 @@
 ---
 trigger: glob
-description: "Technical writing, Markdown typography, surface boundaries, commit, and pull request standards."
-globs: "**/*.md, llms.txt, .github/**/*"
+description: "Repository documentation contracts, technical-writing skill integration, and parity verification."
+globs: "**/*.md, llms.txt, .github/**/*, .tw-lint.yaml"
 ---
 
-# Technical writing, typography, and documentation rules
+# Documentation contracts and technical writing synergy
 
-Follow these standards whenever editing Markdown documentation (`README.md`, `CONTRIBUTING.md`, `AGENTS.md`,
+Follow these repository contracts whenever editing Markdown documentation (`README.md`, `CONTRIBUTING.md`, `AGENTS.md`,
 `SECURITY.md`, `.agents/**/*.md`, `skills/**/*.md`), `llms.txt`, GitHub templates and workflows (`.github/**/*`), Go
 comments, commit messages, or pull request descriptions.
 
-## Typography and formatting restraint
+## Technical writing skill and deterministic linting
 
-*   **One format per span**: Never combine bold, italics, code font, or hyperlinks on the same text (no bolded code
-    spans such as ``**`flag`**`` or ``**Heading `key`**:``, no bolded links, and no bold-italics). Enforced mechanically
-    by `findStackedFormatting` in `internal/repolint/lint_docs.go`.
-*   **Strict role separation**:
-    *   **Code font**: Use backticks strictly for literal code, CLI commands, flags, file paths, configuration keys, and
-        keyboard shortcuts. Keep sentence punctuation outside backticks.
-    *   **Bold**: Use bold (`**...**`) only for UI labels and run-in list headings followed by a colon (`:`). Never use
-        a dash after a run-in heading, never bold first-column table cells in `README.md` or `CONTRIBUTING.md`, and
-        never use bold for mid-sentence emphasis or whole clauses.
-    *   **Italics**: Use italics (`_..._` or `*...*`) only when introducing a term on first use or for titles of
-        standalone works (such as game and megawad titles in prose).
-*   **Sentence-case headings and table headers**: Use sentence case for all document titles, section headings, and table
-    column headers (capitalizing only the first word and proper nouns like `CLI`, `TUI`, `WAD`, `WADs`, `IWAD`, `PWAD`,
-    `UZDoom`, `DSDA-Doom`, `Linux`, `macOS`, `Windows`, `JSON`, `ANSI`, `Nerd Fonts`, `README`, `Go`, `Makefile`, and
-    `Git`), with no trailing punctuation.
-*   **No decorative symbols or arrows in prose**: Omit decorative emojis, GitHub emoji shortcodes, LaTeX math
-    expressions, ASCII arrows (`->`, `<-`, `<->`, `=>`), and inequality signs as prose connectors outside code blocks
-    and diagrams. Write plain English verbs ("maps to", "resolves to", "takes precedence over") instead.
-*   **No horizontal section dividers**: Never place horizontal rules (`---`) between sections; Markdown headings provide
-    structural hierarchy (YAML frontmatter `---` at line 1 of `.agents/` and `skills/` files is permitted).
-*   **Clean punctuation and list discipline**: Never use italic parenthetical asides (`*(Note: ...)*`, `*(Tip: ...)*`,
-    `*(Alternatively ...)*`); state details as normal sentences or table entries. Do not use slashes (`/`) in prose to
-    join alternatives (write "or" or "and" instead), reserving `/` for file paths, URLs, and literal commands or keys.
-*   **Maximum line length (120 columns)**: Wrap prose, list items, and code snippets within 120 columns (excluding wide
-    generated Markdown table rows in `README.md` and verbatim `- **Original**:` specification quotes in
-    [monospace-tui.md](monospace-tui.md)).
-*   **Validated JSON blocks and links**: Every ```json fenced block in `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, and
-    `.agents/` must be valid JSON (and `"kind"` entity examples must pass `catalog.DecodeEntity`), and every relative
-    file link and `#anchor` slug must resolve on disk.
+*   **Delegate general writing rules**: When the `technical-writing` skill from
+    [lock14/agent-skills](https://github.com/lock14/agent-skills) is available, use it as the primary authority for
+    Diátaxis structure, dual representation, non-accretion edits, typography, Vale diction, Git commit formatting, and
+    pull request descriptions.
+*   **Project configuration** ([.tw-lint.yaml](../../.tw-lint.yaml)): Keep domain proper nouns (`vocab`), vendored
+    upstream spec exclusions (`.agents/skills/mono-tui-design/references/**`), and verbatim quote prefixes centralized
+    in `.tw-lint.yaml` rather than duplicating linter rules in prose.
+*   **Verification commands**: Run `make docs-lint` (which executes `go run ./cmd/doom wads lint` and runs
+    `tw-lint docs .` whenever `tw-lint` is available on `PATH` or via `TW_LINT`) and `make check` before finishing.
+    Validate commit messages with `tw-lint commit` and pull requests with `tw-lint pr` when `tw-lint` is installed.
 
-## Documentation roles, boundaries, and surface standards
+## Standalone baseline for contributors without the skill
 
-*   **Player reference**: Reserve `README.md` strictly for players and end-users of the `doom` CLI. Follow Diátaxis
-    structure (concise summary, quick start, task guides, reference tables, and troubleshooting) and dual representation
-    so interactive keybindings, CLI flags, and environment variables appear both conceptually in prose and tabularly in
-    reference tables. Document only behavior verified against the current codebase (zero aspirational features), and
-    never expose internal developer details or hidden maintainer commands (`doom wads build`, `doom engines cfg sync`).
-*   **Developer guide**: Dedicate `CONTRIBUTING.md` to human open-source contributors covering architecture, Makefile
-    targets, Go code style, how-to workflows, testing requirements, and pull request guidelines.
-*   **Agent constitution**: Keep [AGENTS.md](../../AGENTS.md) at the repository root (with zero `.agents/AGENTS.md`
-    copies or `CLAUDE.md` symlinks) as the universal always-on summary, delegating contributor rules and TUI workflows
-    to `.agents/rules/*.md` and `.agents/skills/*/SKILL.md` while keeping the player-facing CLI skill isolated at
-    [SKILL.md](../../skills/doom-cli/SKILL.md).
-*   **LLM summary**: Keep [llms.txt](../../llms.txt) synchronized whenever CLI commands, flags, environment variables,
-    packages, or core invariants change.
-*   **Pull request descriptions**: Follow the Google CL Description style using
-    [PULL_REQUEST_TEMPLATE.md](../../.github/PULL_REQUEST_TEMPLATE.md): standalone imperative title, summary explaining
-    "why" before "what" grouped by subsystem, and completed checklists without decorative emojis. Proactively update the
-    PR body via `gh pr edit` whenever follow-up commits refine the changeset.
-*   **Issues, comments, and commits**: Frame bug reports around environment, numbered reproduction steps, expected
-    behavior, and actual behavior with logs; frame feature requests around the user problem before proposing CLI or
-    schema syntax. Start every exported Go doc comment with the symbol name, focus inline comments on "why" rather than
-    "what", prefix non-blocking review polish with `Nit:`, and follow Chris Beams' commit rules (imperative subject of
-    50 characters or fewer, hard cap 72, no trailing period, blank line, and 72-column wrapped body).
+External contributors and agents operating without the global `technical-writing` skill must preserve these core rules
+enforced by `internal/repolint/lint_docs.go` and `.tw-lint.yaml`:
+
+*   **One format per span and role discipline**: Never stack bold, italics, inline code, or links on the same span.
+    Reserve backticks for literal code, commands, flags, paths, keys, and shortcuts; reserve `**...**` for UI labels
+    and run-in list headings followed by a colon (`:`), never bolding first-column table cells in `README.md` or
+    `CONTRIBUTING.md`; and reserve `*...*` for first-use terms and standalone game or megawad titles.
+*   **Clean structure and 120-column wrapping**: Use sentence-case headings and table headers with no trailing
+    punctuation, omit horizontal rules (`---`), wrap prose and code within 120 columns (excluding generated
+    `README.md` preset tables and single-line `**Original**:` upstream quotes in [monospace-tui.md](monospace-tui.md)
+    guarded by `<!-- markdownlint-disable-next-line MD013 -->`), and ensure all relative links, `#anchor` slugs, and
+    fenced JSON blocks resolve and parse cleanly.
+*   **Plain prose diction**: Omit decorative emojis, GitHub emoji shortcodes, ASCII arrows, italic parenthetical
+    asides, optional plurals (`file(s)`), Latin abbreviations (`e.g.`, `i.e.`, `etc.`, `vs.`), and prose slashes (`/`),
+    `&`, or `+` connectors.
+*   **Code comments, commits, and pull requests**: Start exported Go doc comments with the symbol name, explain "why"
+    in inline comments, prefix non-blocking review polish with `Nit:`, follow Chris Beams' imperative 50/72 commit
+    rules, and complete [PULL_REQUEST_TEMPLATE.md](../../.github/PULL_REQUEST_TEMPLATE.md) in Google CL style (open
+    `## Summary` with one or two concise sentences, put itemized gaps or changes into short unwrapped bullets rather
+    than comma-chained paragraphs, and update the PR body via `gh pr edit` on follow-up commits).
+
+## Repository surface boundaries and domain parity
+
+*   **Player reference** (`README.md`): Reserve [README.md](../../README.md) strictly for players and end-users of the
+    `doom` CLI. Enforce dual representation (both workflow prose and multi-column reference tables) for all public CLI
+    commands, flags, `config.json` keys, environment variables, and TUI keybindings, document only code-verified
+    behavior, and never expose hidden maintainer commands (`doom wads build`, `doom engines cfg sync`). Verified
+    mechanically by `cmd/doom/doc_parity_test.go`, `internal/repolint`, and `internal/tui/theme_test.go`.
+*   **Contributor guide**: Dedicate [CONTRIBUTING.md](../../CONTRIBUTING.md) to human open source contributors covering
+    architecture, `Makefile` targets, Go style, developer recipes, testing conventions, and pull request checklists.
+*   **Agent constitution and skills**: Keep [AGENTS.md](../../AGENTS.md) at the repository root (under 150 lines, with
+    zero `.agents/AGENTS.md` copies or `CLAUDE.md` symlinks). Delegate domain rules to `.agents/rules/*.md` (under
+    24,000 bytes each with valid YAML frontmatter) and contributor TUI workflows to `.agents/skills/*/SKILL.md`, while
+    keeping the embedded player-facing skill isolated at [SKILL.md](../../skills/doom-cli/SKILL.md).
+*   **Synchronized surfaces and validated snippets**: Whenever catalog presets, CLI commands, flags, config keys,
+    themes, build targets, or core invariants change, update `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, `.agents/`,
+    `skills/doom-cli/SKILL.md`, and [llms.txt](../../llms.txt) in the same PR. Regenerate the `README.md` preset table
+    via `go run ./cmd/doom wads build`; `"kind"` JSON examples must decode via `catalog.DecodeEntity`, and the
+    `README.md` custom theme example must decode via `tui.CustomThemeFile`.

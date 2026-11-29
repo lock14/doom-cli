@@ -79,7 +79,7 @@ Use this skill when auditing or reviewing `internal/tui/`, `cmd/doom/wads.go`, `
 
 Group findings by severity:
 
-* **Blocking violations**: Rules broken in `monospace-tui.md`, `standard.md`, or `rendering.md` with file path, line
-  range, section reference, and concrete fix.
+* **Blocking violations**: Rules broken in `monospace-tui.md`, `standard.md`, or `rendering.md` with path, line range,
+  section reference, and concrete fix.
 * **Non-blocking polish**: Minor layout, readability, or test coverage improvements prefixed with `Nit:`.
 * **Verified compliant areas**: Summary of audited checks that passed.

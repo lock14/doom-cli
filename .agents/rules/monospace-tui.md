@@ -56,6 +56,7 @@ The `doom wads`, `doom engines`, and `doom config` interactive TUI views (`inter
 
 ### [OVERRIDE] §6.1 single-line rounded Lipgloss borders across panes
 
+<!-- markdownlint-disable-next-line MD013 -->
 *   **Original**: Applications MUST NOT use double-line borders for Level 0–2 elements. Applications MUST NOT use single-line borders for Level 3–4 elements.
 *   **Project rule**: Non-overlapping Level 1 split and expanded panes (`Presets`, `Preset Details`, `README Viewer`,
     `Launch Options — <Name>`, `Doom CLI & Engine Configuration`, `Configuration Diff`, and `Keybindings & Features`)
@@ -81,6 +82,7 @@ The `doom wads`, `doom engines`, and `doom config` interactive TUI views (`inter
 
 ### [OVERRIDE] §6.6 rounded corners for interactive launcher panes
 
+<!-- markdownlint-disable-next-line MD013 -->
 *   **Original**: Rounded corner characters (`╭╮╰╯`) MAY be used for cosmetic, non-interactive containers (e.g., decorative cards, informational callouts). Rounded corners MUST NOT be used for interactive windows, dialogs, or panels that participate in the elevation system.
 *   **Project rule**: Interactive Level 1 launcher and configuration panes (`Presets`, `Preset Details`,
     `README Viewer`, `Launch Options — <Name>`, `Doom CLI & Engine Configuration`, `Configuration Diff`, and
@@ -93,6 +95,7 @@ The `doom wads`, `doom engines`, and `doom config` interactive TUI views (`inter
 
 ### [OVERRIDE] §1.6 90-column side-by-side split breakpoint
 
+<!-- markdownlint-disable-next-line MD013 -->
 *   **Original**: | Compact | 40–79 | Region A collapses; Region C hidden or stacked below B; footer reduces to single row |
 *   **Project rule**: `computeLayout` in `internal/tui/layout.go` switches from the stacked vertical layout to the
     side-by-side split layout (`Presets` on the left, `Preset Details` on the right) at `sideBySideMinWidth = 90`
@@ -132,6 +135,7 @@ The `doom wads`, `doom engines`, and `doom config` interactive TUI views (`inter
 
 ### [OVERRIDE] §1.4 and §R4.11 bullet-separated footer key strip
 
+<!-- markdownlint-disable-next-line MD013 -->
 *   **Original**: Format: `F1 Help  F5 Refresh  / Filter  q Quit` — key name followed by action label, separated by 2+ spaces. (CUA §1 function key area, Norton Commander F-key bar)
 *   **Project rule**: `ThemeStyles.FormatKeyHelp` in `internal/tui/theme.go` joins `keyHelp` pairs across all six footer
     renderers (`renderFooter` in `internal/tui/render.go`, `renderReadmeFooter` and `renderHelpFooter` in
@@ -144,6 +148,7 @@ The `doom wads`, `doom engines`, and `doom config` interactive TUI views (`inter
 
 ### [OVERRIDE] §2.2 direct common-key bindings and always-active fuzzy search input
 
+<!-- markdownlint-disable-next-line MD013 -->
 *   **Original**: All single-letter key bindings MUST be case-insensitive — `r` and `R` trigger the same action, `d` and `D` trigger the same action, etc. Applications MUST bind both cases but MUST display only the lowercase form in the footer key strip.
 *   **Project rule**: In the primary launcher view (`!m.viewingReadme && !m.viewingHelp && !m.viewingLaunchOpts &&
     !m.viewingConfigMgr`), the fuzzy search `textinput.Model` (`m.input`) is focused by default (`§11.5`) so all
@@ -188,6 +193,7 @@ The `doom wads`, `doom engines`, and `doom config` interactive TUI views (`inter
 
 ### [WAIVE] §6.4 drop shadows on README viewer pane
 
+<!-- markdownlint-disable-next-line MD013 -->
 *   **Original**: Shadows at Levels 2–4 MUST be rendered as a 2-column × 1-row offset below and to the right of the bordered element.
 *   **Project rule**: Do not render `░` (`U+2591`) drop shadows around launcher panes or any `Expand-to-Focus` full-pane
     view (`README Viewer`, `Launch Options — <Name>`, `Doom CLI & Engine Configuration`, `Configuration Diff`, or
@@ -197,6 +203,7 @@ The `doom wads`, `doom engines`, and `doom config` interactive TUI views (`inter
 
 ### [WAIVE] §6.5 background scrims behind README viewer pane
 
+<!-- markdownlint-disable-next-line MD013 -->
 *   **Original**: Level 4 (modal overlay) MUST dim all background content behind the modal. The scrim MUST apply the dim attribute (SGR 2) to all non-modal cells while preserving their character content.
 *   **Project rule**: Do not composite a dimmed SGR 2 background scrim behind any `Expand-to-Focus` full-pane view
     (`README Viewer`, `Launch Options — <Name>`, `Doom CLI & Engine Configuration`, `Configuration Diff`, or
@@ -217,15 +224,15 @@ The `doom wads`, `doom engines`, and `doom config` interactive TUI views (`inter
     `internal/tui/config_view.go`) must only call `renderCapsule` (`internal/tui/render.go`) with rounded Powerlevel10k
     capsule caps (`U+E0B6` and `U+E0B4`) when `nerd-fonts: true` (`doom config set nerd-fonts on`) is active
     (`m.nerdFonts`).
-*   **Reason**: Guarantees zero tofu (`□` or `?`) in 100% of out-of-the-box system fonts while supporting opt-in
-    powerline styling. See [AGENTS.md](../../AGENTS.md).
+*   **Reason**: Prevents missing-glyph tofu (`□` or `?`) across default system fonts while supporting opt-in powerline
+    styling. See [AGENTS.md](../../AGENTS.md).
 
 ### [P2] ANSI-safe width math and responsive layout clamping
 
 *   **Project rule**: All layout geometry (`computeLayout` in `internal/tui/layout.go`), list row formatting
     (`padOrTruncateName` in `internal/tui/render.go`), and line clipping (`truncateANSI` in `internal/tui/render.go`)
     must measure visible cell widths via `lipgloss.Width`, clamp pane dimensions down to small terminals without
-    negative padding panics, and terminate truncated lines with `\x1b[0m` so styling never bleeds into adjacent borders.
+    negative padding panics, and end truncated lines with `\x1b[0m` so styling never bleeds into adjacent borders.
 *   **Reason**: Prevents right-border drift, UTF-8 byte-slicing corruption, and resize panics across narrow or rapidly
     resized terminal windows (`§1.5` and `§1.6`).
 

@@ -614,7 +614,7 @@ func TestDiscoverAndExtract_EarlyExitAndSummaryMessages(t *testing.T) {
 	if err != nil || count != 0 {
 		t.Fatalf("partial scan: count=%d err=%v", count, err)
 	}
-	if !strings.Contains(out.String(), "1 existing file(s) already installed") {
+	if !strings.Contains(out.String(), "1 existing file already installed") {
 		t.Errorf("expected partial existing count in message, got:\n%s", out.String())
 	}
 
@@ -630,7 +630,7 @@ func TestDiscoverAndExtract_EarlyExitAndSummaryMessages(t *testing.T) {
 	if err != nil || count != 0 {
 		t.Fatalf("all-installed scan: count=%d err=%v", count, err)
 	}
-	if !strings.Contains(out.String(), "All 2 target game file(s) are already installed") {
+	if !strings.Contains(out.String(), "All 2 target game files are already installed") {
 		t.Errorf("expected early-exit message, got:\n%s", out.String())
 	}
 	if strings.Contains(out.String(), "Searching for official game files across:") {
