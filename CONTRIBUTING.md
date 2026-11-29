@@ -432,8 +432,9 @@ The repository includes a `Makefile` for developer verification and local builds
 *   **Mandatory synchronization and linting**: Whenever presets, engine settings, build targets, directory layouts, or
     CLI mechanics are modified, update all coupled surfaces (Go doc comments, `README.md`, `CONTRIBUTING.md`,
     `AGENTS.md`, `.agents/`, `skills/doom-cli/SKILL.md`, and `llms.txt`) in the same pull request. Run `make docs-lint`
-    to execute `doom wads lint` and, when `tw-lint` is installed on `PATH` (or set via `TW_LINT`), run full Markdown
-    AST, Vale, and offline link checks using [`.tw-lint.yaml`](.tw-lint.yaml).
+    to execute `doom wads lint` and, when `tw-lint` from the `technical-writing` skill in
+    [lock14/agent-skills](https://github.com/lock14/agent-skills) is installed on `PATH` (or set via `TW_LINT`), run
+    full Markdown AST, Vale, and offline link checks using [`.tw-lint.yaml`](.tw-lint.yaml).
 
 ## Pre-completion verification checklist
 

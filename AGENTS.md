@@ -24,7 +24,8 @@ corresponding domain file before modifying its area:
     versus `files[].aliases`, DeHackEd ordering, and `idkfa 2024.wad` soundtrack hygiene.
 *   **Markdown and documentation**: [documentation-style.md](.agents/rules/documentation-style.md) defines `doom-cli`
     surface boundaries, player-only `README.md` rules, code-to-doc parity checks, and `.tw-lint.yaml` integration with
-    the `technical-writing` skill (when available) plus a standalone fallback baseline.
+    the `technical-writing` skill from [lock14/agent-skills](https://github.com/lock14/agent-skills) plus a standalone
+    fallback baseline.
 *   **Terminal UI**: [monospace-tui.md](.agents/rules/monospace-tui.md),
     [mono-tui-design](.agents/skills/mono-tui-design/SKILL.md), and
     [mono-tui-audit](.agents/skills/mono-tui-audit/SKILL.md) cover `mono-tui v0.2.5` overrides, `80x24` and `90`-column

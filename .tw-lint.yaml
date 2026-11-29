@@ -1,4 +1,5 @@
-# Project overrides for technical-writing deterministic verification (tw-lint).
+# Project overrides for technical-writing deterministic verification (tw-lint)
+# provided by https://github.com/lock14/agent-skills (skills/technical-writing).
 
 # Domain proper nouns recognized by sentence-case heading checks.
 vocab:

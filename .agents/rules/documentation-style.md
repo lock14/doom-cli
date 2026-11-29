@@ -12,9 +12,10 @@ comments, commit messages, or pull request descriptions.
 
 ## Technical writing skill and deterministic linting
 
-*   **Delegate general writing rules**: When the global `technical-writing` skill is available, use it as the primary
-    authority for Diátaxis structure, dual representation, non-accretion edits, typography, Vale diction, Git commit
-    formatting, and pull request descriptions.
+*   **Delegate general writing rules**: When the `technical-writing` skill from
+    [lock14/agent-skills](https://github.com/lock14/agent-skills) is available, use it as the primary authority for
+    Diátaxis structure, dual representation, non-accretion edits, typography, Vale diction, Git commit formatting, and
+    pull request descriptions.
 *   **Project configuration** ([.tw-lint.yaml](../../.tw-lint.yaml)): Keep domain proper nouns (`vocab`), vendored
     upstream spec exclusions (`.agents/skills/mono-tui-design/references/**`), and verbatim quote prefixes centralized
     in `.tw-lint.yaml` rather than duplicating linter rules in prose.
