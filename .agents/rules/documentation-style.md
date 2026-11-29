@@ -42,8 +42,9 @@ enforced by `internal/repolint/lint_docs.go` and `.tw-lint.yaml`:
     `&`, or `+` connectors.
 *   **Code comments, commits, and pull requests**: Start exported Go doc comments with the symbol name, explain "why"
     in inline comments, prefix non-blocking review polish with `Nit:`, follow Chris Beams' imperative 50/72 commit
-    rules, and complete [PULL_REQUEST_TEMPLATE.md](../../.github/PULL_REQUEST_TEMPLATE.md) in Google CL style (updating
-    the PR body via `gh pr edit` on follow-up commits).
+    rules, and complete [PULL_REQUEST_TEMPLATE.md](../../.github/PULL_REQUEST_TEMPLATE.md) in Google CL style (open
+    `## Summary` with one or two concise sentences, put itemized gaps or changes into short unwrapped bullets rather
+    than comma-chained paragraphs, and update the PR body via `gh pr edit` on follow-up commits).
 
 ## Repository surface boundaries and domain parity
 
