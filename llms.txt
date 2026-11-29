@@ -149,7 +149,7 @@ Settings resolve in two-tier precedence order (`config.json` takes precedence ov
   builder, and serializer (`wadfmt.go`).
 - `.agents/`: Glob-scoped domain rules (`.agents/rules/catalog-curation.md`, `.agents/rules/documentation-style.md`,
   `.agents/rules/monospace-tui.md`) and `mono-tui v0.2.5` design and audit skills (`.agents/skills/mono-tui-design/`,
-  `.agents/skills/mono-tui-audit/`).
+  `.agents/skills/mono-tui-audit/`), paired with `.tw-lint.yaml` for repository documentation linting.
 
 ## Key design invariants
 

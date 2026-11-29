@@ -376,11 +376,12 @@ The repository includes a `Makefile` for developer verification and local builds
 | `make test` | `go test -v -race -shuffle=on ./...` | Runs test suite under race detector with randomized order |
 | `make bench` | `go test -bench=. -benchmem ./...` | Runs performance benchmarks with allocation tracking |
 | `make lint` | `go vet && revive` | Performs static analysis via `go vet` and Revive |
+| `make docs-lint` | `doom wads lint` and `tw-lint` | Runs catalog and doc lint plus optional `tw-lint docs .` using `.tw-lint.yaml` |
 | `make format` | `gofmt -s -w .` | Simplifies and formats all Go source files |
 | `make format-check` | `gofmt -s -l .` | Verifies Go source files are formatted without modifying files |
 | `make tidy` | `go mod verify && go mod download` | Verifies module checksums and downloads Go dependencies |
 | `make tidy-check` | `go mod verify && go mod tidy && git diff` | Verifies `go.mod` and `go.sum` are tidy with zero diff |
-| `make check` | Full test and lint pipeline | Runs formatting, tidy, linters, tests, and path invariant audit |
+| `make check` | Full test and lint pipeline | Runs formatting, tidy, linters, tests, path audit, and optional `tw-lint` |
 | `make clean` | `rm -rf bin` | Cleans temporary build artifacts |
 | `make help` | Target list | Displays available developer targets |
 
@@ -410,9 +411,11 @@ The repository includes a `Makefile` for developer verification and local builds
     `-shuffle=on` (test order randomization).
 *   **Filesystem isolation**: File resolution, deployment, and extraction tests must execute within isolated
     temporary directories (`t.TempDir()` or `os.MkdirTemp`) and clean up completely.
-*   **Catalog lint and path invariant test**: Every test run includes automated validation that:
+*   **Catalog lint, doc parity, and path invariant tests**: Every test run includes automated validation that:
     1. Curated entities in `catalog/*.json` pass strict schema validation and synchronize with `README.md`.
-    2. Zero absolute personal user paths exist in configuration files, catalog entities, documentation, or test
+    2. Public Cobra commands, flags, `config.json` keys, and built-in themes appear in `README.md` and `llms.txt`,
+       while `Hidden: true` maintainer commands stay absent from player-only `README.md` (`cmd/doom/doc_parity_test.go`).
+    3. Zero absolute personal user paths exist in configuration files, catalog entities, documentation, or test
        fixtures.
 
 ## Documentation boundaries and synchronization
@@ -426,10 +429,11 @@ The repository includes a `Makefile` for developer verification and local builds
     (`catalog-curation.md`, `documentation-style.md`, `monospace-tui.md`) and contributor TUI skills in
     `.agents/skills/`, while [`skills/doom-cli/SKILL.md`](skills/doom-cli/SKILL.md) supplies the embedded player-facing
     CLI operator skill exposed via `doom skill`.
-*   **Mandatory synchronization**: Whenever presets, engine settings, build targets, directory layouts, or CLI
-    mechanics are modified, all relevant documentation (Go doc comments, `README.md`, `CONTRIBUTING.md`, `AGENTS.md`,
-    `skills/doom-cli/SKILL.md`, and `llms.txt`) must be updated within the same pull request, and `doom wads lint`
-    validates documentation typography, links, anchors, frontmatter, and JSON blocks.
+*   **Mandatory synchronization and linting**: Whenever presets, engine settings, build targets, directory layouts, or
+    CLI mechanics are modified, update all coupled surfaces (Go doc comments, `README.md`, `CONTRIBUTING.md`,
+    `AGENTS.md`, `.agents/`, `skills/doom-cli/SKILL.md`, and `llms.txt`) in the same pull request. Run `make docs-lint`
+    to execute `doom wads lint` and, when `tw-lint` is installed on `PATH` (or set via `TW_LINT`), run full Markdown
+    AST, Vale, and offline link checks using [`.tw-lint.yaml`](.tw-lint.yaml).
 
 ## Pre-completion verification checklist
 
