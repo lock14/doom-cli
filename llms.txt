@@ -31,11 +31,10 @@ doom wads
 
 ## CLI command tree
 
-- `doom [wad] [flags]`: Direct game launcher (defaults to *The Ultimate Doom* when no `<wad>` argument is given),
-  accepting preset IDs, unquoted multi-word WAD names (`doom Doom II`), Roman or Arabic numerals (`doom doom2`,
-  `doom 2`, `doom sigil2`), WAD stems and filenames (`doom av`, `doom plutonia`, `doom sunlust.wad`), and multi-word
-  acronyms (`doom btsx1`, `doom d2twid`, `doom nrftl`), and supporting `--engine` (`-e`), `--dry-run`, and pass-through
-  engine arguments (such as `doom -skill 4 -warp 1 1` and `+map E1M1`).
+- `doom [wad] [flags]`: Direct game launcher (defaults to *The Ultimate Doom* when `<wad>` is omitted). Accepts preset
+  IDs, unquoted titles (`doom Doom II`), numerals (`doom doom2`, `doom 2`, `doom sigil2`), filenames (`doom av`,
+  `doom sunlust.wad`), and acronyms (`doom btsx1`, `doom d2twid`, `doom nrftl`). Supports `--engine` (`-e`), `--dry-run`,
+  and pass-through engine flags (such as `-skill 4`, `-warp 1 1`, or `+map E1M1`).
 - `doom wads [--all]`: Opens the interactive TUI WAD browser powered by Bubble Tea (showing installed presets by
   default, or the full curated catalog with `--all` or `F3` and `Ctrl+T`).
 - `doom wads list [--all]`: Lists installed presets by default (or all curated and custom presets with `--all`), engine
@@ -87,14 +86,15 @@ doom wads
 
 Settings resolve in two-tier precedence order (`config.json` takes precedence over platform defaults):
 
-- Subcommand flags: `--engine` (`-e`), `--dry-run`, and `--version` (`-v`) on root `doom`; `--all` on `doom wads` and
-  `doom wads list`; `--id`, `--engine` (`-e`), `--complevel`, `--engine-args`, `--files`, `--args`, `--iwad`, and
-  `--description` on `doom wads add` and `doom wads set` (plus `--include-file` and `--exclude-file` on
-  `doom wads set`); `--id`, `--binary`, `--style`, `--args`, `--prefix-args`, `--badge`, `--display-name`, and
-  `--description` on `doom engines add` and `doom engines set`; `--games` and `--from` on `doom setup`,
-  `doom wads scan`, and `doom wads fetch`; `--wads` on `doom setup`; `--dir` on `doom skill install` and
-  `doom skill uninstall`; and `--force` on `doom setup`, `doom wads fetch`, `doom wads scan`, `doom engines install`,
-  and `doom skill install`.
+- Root `doom` flags: `--engine` (`-e`), `--dry-run`, and `--version` (`-v`).
+- `doom wads` flags: `--all` on `wads` and `wads list`; `--id`, `--engine` (`-e`), `--complevel`, `--engine-args`,
+  `--files`, `--args`, `--iwad`, and `--description` on `wads add` and `wads set`; `--include-file` and
+  `--exclude-file` on `wads set`.
+- `doom engines` flags: `--id`, `--binary`, `--style`, `--args`, `--prefix-args`, `--badge`, `--display-name`, and
+  `--description` on `engines add` and `engines set`.
+- Discovery, setup, and skill flags: `--wads` on `doom setup`; `--games` and `--from` on `doom setup`,
+  `doom wads scan`, and `doom wads fetch`; `--dir` on `doom skill install` and `doom skill uninstall`; and `--force` on
+  `doom setup`, `doom wads fetch`, `doom wads scan`, `doom engines install`, and `doom skill install`.
 - Environment variables: `DOOM_CONFIG_DIR` overrides the `doom-cli` configuration directory (which holds `config.json`,
   `catalog.d/`, `portcfg/`, and `themes/`), alongside standard OS directory variables (`XDG_CONFIG_HOME`,
   `XDG_DATA_HOME`, `HOME`, `LOCALAPPDATA`, `USERPROFILE`).
@@ -115,7 +115,7 @@ Settings resolve in two-tier precedence order (`config.json` takes precedence ov
   - `wads.go`: `doom wads` interactive TUI browser and subcommands (`list`, `show`, `fetch`, `uninstall`, `scan`, `add`,
     `set`, `reset`, `remove`, `lint`, and hidden `build`).
   - `engines.go`: `doom engines` interactive TUI engine manager and subcommands (`list`, `install`, `add`, `set`,
-    `reset`, `remove`, and `cfg` with `install`, `diff`, and hidden `sync`).
+    `reset`, `remove`, and `cfg` with `diff`, `install`, `save`, `reset`, and hidden `sync`).
   - `config.go`: `doom config` interactive TUI settings editor and subcommands (`show`, `get`, `set`, `themes`).
   - `setup.go`: `doom setup` automated turnkey workflow.
   - `skill.go`: `doom skill` embedded `SKILL.md` `stdout` emitter, cross-agent installer, and uninstaller.
@@ -160,14 +160,12 @@ Settings resolve in two-tier precedence order (`config.json` takes precedence ov
   synthesize their lookup tables directly from the catalog alongside normalized filename matching
   (`catalog.NormalizeFilename`) and preset query normalization (`catalog.NormalizePresetQuery`).
 - **Portability**: Configuration templates use `__RESOLUTION__`, `__REFRESH_RATE__`, and `__SOUNDFONT__` placeholders.
-- **Destructive safety**: Atomic writes (`writeReaderTempAndRename`) and non-clobbering timestamped backups
-  (`.bak.<timestamp>`, retaining at most `MaxBackupsPerFile = 3` per file and cleaning up orphaned `.bak.*` files via
-  `fsutil.RemoveBackups` on entity or override deletion and `doom engines cfg sync`) are created across all CLI and
-  in-TUI (`Ctrl+S` and `Ctrl+R`) configuration writes before modifying existing user files.
-- **Archive and download security**: Zip Slip and path traversal prevention via `fsutil.CleanRel` and
-  `fsutil.SafeJoin`, bounded extraction (`fsutil.WriteLimitedReaderAtomic`), HTTPS-to-HTTP redirect downgrade rejection,
-  mandatory `sha256` digests on curated preset sources and pinned `GeneralUser-GS.sf2`, and streaming SHA-256
-  verification via `fsutil.DownloadVerifiedContext` (`fsutil.UserAgent` `"doom-cli/2.0"`).
+- **Destructive safety**: All CLI and in-TUI (`Ctrl+S`, `Ctrl+R`) writes use atomic rename (`writeReaderTempAndRename`)
+  and non-clobbering timestamped backups (`.bak.<timestamp>`, keeping at most `MaxBackupsPerFile = 3`). Orphaned
+  backups are cleaned up via `fsutil.RemoveBackups` on entity deletion, uninstall, and `doom engines cfg sync`.
+- **Archive and download security**: Prevents Zip Slip and path traversal via `fsutil.CleanRel`, `fsutil.SafeJoin`, and
+  `fsutil.WriteLimitedReaderAtomic`. Rejects HTTPS-to-HTTP downgrades and enforces streaming SHA-256 verification via
+  `fsutil.DownloadVerifiedContext` (`fsutil.UserAgent` `"doom-cli/2.0"`) on curated sources and `GeneralUser-GS.sf2`.
 - **Strict line length (120 columns)**: Code enforced at 120 columns via `revive.toml` and `.editorconfig`.
 
 ## References
