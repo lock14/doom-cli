@@ -141,7 +141,7 @@ func TestLintCatalog_FileAliasesValidation(t *testing.T) {
 func TestLintCatalog_CuratedSHA256_IWADAlias_And_NonRepoSkip(t *testing.T) {
 	t.Parallel()
 
-	// 1. LintCatalog skips repo-level checks (README table parity, lintDocumentation) when <rootDir>/catalog is absent
+	// 1. LintCatalog skips repo checks (reference table parity and lintDocumentation) when <rootDir>/catalog is absent
 	nonRepoDir := t.TempDir()
 	if err := os.WriteFile(
 		filepath.Join(nonRepoDir, "README.md"),

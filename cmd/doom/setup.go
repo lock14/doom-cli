@@ -187,7 +187,7 @@ func newSetupCmd() *cobra.Command {
 		&fromFlag,
 		"from",
 		nil,
-		"Custom game or Steam/GOG directories to scan instead of default locations",
+		"Custom game, Steam, or GOG directories to scan instead of default locations",
 	)
 	setupCmd.Flags().StringSliceVar(
 		&gamesFlag,

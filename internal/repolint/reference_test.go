@@ -7,18 +7,21 @@ import (
 	"testing"
 )
 
-func TestGenerateReadmeTableAndSyncReadme(t *testing.T) {
+func TestGeneratePresetTableAndSyncReferenceDoc(t *testing.T) {
 	t.Parallel()
 
-	headerOnly := GenerateReadmeTable(nil)
+	headerOnly := GeneratePresetTable(nil)
 	if !strings.Contains(headerOnly, "| Megawad or expansion |") {
 		t.Fatalf("expected header row for nil catalog, got %q", headerOnly)
 	}
 
 	tmpRoot := t.TempDir()
 	catDir := filepath.Join(tmpRoot, "catalog")
-	if err := os.MkdirAll(catDir, 0o755); err != nil {
-		t.Fatal(err)
+	docsDir := filepath.Join(tmpRoot, "docs")
+	for _, dir := range []string{catDir, docsDir} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	engineJSON := `{
   "schema-version": 1,
@@ -50,9 +53,9 @@ func TestGenerateReadmeTableAndSyncReadme(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	readmePath := filepath.Join(tmpRoot, "README.md")
-	initialReadme := strings.Join([]string{
-		"# doom-cli",
+	refPath := filepath.Join(docsDir, "reference.md")
+	initialRef := strings.Join([]string{
+		"# CLI and catalog reference",
 		"",
 		"## Preconfigured presets",
 		"",
@@ -61,17 +64,16 @@ func TestGenerateReadmeTableAndSyncReadme(t *testing.T) {
 		"| stale |",
 		"| :--- |",
 		"",
-		"## Engine profiles",
 	}, "\n")
-	if err := os.WriteFile(readmePath, []byte(initialReadme), 0o644); err != nil {
+	if err := os.WriteFile(refPath, []byte(initialRef), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := SyncReadme(tmpRoot); err != nil {
-		t.Fatalf("SyncReadme failed: %v", err)
+	if err := SyncReferenceDoc(tmpRoot); err != nil {
+		t.Fatalf("SyncReferenceDoc failed: %v", err)
 	}
 
-	updatedRaw, err := os.ReadFile(readmePath)
+	updatedRaw, err := os.ReadFile(refPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,14 +81,14 @@ func TestGenerateReadmeTableAndSyncReadme(t *testing.T) {
 	wantRow := "| [Sunlust](https://example.com/sunlust) | DSDA-Doom | Slaughter | Extreme | " +
 		"S-Tier (9.5/10) | Precision combat megawad |"
 	if !strings.Contains(updated, wantRow) {
-		t.Errorf("expected updated README.md to contain %q, got:\n%s", wantRow, updated)
+		t.Errorf("expected updated docs/reference.md to contain %q, got:\n%s", wantRow, updated)
 	}
 
-	// Verify no .bak.* files remain in tmpRoot after SyncReadme
-	entries, _ := os.ReadDir(tmpRoot)
+	// Verify no .bak.* files remain in docs/ after SyncReferenceDoc
+	entries, _ := os.ReadDir(docsDir)
 	for _, entry := range entries {
 		if strings.Contains(entry.Name(), ".bak.") {
-			t.Errorf("unexpected backup file left behind by SyncReadme: %s", entry.Name())
+			t.Errorf("unexpected backup file left behind by SyncReferenceDoc: %s", entry.Name())
 		}
 	}
 }

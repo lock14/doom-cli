@@ -161,7 +161,13 @@ func SaveUserConfigs(paths *config.Paths, target string, out io.Writer) error {
 				if _, wErr := fsutil.WriteFileAtomic(ovAutoPath, []byte(payload), 0o644); wErr != nil {
 					return wErr
 				}
-				fmt.Fprintf(out, "✓ Saved %d UZDoom override line(s) -> %s\n", cmdCount, ovAutoPath)
+				fmt.Fprintf(
+					out,
+					"✓ Saved %d UZDoom override %s -> %s\n",
+					cmdCount,
+					pluralNoun(cmdCount, "line", "lines"),
+					ovAutoPath,
+				)
 			} else {
 				if rmErr := os.Remove(ovAutoPath); rmErr == nil {
 					fsutil.RemoveBackups(ovAutoPath)
@@ -196,7 +202,13 @@ func SaveUserConfigs(paths *config.Paths, target string, out io.Writer) error {
 				if _, wErr := fsutil.WriteFileAtomic(ovDSDAPath, []byte(payload), 0o644); wErr != nil {
 					return wErr
 				}
-				fmt.Fprintf(out, "✓ Saved %d DSDA-Doom override key(s) -> %s\n", len(diffLines), ovDSDAPath)
+				fmt.Fprintf(
+					out,
+					"✓ Saved %d DSDA-Doom override %s -> %s\n",
+					len(diffLines),
+					pluralNoun(len(diffLines), "key", "keys"),
+					ovDSDAPath,
+				)
 			} else {
 				if rmErr := os.Remove(ovDSDAPath); rmErr == nil {
 					fsutil.RemoveBackups(ovDSDAPath)
@@ -257,4 +269,11 @@ func ResetUserConfigs(paths *config.Paths, target string, out io.Writer) (bool, 
 		fmt.Fprintf(out, "ℹ No personal port configuration overrides found in %s\n", paths.PortCfgDir)
 	}
 	return removedAny, nil
+}
+
+func pluralNoun(count int, singular, plural string) string {
+	if count == 1 {
+		return singular
+	}
+	return plural
 }

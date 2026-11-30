@@ -10,7 +10,7 @@ All contributions must respect the core repository invariants:
 *   **Declarative entity catalog and single source of truth**: Curated engine and preset definitions live one entity
     per file in [`catalog/`](catalog/) (`engine.<id>.json` and `preset.<id>.json`) and embed via root
     [`embed.go`](embed.go). Each file declares its IWAD mapping, PWAD list, DeHackEd order, metadata, and download URLs.
-    Use `doom wads lint` to validate schema invariants and `doom wads build` to update `README.md`.
+    Use `doom wads lint` to validate schema invariants and `doom wads build` to update `docs/reference.md`.
 *   **Portability and path invariants**:
     *   **Never commit machine-specific settings**: Keep personal user paths (`/home/<username>/`), display
         resolutions, and refresh rates out of tracked configurations, presets, and code.
@@ -56,7 +56,7 @@ All contributions must respect the core repository invariants:
         *Alien Vendetta*, *Ancient Aliens*, *BTSX*, *Eviternity II*, *Going Down Turbo*, and *Sunlust*. OTEX is an
         8-bit paletted texture pack and runs natively in DSDA-Doom.
     *   **UZDoom**: Reserved for mapsets needing ZScript or UDMF (*MyHouse.pk3*) and Raven or Rogue games (*Heretic*,
-        *Hexen*, *Strife*). Also used for pre-`UMAPINFO` mapsets relying on `ZMAPINFO` and `ACS` for chapter menus and
+        *Hexen*, *Strife*). Also used for pre-`UMAPINFO` mapsets relying on `ZMAPINFO` and `ACS` for episode menus and
         weather effects (*Eviternity*, which still declares `"complevel": 11` for Boom-port overrides).
     *   **Hyphenated kebab-case JSON keys and typed launch fields**: Use hyphenated `kebab-case` across all `doom-cli`
         JSON files (`config.json`, `catalog/*.json`, `catalog.d/*.json`, and `themes/*.json`), with
@@ -69,8 +69,8 @@ All contributions must respect the core repository invariants:
         stock-MIDI presets, mark it `"disabled": true` when custom music is supplied, and omit it from bespoke-score
         megawads like `legacy-of-rust`.
     *   **Curated edition policy and taxonomy metadata**: Every curated preset must declare `genre`, `difficulty`,
-        `quality`, and `links`. `PrimaryURL()` renders as a clickable `README.md` title link, while taxonomy fields
-        surface in `doom wads list`, `doom wads show`, and the TUI browser and preview pane. When a mapset has an
+        `quality`, and `links`. `PrimaryURL()` renders as a clickable `docs/reference.md` title link, while taxonomy
+        fields surface in `doom wads list`, `doom wads show`, and the TUI browser and preview pane. When a mapset has an
         author-sanctioned update (such as *Going Down Turbo* or `Veddge`'s 2025 *MyHouse.pk3* release), curate the
         definitive edition and alias legacy queries via `NormalizePresetQuery`.
     *   **No duplicate IWADs and DRY game classification**: Never include the base game IWAD in `files`; specify it
@@ -149,6 +149,7 @@ The repository features a unified, zero-dependency Go CLI (`doom`) that compiles
 ```text
 doom-cli/
 ├── embed.go                # Single root embed.FS (catalog/*.json, configs/*/*.cfg, skills/doom-cli/SKILL.md)
+├── docs/                   # End-user How-to guides (launcher-guide.md, customization.md) and unified reference.md
 ├── catalog/                # One-entity-per-file curated catalog (engine.<id>.json, preset.<id>.json)
 ├── configs/                # Source port configuration templates with runtime placeholder tokens
 │   ├── dsda-doom/          # DSDA-Doom configuration template (dsda-doom.cfg)
@@ -185,10 +186,10 @@ doom-cli/
 │   │   ├── overlay.go      # Portable personal override capture (cfg save) and cleanup (cfg reset)
 │   │   ├── deploy.go       # Atomic timestamped backup configuration deployment
 │   │   └── sync.go         # LCS configuration diffing and maintainer template sync (stripping user overlays)
-│   ├── repolint/           # Maintainer catalog, documentation, and README table synchronization tooling
+│   ├── repolint/           # Maintainer catalog, documentation, and reference table synchronization tooling
 │   │   ├── lint_catalog.go # Schema, reference, digest, personal-path, and template linter
 │   │   ├── lint_docs.go    # Documentation typography, relative link, anchor, and JSON block linter
-│   │   └── readme.go       # Synchronizes curated catalog/*.json into README.md (doom wads build)
+│   │   └── reference.go    # Synchronizes curated catalog/*.json into docs/reference.md (doom wads build)
 │   ├── steam/              # Storefront discovery, catalog target synthesis, and idkfa 2024.wad synthesis
 │   │   ├── vdf.go          # VDF, Windows Registry, Steam and Proton, GOG, Xbox, Epic, Flatpak, and macOS roots
 │   │   ├── discover.go     # Pre-walk readiness checks, symlink-safe traversal, and rerelease-first extraction
@@ -277,7 +278,7 @@ Because user entities in `<ConfigDir>/catalog.d/preset.<id>.json` share the exac
    - **Source URLs and digests**: Every `sources[].url` must use `https://` and end in `.zip`, `.wad`, or `.pk3`.
      Curated sources in `catalog/preset.<id>.json` also require a lowercase 64-character hex `sources[].sha256` digest
      (`sha256` stays optional in `catalog.d/`). Place Doomworld web pages in `links[]` with `"rel": "idgames"`.
-2. Synchronize the `README.md` preset table and run the catalog linter:
+2. Synchronize the `docs/reference.md` preset table and run the catalog linter:
    ```bash
    go run ./cmd/doom wads build
    go run ./cmd/doom wads lint
@@ -305,7 +306,7 @@ Because user entities in `<ConfigDir>/catalog.d/preset.<id>.json` share the exac
      - **10% focused accent**: Brand banner (`BrandCap`, `BrandText`, `BrandBg`), cursor (`CursorBar` and `CursorText`),
        `Prompt`, and `Keycap`.
    - Ensure high contrast for readability across dark terminal backgrounds.
-3. Update the built-in theme list in `README.md` and `.agents/rules/monospace-tui.md`.
+3. Update the built-in theme list in `docs/reference.md` and `.agents/rules/monospace-tui.md`.
 4. Test with:
    ```bash
    go run ./cmd/doom config themes
@@ -393,16 +394,19 @@ The repository includes a `Makefile` for developer verification and local builds
 *   **Filesystem isolation**: File resolution, deployment, and extraction tests must execute within isolated
     temporary directories (`t.TempDir()` or `os.MkdirTemp`) and clean up completely.
 *   **Catalog lint, doc parity, and path invariant tests**: Every test run includes automated validation that:
-    1. Curated entities in `catalog/*.json` pass strict schema validation and synchronize with `README.md`.
-    2. Public Cobra commands, flags, `config.json` keys, and built-in themes appear in `README.md` and `llms.txt`,
-       while `Hidden: true` maintainer commands stay absent from player-only `README.md` (`cmd/doom/doc_parity_test.go`).
+    1. Curated entities in `catalog/*.json` pass strict schema validation and synchronize with `docs/reference.md`.
+    2. Public Cobra commands, flags, `config.json` keys, and built-in themes appear in `docs/reference.md` tables,
+       user guide prose (`README.md` and `docs/`), and `llms.txt`. Hidden maintainer commands (`Hidden: true`) stay
+       absent from all player-only docs (`cmd/doom/doc_parity_test.go`).
     3. Zero absolute personal user paths exist in configuration files, catalog entities, documentation, or test
        fixtures.
 
 ## Documentation boundaries and synchronization
 
-*   **User-facing documentation**: `README.md` focuses strictly on user-facing installation, directory layouts, preset
-    catalogs, visual profiles, and `doom` CLI usage. Must not contain internal developer commands or compiler details.
+*   **User-facing documentation**: Follow a progressive Diátaxis split across `README.md` (concise landing page and
+    quick-start on-ramp), `docs/launcher-guide.md` and `docs/customization.md` (plain-English How-to guides), and
+    `docs/reference.md` (unified lookup tables and generated preset catalog). Keep internal developer commands and
+    compiler details out of all player docs.
 *   **Contributor-facing documentation**: `CONTRIBUTING.md` covers developer setup, `make` targets, code style,
     modular package maps, how-to guides, and pull request guidelines.
 *   **Agent and architectural invariants**: `AGENTS.md` encodes core architectural invariants, path tokens, safety
@@ -411,10 +415,10 @@ The repository includes a `Makefile` for developer verification and local builds
     `.agents/skills/`, and [`skills/doom-cli/SKILL.md`](skills/doom-cli/SKILL.md) provides the embedded player skill
     exposed via `doom skill`.
 *   **Mandatory synchronization and linting**: Whenever presets, engine settings, build targets, or CLI mechanics
-    change, update Go doc comments and coupled Markdown docs in the same pull request. Keep `README.md`,
-    `CONTRIBUTING.md`, `AGENTS.md`, `.agents/`, `skills/doom-cli/SKILL.md`, and `llms.txt` in sync. Run
-    `make docs-lint` to execute `doom wads lint` and optional `tw-lint` checks (from
-    [lock14/agent-skills](https://github.com/lock14/agent-skills)) using [`.tw-lint.yaml`](.tw-lint.yaml).
+    change, update Go doc comments and coupled Markdown docs in the same pull request. Synchronize player docs
+    (`README.md`, `docs/`, `skills/doom-cli/SKILL.md`) alongside contributor and index surfaces (`CONTRIBUTING.md`,
+    `AGENTS.md`, `.agents/`, and `llms.txt`). Run `make docs-lint` to execute `doom wads lint` and optional `tw-lint`
+    checks (from [lock14/agent-skills](https://github.com/lock14/agent-skills)) using [`.tw-lint.yaml`](.tw-lint.yaml).
 
 ## Pre-completion verification checklist
 

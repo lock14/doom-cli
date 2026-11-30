@@ -203,10 +203,15 @@ func TestDocumentationEntityJSONBlocks(t *testing.T) {
 	t.Parallel()
 	rootDir := filepath.Join("..", "..")
 	docTargets := []string{"README.md", "CONTRIBUTING.md", "AGENTS.md"}
-	if ruleMatches, err := filepath.Glob(filepath.Join(rootDir, ".agents", "rules", "*.md")); err == nil {
-		for _, m := range ruleMatches {
-			if rel, relErr := filepath.Rel(rootDir, m); relErr == nil {
-				docTargets = append(docTargets, rel)
+	for _, pat := range []string{
+		filepath.Join(rootDir, "docs", "*.md"),
+		filepath.Join(rootDir, ".agents", "rules", "*.md"),
+	} {
+		if matches, err := filepath.Glob(pat); err == nil {
+			for _, m := range matches {
+				if rel, relErr := filepath.Rel(rootDir, m); relErr == nil {
+					docTargets = append(docTargets, rel)
+				}
 			}
 		}
 	}
@@ -248,7 +253,8 @@ func TestDocumentationEntityJSONBlocks(t *testing.T) {
 					buf.WriteByte('\n')
 				}
 			}
-			if (relDoc == "README.md" || relDoc == "CONTRIBUTING.md") && entityCount == 0 {
+			slashRel := filepath.ToSlash(relDoc)
+			if (slashRel == "docs/customization.md" || slashRel == "CONTRIBUTING.md") && entityCount == 0 {
 				t.Errorf("expected at least one entity JSON block in %s", relDoc)
 			}
 		})

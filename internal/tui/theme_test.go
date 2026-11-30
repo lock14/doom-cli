@@ -375,12 +375,12 @@ func TestBuiltinThemesWCAGContrast(t *testing.T) {
 	}
 }
 
-func TestReadmeCustomThemeJSONBlock(t *testing.T) {
+func TestDocsCustomThemeJSONBlock(t *testing.T) {
 	t.Parallel()
-	readmePath := filepath.Join("..", "..", "README.md")
-	raw, err := os.ReadFile(readmePath)
+	docPath := filepath.Join("..", "..", "docs", "customization.md")
+	raw, err := os.ReadFile(docPath)
 	if err != nil {
-		t.Fatalf("reading README.md: %v", err)
+		t.Fatalf("reading docs/customization.md: %v", err)
 	}
 
 	lines := strings.Split(string(raw), "\n")
@@ -416,17 +416,17 @@ func TestReadmeCustomThemeJSONBlock(t *testing.T) {
 
 	block := strings.TrimSpace(jsonBuf.String())
 	if block == "" {
-		t.Fatal("could not find JSON code block under '### Custom JSON themes' in README.md")
+		t.Fatal("could not find JSON code block under '### Custom JSON themes' in docs/customization.md")
 	}
 
 	dec := json.NewDecoder(strings.NewReader(block))
 	dec.DisallowUnknownFields()
 	var parsed CustomThemeFile
 	if err := dec.Decode(&parsed); err != nil {
-		t.Fatalf("README.md custom theme JSON failed strict CustomThemeFile decoding: %v\n%s", err, block)
+		t.Fatalf("docs/customization.md custom theme JSON failed strict CustomThemeFile decoding: %v\n%s", err, block)
 	}
 	if parsed.Name == "" || parsed.BrandCap == "" || parsed.StatusReady == "" {
-		t.Errorf("expected populated CustomThemeFile fields in README.md example, got %+v", parsed)
+		t.Errorf("expected populated CustomThemeFile fields in docs/customization.md example, got %+v", parsed)
 	}
 }
 
