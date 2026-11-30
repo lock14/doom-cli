@@ -13,7 +13,8 @@ import (
 
 var filenameReplacer = strings.NewReplacer(" ", "", "-", "", "_", "")
 
-// SlashBase returns the final slash-separated path element of raw after normalizing backslashes.
+// SlashBase returns the final slash-separated path element of raw after
+// normalizing backslashes.
 func SlashBase(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
@@ -39,7 +40,8 @@ var knownIWADNames = map[string]bool{
 	"freedoom2.wad": true,
 }
 
-// IsIWADName reports whether name normalizes to a standard base game IWAD filename.
+// IsIWADName reports whether name normalizes to a standard base game IWAD
+// filename.
 func IsIWADName(name string) bool {
 	norm := NormalizeFilename(SlashBase(name))
 	return norm != "" && knownIWADNames[norm]
@@ -147,7 +149,8 @@ func getCuratedAliasMap() map[string][]string {
 	return curatedAliasMap
 }
 
-// FileAliases returns any recognized alternate filenames for name across the catalog's presets.
+// FileAliases returns any recognized alternate filenames for name across the
+// catalog's presets.
 func (c *Catalog) FileAliases(name string) []string {
 	key := NormalizeFilename(SlashBase(name))
 	if key == "" {
@@ -175,13 +178,15 @@ type subDirCache struct {
 }
 
 // DirIndex caches directory entries across one or more WAD root directories for
-// fast case-insensitive, normalized, alias-tolerant, and 1-level subdirectory resolution.
+// fast case-insensitive, normalized, alias-tolerant, and 1-level subdirectory
+// resolution.
 type DirIndex struct {
 	roots    []*rootCache
 	aliasMap map[string][]string
 }
 
-// NewDirIndex creates a DirIndex for the provided WAD root directories (root 0 is primary).
+// NewDirIndex creates a DirIndex for the provided WAD root directories (root 0
+// is primary).
 func NewDirIndex(roots ...string) *DirIndex {
 	idx := &DirIndex{}
 	seen := make(map[string]bool)
@@ -204,8 +209,9 @@ func NewDirIndex(roots ...string) *DirIndex {
 	return idx
 }
 
-// WithCatalog configures the DirIndex to resolve file aliases declared across cat
-// in addition to the embedded curated catalog. It returns idx for method chaining.
+// WithCatalog configures the DirIndex to resolve file aliases declared across
+// cat in addition to the embedded curated catalog. It returns idx for method
+// chaining.
 func (idx *DirIndex) WithCatalog(cat *Catalog) *DirIndex {
 	if idx == nil || cat == nil {
 		return idx
@@ -213,8 +219,9 @@ func (idx *DirIndex) WithCatalog(cat *Catalog) *DirIndex {
 	return idx.WithPresets(cat.Presets...)
 }
 
-// WithPresets configures the DirIndex to resolve file aliases declared on presets
-// in addition to the embedded curated catalog. It returns idx for method chaining.
+// WithPresets configures the DirIndex to resolve file aliases declared on
+// presets in addition to the embedded curated catalog. It returns idx for
+// method chaining.
 func (idx *DirIndex) WithPresets(presets ...Preset) *DirIndex {
 	if idx == nil || len(presets) == 0 {
 		return idx
@@ -339,7 +346,8 @@ func (idx *DirIndex) resolveCandidates(primary string, extraAliases []string) (s
 		return "", false
 	}
 
-	// 1. Check top-level entries root-by-root (primary WadsDir first, canonical before aliases).
+	// 1. Check top-level entries root-by-root (primary WadsDir first, canonical
+	// before aliases).
 	for _, rc := range idx.roots {
 		for _, cand := range topCandidates {
 			if p, ok := resolveSingle(rc.dir, rc.entries, cand); ok {
@@ -364,9 +372,9 @@ func (idx *DirIndex) resolveCandidates(primary string, extraAliases []string) (s
 	return "", false
 }
 
-// ResolveFile searches for targetName across indexed WAD roots with case-insensitivity,
-// normalization, known aliases, safe relative sub-paths, and 1-level subdirectory fallback
-// for non-IWAD files.
+// ResolveFile searches for targetName across indexed WAD roots with
+// case-insensitivity, normalization, known aliases, safe relative sub-paths,
+// and 1-level subdirectory fallback for non-IWAD files.
 func (idx *DirIndex) ResolveFile(targetName string) (string, bool) {
 	if idx == nil || len(idx.roots) == 0 || strings.TrimSpace(targetName) == "" {
 		return "", false
@@ -429,7 +437,8 @@ func (idx *DirIndex) resolveRelativeSubpath(targetName string) (string, bool) {
 	return "", false
 }
 
-// ResolveFileSpec resolves f.Name or any of its declared or catalog aliases across indexed WAD roots.
+// ResolveFileSpec resolves f.Name or any of its declared or catalog aliases
+// across indexed WAD roots.
 func (idx *DirIndex) ResolveFileSpec(f FileSpec) (string, bool) {
 	if idx == nil {
 		return "", false
@@ -437,8 +446,9 @@ func (idx *DirIndex) ResolveFileSpec(f FileSpec) (string, bool) {
 	return idx.resolveCandidates(f.Name, idx.fileAliases(f))
 }
 
-// IsPresetInstalled reports whether the preset's base IWAD (when specified) and all
-// non-optional PWAD, PK3, and DeHackEd files resolve in the indexed WAD directories.
+// IsPresetInstalled reports whether the preset's base IWAD (when specified) and
+// all non-optional PWAD, PK3, and DeHackEd files resolve in the indexed WAD
+// directories.
 func (idx *DirIndex) IsPresetInstalled(p Preset) bool {
 	if idx == nil {
 		return false
@@ -451,8 +461,8 @@ func (idx *DirIndex) IsPresetInstalled(p Preset) bool {
 	return idx.ArePresetFilesInstalled(p)
 }
 
-// ArePresetFilesInstalled reports whether all non-optional PWAD, PK3, and DeHackEd
-// files declared in p.Files resolve in the indexed WAD directories.
+// ArePresetFilesInstalled reports whether all non-optional PWAD, PK3, and
+// DeHackEd files declared in p.Files resolve in the indexed WAD directories.
 func (idx *DirIndex) ArePresetFilesInstalled(p Preset) bool {
 	if idx == nil {
 		return false
@@ -468,9 +478,10 @@ func (idx *DirIndex) ArePresetFilesInstalled(p Preset) bool {
 	return true
 }
 
-// NeedsSteamDiscovery reports whether fetching p may require Steam or GOG discovery
-// because p has no download sources, its base IWAD is missing, or any optional
-// companion file (such as idkfa 2024.wad) is missing from the indexed directories.
+// NeedsSteamDiscovery reports whether fetching p may require Steam or GOG
+// discovery because p has no download sources, its base IWAD is missing, or any
+// optional companion file (such as idkfa 2024.wad) is missing from the indexed
+// directories.
 func (idx *DirIndex) NeedsSteamDiscovery(p Preset) bool {
 	if idx == nil || len(p.Sources) == 0 {
 		return true
@@ -490,9 +501,10 @@ func (idx *DirIndex) NeedsSteamDiscovery(p Preset) bool {
 	return false
 }
 
-// ResolveReadme locates an accompanying documentation or text file for the preset.
-// Base IWAD presets (those with no non-optional files) fall back to <iwad>.txt,
-// whereas mapsets with required PWADs never borrow the base IWAD's text file.
+// ResolveReadme locates an accompanying documentation or text file for the
+// preset. Base IWAD presets (those with no non-optional files) fall back to
+// <iwad>.txt, whereas mapsets with required PWADs never borrow the base IWAD's
+// text file.
 func (idx *DirIndex) ResolveReadme(p Preset) (string, bool) {
 	if idx == nil || len(idx.roots) == 0 {
 		return "", false
@@ -597,7 +609,8 @@ func (idx *DirIndex) resolveReadmePrefix(p Preset) (string, bool) {
 
 // IsReadmeSuffix reports whether a normalized suffix after a preset or WAD stem
 // represents a README or versioned documentation suffix (such as "readme*",
-// "v<digit>*", or "<digit>.<digit>*") without matching sequel numbers ("2" or "2v1.0").
+// "v<digit>*", or "<digit>.<digit>*") without matching sequel numbers ("2" or
+// "2v1.0").
 func IsReadmeSuffix(rest string) bool {
 	if strings.HasPrefix(rest, "readme") {
 		return true
@@ -619,7 +632,8 @@ func IsReadmeSuffix(rest string) bool {
 	return false
 }
 
-// NormalizeFilename strips spaces, dashes, underscores, and lowers case for fuzzy matching.
+// NormalizeFilename strips spaces, dashes, underscores, and lowers case for
+// fuzzy matching.
 func NormalizeFilename(name string) string {
 	return filenameReplacer.Replace(strings.ToLower(name))
 }

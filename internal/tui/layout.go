@@ -2,9 +2,9 @@ package tui
 
 const (
 	sideBySideMinWidth = 90
-	leftPanelWidth     = 44 // interior content width (42) + horizontal padding (2)
+	leftPanelWidth     = 44 // 42 content cols and 2 horizontal padding cols
 	gutterWidth        = 2  // horizontal space between panes
-	boxBorderColumns   = 4  // 2 border chars on left box + 2 border chars on right box
+	boxBorderColumns   = 4  // 2 border cols per left and right box
 
 	minSearchWidth = 20
 	maxSearchWidth = 50
@@ -25,7 +25,8 @@ func calculateSearchWidth(termWidth int) int {
 	return w
 }
 
-// calculateInteriorHeight returns the shared interior box height for both the main panes and README viewer.
+// calculateInteriorHeight returns the shared interior box height for both the
+// main panes and README viewer.
 func calculateInteriorHeight(termHeight int) int {
 	h := termHeight - 8
 	if h < 5 {
@@ -34,7 +35,8 @@ func calculateInteriorHeight(termHeight int) int {
 	return h
 }
 
-// calculateReadmeDimensions returns the responsive outer box and viewport dimensions for the README viewer.
+// calculateReadmeDimensions returns the responsive outer box and viewport
+// dimensions for the README viewer.
 func calculateReadmeDimensions(termWidth, termHeight int) (boxWidth, vpWidth, vpHeight int) {
 	boxWidth = termWidth - 2
 	if boxWidth < minBoxWidth {

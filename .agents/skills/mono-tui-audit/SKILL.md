@@ -19,7 +19,8 @@ Use this skill when auditing or reviewing `internal/tui/`, `cmd/doom/wads.go`, `
    alignment, SGR reset discipline, component measurements, and color capability degradation).
 4. [patterns.md](../mono-tui-design/references/patterns.md): Compare against `Footer Command Bar`, `Focused Surface`,
    `Master-Detail`, `Expand-to-Focus`, and `Search/Select Set` checklists.
-5. [AGENTS.md](../../../AGENTS.md): Verify repository-wide glyph hygiene, 120-column line limits, and test coverage.
+5. [AGENTS.md](../../../AGENTS.md): Verify repository-wide glyph hygiene, 80-column comment and 120-column code limits,
+   and test coverage.
 
 ## Step-by-step audit checklist
 

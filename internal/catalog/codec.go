@@ -16,13 +16,14 @@ var personalPathRegex = regexp.MustCompile(
 	`(?i)(/home/[a-z0-9_-]+|/Users/[a-z0-9_-]+|C:(?:\\+|/)Users(?:\\+|/)|%USERPROFILE%)`,
 )
 
-// FindPersonalPath returns the first personal-path substring matched in s, or "".
+// FindPersonalPath returns the first personal-path substring matched in s, or
+// "".
 func FindPersonalPath(s string) string {
 	return personalPathRegex.FindString(s)
 }
 
-// DecodeEntity strictly decodes a single JSON entity document.
-// Unknown fields, trailing tokens, and unsupported schema versions are rejected.
+// DecodeEntity strictly decodes a single JSON entity document. Unknown fields,
+// trailing tokens, and unsupported schema versions are rejected.
 func DecodeEntity(data []byte) (Entity, error) {
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
 	data = bytes.TrimSpace(data)
@@ -245,7 +246,8 @@ type ScanOptions struct {
 	QuarantinePrefix   bool
 }
 
-// ScanFS reads and decodes every non-hidden .json entity file in the root of fsys.
+// ScanFS reads and decodes every non-hidden .json entity file in the root of
+// fsys.
 func ScanFS(fsys fs.FS, opts ScanOptions) ([]Entity, []Diagnostic, error) {
 	severity := opts.Severity
 	if severity == "" {

@@ -35,8 +35,8 @@ func isMachineDSDASaveKey(key string) bool {
 	return strings.EqualFold(strings.TrimSpace(key), "snd_device")
 }
 
-// UserOverlayCounts returns the count of customized UZDoom command lines and DSDA-Doom keys
-// currently saved under paths.PortCfgDir.
+// UserOverlayCounts returns the count of customized UZDoom command lines and
+// DSDA-Doom keys currently saved under paths.PortCfgDir.
 func UserOverlayCounts(paths *config.Paths) (uzdoomLines, dsdaKeys int) {
 	if paths == nil || strings.TrimSpace(paths.PortCfgDir) == "" {
 		return 0, 0
@@ -123,9 +123,10 @@ func extractAutoexecUserDiff(baseText, liveText string) ([]string, int) {
 	return kept, cmdCount
 }
 
-// SaveUserConfigs captures personal customizations from live installed dsda-doom.cfg and
-// autoexec.cfg files into paths.PortCfgDir, excluding machine-specific resolution, refresh
-// rate, and SoundFont path values so the resulting files are portable across systems.
+// SaveUserConfigs captures personal customizations from live installed
+// dsda-doom.cfg and autoexec.cfg files into paths.PortCfgDir, excluding
+// machine-specific resolution, refresh rate, and SoundFont path values so the
+// resulting files are portable across systems.
 func SaveUserConfigs(paths *config.Paths, target string, out io.Writer) error {
 	if paths == nil || strings.TrimSpace(paths.PortCfgDir) == "" {
 		return errors.New("portcfg override directory is not configured")
@@ -226,8 +227,8 @@ func SaveUserConfigs(paths *config.Paths, target string, out io.Writer) error {
 	return nil
 }
 
-// ResetUserConfigs removes saved personal port-configuration overrides under paths.PortCfgDir
-// along with any .bak.* backup siblings.
+// ResetUserConfigs removes saved personal port-configuration overrides under
+// paths.PortCfgDir along with any .bak.* backup siblings.
 func ResetUserConfigs(paths *config.Paths, target string, out io.Writer) (bool, error) {
 	if paths == nil || strings.TrimSpace(paths.PortCfgDir) == "" {
 		return false, errors.New("portcfg override directory is not configured")

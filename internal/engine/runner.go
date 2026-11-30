@@ -1,4 +1,5 @@
-// Package engine manages source port downloading, execution, and argument synthesis.
+// Package engine manages source port downloading, execution, and argument
+// synthesis.
 package engine
 
 import (
@@ -25,7 +26,8 @@ type LaunchOptions struct {
 	Catalog        *catalog.Catalog
 }
 
-// LaunchPlan contains the resolved engine binary and constructed arguments ready for execution.
+// LaunchPlan contains the resolved engine binary and constructed arguments
+// ready for execution.
 type LaunchPlan struct {
 	Preset       catalog.Preset
 	Engine       string
@@ -171,10 +173,11 @@ func buildEngineArgs(
 	return orderedFiles, args
 }
 
-// PrepareLaunch resolves engine binaries, files, and arguments to create a LaunchPlan.
-// Resolved binary and asset paths are canonicalized to absolute paths so child working
-// directory changes in Execute never break relative bin-dir or wads-dir configurations
-// and relative filenames starting with '-', '+', or '@' cannot inject engine flags.
+// PrepareLaunch resolves engine binaries, files, and arguments to create a
+// LaunchPlan. Resolved binary and asset paths are canonicalized to absolute
+// paths so child working directory changes in Execute never break relative
+// bin-dir or wads-dir configurations and relative filenames starting with '-',
+// '+', or '@' cannot inject engine flags.
 func PrepareLaunch(p catalog.Preset, opts LaunchOptions) (*LaunchPlan, error) {
 	out := opts.Out
 	if out == nil {
@@ -313,8 +316,9 @@ func Execute(plan *LaunchPlan, out, errOut io.Writer) error {
 	return cmd.Run()
 }
 
-// ResolveBinary searches for an engine executable in an explicit path, binDir, or system PATH,
-// returning a canonicalized absolute path so callers can safely set cmd.Dir.
+// ResolveBinary searches for an engine executable in an explicit path, binDir,
+// or system PATH, returning a canonicalized absolute path so callers can safely
+// set cmd.Dir.
 func ResolveBinary(engine, binDir string) (string, error) {
 	if filepath.IsAbs(engine) || strings.ContainsRune(engine, filepath.Separator) ||
 		strings.ContainsRune(engine, '/') || strings.ContainsRune(engine, '\\') {
@@ -361,9 +365,10 @@ func ResolveBinary(engine, binDir string) (string, error) {
 	)
 }
 
-// FormatLaunchPreview synthesizes a pure, zero-I/O command-line preview string for p
-// using the pre-constructed idx and catalog, falling back to raw filenames when required
-// files are not resolved in idx and omitting missing optional files when idx is non-nil.
+// FormatLaunchPreview synthesizes a pure, zero-I/O command-line preview string
+// for p using the pre-constructed idx and catalog, falling back to raw
+// filenames when required files are not resolved in idx and omitting missing
+// optional files when idx is non-nil.
 func FormatLaunchPreview(
 	p catalog.Preset,
 	cat *catalog.Catalog,

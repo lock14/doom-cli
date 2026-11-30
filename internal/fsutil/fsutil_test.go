@@ -156,7 +156,8 @@ func TestBackupRetentionAndRemoveBackups(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "entity.json")
 
-	// 1st write creates target, writes 2..7 create 6 backups; only the 3 newest should remain.
+	// 1st write creates target, writes 2..7 create 6 backups; only the 3 newest
+	// should remain.
 	var bakPaths []string
 	for i := 1; i <= 7; i++ {
 		bak, err := WriteFileAtomic(target, []byte{byte('0' + i)}, 0o644)
@@ -181,7 +182,8 @@ func TestBackupRetentionAndRemoveBackups(t *testing.T) {
 	if len(remaining) != MaxBackupsPerFile {
 		t.Fatalf("retained backups = %d (%v), want %d", len(remaining), remaining, MaxBackupsPerFile)
 	}
-	// Verify the 3 newest backup paths (representing versions 4, 5, 6) are retained.
+	// Verify the 3 newest backup paths (representing versions 4, 5, 6) are
+	// retained.
 	for idx, wantBak := range bakPaths[len(bakPaths)-MaxBackupsPerFile:] {
 		data, err := os.ReadFile(wantBak)
 		if err != nil {
@@ -221,7 +223,8 @@ func TestDownloadVerifiedAndFailedReaderNoSpuriousBackup(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// 2. WriteReaderAtomic with failing reader must not overwrite target or create a spurious backup
+	// 2. WriteReaderAtomic with failing reader must not overwrite target or
+	// create a spurious backup
 	if _, bak, err := WriteReaderAtomic(target, failingReader{}, 0o644); err == nil || bak != "" {
 		t.Fatalf("expected WriteReaderAtomic error and empty backup on failingReader, got bak=%q err=%v", bak, err)
 	}
@@ -233,7 +236,8 @@ func TestDownloadVerifiedAndFailedReaderNoSpuriousBackup(t *testing.T) {
 		t.Fatalf("unexpected files after failed WriteReaderAtomic: %v", entries)
 	}
 
-	// 3. DownloadVerified verifies User-Agent, SHA-256 mismatch cleanup, and valid overwrite
+	// 3. DownloadVerified verifies User-Agent, SHA-256 mismatch cleanup, and
+	// valid overwrite
 	payload := []byte("verified-doom-payload")
 	sum := sha256.Sum256(payload)
 	validHex := hex.EncodeToString(sum[:])
@@ -245,7 +249,8 @@ func TestDownloadVerifiedAndFailedReaderNoSpuriousBackup(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	// SHA-256 mismatch must leave original file untouched and create no backup or leftover temp file
+	// SHA-256 mismatch must leave original file untouched and create no backup
+	// or leftover temp file
 	if _, err := DownloadVerified(srv.Client(), srv.URL, target, "000000", 0o644); err == nil ||
 		!strings.Contains(err.Error(), "sha256 mismatch") {
 		t.Fatalf("expected sha256 mismatch error, got %v", err)
@@ -281,7 +286,8 @@ func TestSafeJoin_FilesystemRootAndBoundsAndRedirectDowngrade(t *testing.T) {
 		}
 	}
 
-	// WriteLimitedReaderAtomic enforces maxBytes without creating destination or backup.
+	// WriteLimitedReaderAtomic enforces maxBytes without creating destination
+	// or backup.
 	dir := t.TempDir()
 	target := filepath.Join(dir, "secret.json")
 	if err := os.WriteFile(target, []byte("initial"), 0o600); err != nil {

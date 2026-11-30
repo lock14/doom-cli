@@ -78,7 +78,8 @@ func TestSynthesizeIDKFAWADAndDiscoverFromExtras(t *testing.T) {
 		t.Fatalf("synthesized idkfa 2024.wad failed ReadDirectory: hdr=%+v err=%v", hdr, err)
 	}
 
-	// H_E1M1 -> D_E1M1; H_E2M3 -> D_E2M3 + D_INTER; H_RUNNIN -> D_RUNNIN + D_RUNNI2 (5 directory entries)
+	// H_E1M1 maps to D_E1M1, H_E2M3 maps to D_E2M3 and D_INTER, and H_RUNNIN
+	// maps to D_RUNNIN and D_RUNNI2 (5 directory entries).
 	wantTracks := []wadfmt.Lump{
 		{Name: "D_E1M1", Data: []byte("OggS-idkfa-e1m1")},
 		{Name: "D_E2M3", Data: []byte("OggS-idkfa-e2m3")},

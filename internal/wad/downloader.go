@@ -1,4 +1,5 @@
-// Package wad handles multi-mirror downloading, zip extraction, and SoundFont deployment.
+// Package wad handles multi-mirror downloading, zip extraction, and SoundFont
+// deployment.
 package wad
 
 import (
@@ -61,7 +62,8 @@ func (d *Downloader) roots() []string {
 	return nil
 }
 
-// FilterExpectedFiles returns the required file names from files, omitting optional entries.
+// FilterExpectedFiles returns the required file names from files, omitting
+// optional entries.
 func FilterExpectedFiles(files []catalog.FileSpec) []string {
 	var filtered []string
 	for _, f := range files {
@@ -73,12 +75,14 @@ func FilterExpectedFiles(files []catalog.FileSpec) []string {
 	return filtered
 }
 
-// IsPresetInstalled checks whether all required files for the preset are present across configured WAD roots.
+// IsPresetInstalled checks whether all required files for the preset are
+// present across configured WAD roots.
 func (d *Downloader) IsPresetInstalled(p catalog.Preset) bool {
 	return catalog.NewDirIndex(d.roots()...).WithPresets(p).ArePresetFilesInstalled(p)
 }
 
-// DownloadPreset downloads and extracts the required files for a specific preset.
+// DownloadPreset downloads and extracts the required files for a specific
+// preset.
 func (d *Downloader) DownloadPreset(p catalog.Preset) error {
 	_, err := d.downloadPresetWithIndex(p, nil)
 	return err
@@ -315,8 +319,8 @@ func (d *Downloader) DownloadSelected(presets []catalog.Preset, cat *catalog.Cat
 	return nil
 }
 
-// DownloadAll downloads all downloadable community megawads in the catalog whose base IWAD
-// resolves across configured WAD roots.
+// DownloadAll downloads all downloadable community megawads in the catalog
+// whose base IWAD resolves across configured WAD roots.
 func (d *Downloader) DownloadAll(cat *catalog.Catalog) error {
 	fmt.Fprintf(d.Out, "=== Doom Community Megawad Downloader ===\n")
 	fmt.Fprintf(d.Out, "Target directory: %s\n\n", d.WadsDir)

@@ -227,7 +227,8 @@ func TestNewRootCmd(t *testing.T) {
 		t.Error("expected rootCmd.FParseErrWhitelist.UnknownFlags to be true")
 	}
 
-	// Verify all 12 non-positional commands reject unexpected positional arguments
+	// Verify all 12 non-positional commands reject unexpected positional
+	// arguments
 	noArgsCommands := [][]string{
 		{"wads"},
 		{"wads", "list"},
@@ -256,7 +257,8 @@ func TestNewRootCmd(t *testing.T) {
 		}
 	}
 
-	// Verify bare `doom -skill 4` routes to rootCmd and passes argument validation
+	// Verify bare `doom -skill 4` routes to rootCmd and passes argument
+	// validation
 	targetCmd, flags, findErr := cmd.Find([]string{"-skill", "4"})
 	if findErr != nil {
 		t.Fatalf("cmd.Find([-skill 4]) unexpected error: %v", findErr)
@@ -287,7 +289,8 @@ func TestRootCmd_Version(t *testing.T) {
 func TestSubcommandFlagScoping(t *testing.T) {
 	t.Parallel()
 
-	// 1. root command has local --engine (-e) and --dry-run flags, and wads command does not
+	// 1. root command has local --engine (-e) and --dry-run flags, and wads
+	// command does not
 	rootCmd := newRootCmd()
 	engFlag := rootCmd.Flags().Lookup("engine")
 	if engFlag == nil || engFlag.Shorthand != "e" {
@@ -354,7 +357,8 @@ func TestSubcommandFlagScoping(t *testing.T) {
 		t.Error("expected wads set not to have --reset flag (reset is a separate subcommand)")
 	}
 
-	// 4. --force is scoped locally to setup, wads fetch, wads scan, and engines install
+	// 4. --force is scoped locally to setup, wads fetch, wads scan, and engines
+	// install
 	setupCmd := newSetupCmd()
 	for _, want := range []string{"force", "games", "wads"} {
 		if setupCmd.Flags().Lookup(want) == nil {
@@ -421,7 +425,8 @@ func TestRootDirectLauncherDryRunAndEngineOverride(t *testing.T) {
 		}
 	}
 
-	// 1. Naked `doom --dry-run` launches The Ultimate Doom (DOOM.WAD) in dsda-doom
+	// 1. Naked `doom --dry-run` launches The Ultimate Doom (DOOM.WAD) in
+	// dsda-doom
 	var out bytes.Buffer
 	rootCmd := newRootCmd()
 	rootCmd.SetOut(&out)
@@ -433,7 +438,8 @@ func TestRootDirectLauncherDryRunAndEngineOverride(t *testing.T) {
 		t.Errorf("expected naked doom --dry-run to launch DOOM.WAD in dsda-doom, got:\n%s", out.String())
 	}
 
-	// 2. Unquoted `doom --dry-run -euzdoom Doom II +map MAP01` launches DOOM2.WAD in uzdoom with +map MAP01
+	// 2. Unquoted `doom --dry-run -euzdoom Doom II +map MAP01` launches
+	// DOOM2.WAD in uzdoom with +map MAP01
 	out.Reset()
 	rootCmd = newRootCmd()
 	rootCmd.SetOut(&out)
@@ -447,14 +453,16 @@ func TestRootDirectLauncherDryRunAndEngineOverride(t *testing.T) {
 		t.Errorf("expected dry-run output to contain uzdoom, DOOM2.WAD, and +map MAP01, got:\n%s", out.String())
 	}
 
-	// 2b. Unknown double-dash flag before `--` is rejected with unknown flag error
+	// 2b. Unknown double-dash flag before `--` is rejected with unknown flag
+	// error
 	rootCmd = newRootCmd()
 	rootCmd.SetArgs([]string{"--dryrun"})
 	if err := rootCmd.Execute(); err == nil || !strings.Contains(err.Error(), "unknown flag: --dryrun") {
 		t.Errorf("expected unknown flag error for --dryrun, got %v", err)
 	}
 
-	// 3. `doom -skill 4 -warp 1 1 --dry-run` launches DOOM.WAD with forwarded engine flags and without --dry-run leaked
+	// 3. `doom -skill 4 -warp 1 1 --dry-run` launches DOOM.WAD with forwarded
+	// engine flags and without --dry-run leaked
 	out.Reset()
 	rootCmd = newRootCmd()
 	rootCmd.SetOut(&out)
@@ -471,8 +479,9 @@ func TestRootDirectLauncherDryRunAndEngineOverride(t *testing.T) {
 		)
 	}
 
-	// 4. Single-dash Doom engine flags containing 'e', 'h', or 'v', or ending in 'e'
-	// (-nomonsters, -complevel 21, -shorttics, -viddump, -episode 2, -height 1080, -he, -ve, -respawn, -deh, -nomouse)
+	// 4. Single-dash Doom engine flags containing 'e', 'h', or 'v', or ending
+	// in 'e' (-nomonsters, -complevel 21, -shorttics, -viddump, -episode 2,
+	// -height 1080, -he, -ve, -respawn, -deh, -nomouse)
 	out.Reset()
 	rootCmd = newRootCmd()
 	rootCmd.SetOut(&out)
@@ -512,7 +521,8 @@ func TestRootDirectLauncherDryRunAndEngineOverride(t *testing.T) {
 		t.Errorf("expected DOOM2.WAD with -nomonsters -episode 2, got:\n%s", out.String())
 	}
 
-	// 4c. Empty -e "" and --engine="" are rejected, and -ve --help / -he --version print help/version cleanly
+	// 4c. Empty -e "" and --engine="" are rejected, and -ve --help / -he
+	// --version print help/version cleanly
 	for _, badArgs := range [][]string{
 		{"--dry-run", "-e", ""},
 		{"--dry-run", "--engine="},
@@ -569,7 +579,8 @@ func TestRootDirectLauncherDryRunAndEngineOverride(t *testing.T) {
 		t.Fatalf("engines reset dsda-doom failed: %v", err)
 	}
 
-	// 5. Preset resolution via findPreset (Roman numeral, implicit doom prefix, WAD stem, and token matching)
+	// 5. Preset resolution via findPreset (Roman numeral, implicit doom prefix,
+	// WAD stem, and token matching)
 	for _, tc := range []struct {
 		query    string
 		wantIWAD string
@@ -698,7 +709,8 @@ func TestSplitCommandArgsAndQuotedCLIFlags(t *testing.T) {
 		t.Errorf("doomPreset.Args = %#v, want %#v", doomPreset, wantWadArgs)
 	}
 
-	// Verify 'doom wads show' displays [Disabled] for default-off soundtrack and '--include-file' enables it
+	// Verify 'doom wads show' displays [Disabled] for default-off soundtrack
+	// and '--include-file' enables it
 	var showBefore bytes.Buffer
 	showCmd1 := newWadsCmd()
 	showCmd1.SetOut(&showBefore)

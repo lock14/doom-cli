@@ -12,7 +12,8 @@ func TestDecodeTextCP437(t *testing.T) {
 	if got := DecodeText(cp437); got != "╔═╗" {
 		t.Fatalf("unexpected CP437 decode: %q", got)
 	}
-	// Verify DecodeText maps CP437 0x81 ('ü') cleanly without U+FFFD replacement
+	// Verify DecodeText maps CP437 0x81 ('ü') cleanly without U+FFFD
+	// replacement
 	if got := DecodeText([]byte{'M', 0x81, 'l', 'l', 'e', 'r'}); got != "Müller" {
 		t.Errorf("DecodeText(CP437 0x81) = %q, want \"Müller\"", got)
 	}

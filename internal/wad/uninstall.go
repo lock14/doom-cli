@@ -12,9 +12,10 @@ import (
 	"github.com/lock14/doom-cli/internal/fsutil"
 )
 
-// UninstallPreset removes preset-exclusive PWAD, PK3, DeHackEd, and companion README files
-// (along with any .bak.* backups) from primaryWadsDir while protecting base IWADs, assets shared
-// by other presets in cat, and files residing in secondary read-only extraWadRoots.
+// UninstallPreset removes preset-exclusive PWAD, PK3, DeHackEd, and companion
+// README files (along with any .bak.* backups) from primaryWadsDir while
+// protecting base IWADs, assets shared by other presets in cat, and files
+// residing in secondary read-only extraWadRoots.
 func UninstallPreset(
 	p catalog.Preset,
 	cat *catalog.Catalog,

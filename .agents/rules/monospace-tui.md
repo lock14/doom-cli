@@ -38,15 +38,16 @@ archetypes:
     (`viewingLaunchOpts` in `internal/tui/options.go`), the 3-tab configuration manager and diff viewer
     (`viewingConfigMgr` and `s.viewingDiff` in `config_view.go`, `config_actions.go`, and `config_tabs.go`), and
     contextual help (`viewingHelp` in `internal/tui/modals.go`).
-*   **Workflow archetype**: `§12.4` search-act and `§12.2` inspect-configure. The preset list defaults to installed and
-    `LayerUser` presets (`Installed (N • F3: +M)`) and opens `Catalog (N • 0 ready)` automatically when zero presets
-    exist on disk. Real-time search filters presets across `Name`, `Game`, `Engine`, `Category`, and `Compatibility`.
-    Search also matches `Genre`, `Difficulty`, `Quality`, and non-optional PWAD names (`av.wad`, `nerve.wad`). It
-    matches `complevel <N>` or `cl<N>` tokens and readiness (`ready`, `installed`, `missing`) too. Highlighting a row
-    previews game taxonomy, IWAD, PWADs, and DeHackEd patches. It also displays `Complevel:`, `Launch Args:`, primary
-    `Link:`, and README status. From the browser, `Enter` launches, `F3` or `Ctrl+T` toggles the full catalog (dimming
-    uninstalled rows), and `Ctrl+O` or `F4` opens launch options. `Ctrl+G` or `F2` opens the configuration manager,
-    `Ctrl+F` fetches missing WADs in place, `Tab` or `Ctrl+R` opens the README, and `F1` or `Alt+?` opens help.
+*   **Workflow archetype** (`§12.4` search-act and `§12.2` inspect-configure):
+    *   **Library defaults**: Defaults to installed and `LayerUser` presets (`Installed (N • F3: +M)`) and opens
+        `Catalog (N • 0 ready)` automatically when zero presets exist on disk.
+    *   **Live fuzzy search**: Filters across `Name`, `Game`, `Engine`, `Category`, and `Compatibility`. Also matches
+        `Genre`, `Difficulty`, `Quality`, non-optional PWAD names, `complevel <N>` or `cl<N>`, and readiness.
+    *   **Preview metadata**: Highlighting a row displays game taxonomy, IWAD, PWADs, and DeHackEd patches. It also
+        shows `Complevel:`, `Launch Args:`, primary `Link:`, and README availability.
+    *   **Browser actions**: `Enter` launches, `F3` or `Ctrl+T` toggles the full catalog (dimming uninstalled rows), and
+        `Ctrl+O` or `F4` opens launch options. `Ctrl+G` or `F2` opens the configuration manager, `Ctrl+F` fetches
+        missing WADs, `Tab` or `Ctrl+R` opens the README, and `F1` or `Alt+?` opens help.
 
 ## Project overrides and conventions
 
@@ -54,14 +55,16 @@ archetypes:
 
 <!-- markdownlint-disable-next-line MD013 -->
 *   **Original**: Applications MUST NOT use double-line borders for Level 0–2 elements. Applications MUST NOT use single-line borders for Level 3–4 elements.
-*   **Project rule**: Non-overlapping Level 1 split and expanded panes use single-line `─│` edges in compliance with
-    `§6.2` and `§5.5`. This applies to split panes (`Presets` and `Preset Details`) and expanded views (`README Viewer`,
-    `Launch Options — <Name>`, `Doom CLI & Engine Configuration`, `Configuration Diff`, and `Keybindings & Features`).
-    `renderBoxWithTitle` in `internal/tui/render.go` overrides sharp `┌┐└┘` corners with `lipgloss.RoundedBorder()`
-    (`╭╮╰╯`). Theme border and title tokens distinguish focus levels (`BorderFgActive` and bold `TitleActive` versus
-    `BorderFgInactive` and normal-weight `TitleInactive`) rather than double-line `╔╗╚╝═║` frames (`§5.5` and `§9.6`).
-    Apply border tokens uniformly across all four edges so `.Faint(true)` (`SGR 2`) dims the entire inactive frame in
-    `MonochromeTheme`.
+*   **Project rule**:
+    *   Non-overlapping Level 1 split panes (`Presets` and `Preset Details`) and expanded views (`README Viewer`,
+        `Launch Options — <Name>`, `Doom CLI & Engine Configuration`, `Configuration Diff`, and
+        `Keybindings & Features`) use single-line `─│` edges in compliance with `§6.2` and `§5.5`.
+    *   `renderBoxWithTitle` in `internal/tui/render.go` overrides sharp `┌┐└┘` corners with `lipgloss.RoundedBorder()`
+        (`╭╮╰╯`).
+    *   Theme border and title tokens distinguish focus levels (`BorderFgActive` and bold `TitleActive` versus
+        `BorderFgInactive` and normal-weight `TitleInactive`) rather than double-line `╔╗╚╝═║` frames (`§5.5` and
+        `§9.6`), applied uniformly across all four edges so `.Faint(true)` (`SGR 2`) dims inactive frames in
+        `MonochromeTheme`.
 *   **Reason**: Single-line borders on non-overlapping Level 1 panes already comply with `§6.2` and `§5.5`. This
     override specifically covers `lipgloss.RoundedBorder()` (`╭╮╰╯`) corners across interactive Level 1 panes while
     4-edge color tokens, bold titles, and `SGR 2` dim attributes communicate active focus.
@@ -105,14 +108,15 @@ archetypes:
 ### [OVERRIDE] §7.2 and §8.1 left quarter-block cursor bar and bold highlight for list selection
 
 *   **Original**: - Focused text MUST use reverse video (SGR 7).
-*   **Project rule**: `renderListLines` (`internal/tui/render.go`), `renderLaunchOptionsView`
-    (`internal/tui/options.go`), and `renderConfigManagerView` (`internal/tui/config_view.go`) indicate the active
-    preset or form row using a `2`-column left quarter-block cursor bar (`▎ `, `U+258E` via `CursorBar`) paired with
-    bold accent typography (`CursorText` and `ValueBold`, `SGR 1`) rather than full-row reverse video (`SGR 7`) or
-    `[▸ item ◂]` bracket markers. In `Launch Options`, `Complevel` binds to typed `OverrideSet.Complevel`
-    (`ComplevelUnset = -1` for `None`) and `Solo-Net (-solonet)` binds to `append-engine-args["dsda-doom"]`. Whenever a
-    ZDoom-family engine is active, both Boom-only fields dim via `.Faint(true)` (`SGR 2`), skip focus navigation
-    (`isFieldDisabled`), and stay omitted from synthesized launch arguments.
+*   **Project rule**:
+    *   `renderListLines` (`internal/tui/render.go`), `renderLaunchOptionsView` (`internal/tui/options.go`), and
+        `renderConfigManagerView` (`internal/tui/config_view.go`) mark the active preset or form row with a `2`-column
+        left quarter-block cursor bar (`▎ `, `U+258E` via `CursorBar`) and bold accent typography (`CursorText` and
+        `ValueBold`, `SGR 1`) instead of full-row reverse video (`SGR 7`) or `[▸ item ◂]` markers.
+    *   In `Launch Options`, `Complevel` binds to typed `OverrideSet.Complevel` (`ComplevelUnset = -1` for `None`) and
+        `Solo-Net (-solonet)` binds to `append-engine-args["dsda-doom"]`; whenever a ZDoom-family engine is active, both
+        Boom-only fields dim via `.Faint(true)` (`SGR 2`), skip focus navigation (`isFieldDisabled`), and stay omitted
+        from synthesized launch arguments.
 *   **Reason**: Preserves clean horizontal scan lines, right-aligned `[DSDA]` and `[UZDoom]` engine badges, and form
     value readability without full-row background blocks overpowering the `60-30-10` palette while maintaining a
     non-color glyph indicator (`▎ `) for accessibility (`§5.3` and `§9.6`).
@@ -169,13 +173,16 @@ archetypes:
 ### [OVERRIDE] §R3.2 curated 60-30-10 semantic theme palettes and custom JSON themes
 
 *   **Original**: | Primary | 75 (light blue) | 17 (dark blue) | fg #5fafff, bg #00005f |
-*   **Project rule**: `Theme` and `ThemeStyles` in `internal/tui/theme.go` and `internal/tui/builtin_themes.go` govern
-    all TUI colors. The CLI ships 10 built-in 60-30-10 palettes: `classic` (ANSI-16 default), `blood`, `toxic`,
-    `inferno`, and `frost`. The remaining five are `plasma`, `heretic`, `amber`, `sigil`, and `monochrome`. Custom user
-    themes load from `<ConfigDir>/themes/<name>.json`. TrueColor text tokens meet `§9.5` WCAG AA contrast thresholds
-    while 30% structural border tokens (`BorderActive` and `BorderInactive`) use intentional atmospheric contrast, and
-    `MonochromeTheme.StatusMissing` uses bold reverse video (`SGR 1;7`, `§R3.4`). Never hardcode raw ANSI color numbers
-    or hex strings in `render.go`, `modals.go`, `options.go`, `config_view.go`, `config_tabs.go`, or `launcher.go`.
+*   **Project rule**:
+    *   `Theme` and `ThemeStyles` in `internal/tui/theme.go` and `internal/tui/builtin_themes.go` govern all TUI colors.
+        The CLI ships 10 built-in 60-30-10 palettes: `classic` (ANSI-16 default), `blood`, `toxic`, `inferno`, and
+        `frost`. The remaining five are `plasma`, `heretic`, `amber`, `sigil`, and `monochrome`, alongside custom
+        `<ConfigDir>/themes/<name>.json` files.
+    *   TrueColor text tokens meet `§9.5` WCAG AA contrast thresholds while 30% structural border tokens
+        (`BorderActive` and `BorderInactive`) use intentional atmospheric contrast, and `MonochromeTheme.StatusMissing`
+        uses bold reverse video (`SGR 1;7`, `§R3.4`).
+    *   Never hardcode raw ANSI color numbers or hex strings in `render.go`, `modals.go`, `options.go`,
+        `config_view.go`, `config_tabs.go`, or `launcher.go`.
 *   **Reason**: Preserves Doom-inspired episode and source-port palettes alongside an ANSI-16 default (`classic`) and
     high-contrast accessibility (`monochrome`).
 
@@ -208,15 +215,17 @@ archetypes:
 
 ### [P1] universal rectangular badges by default and opt-in Nerd Fonts capsules
 
-*   **Project rule**: Default all badges and prompts to universal ASCII and standard Unicode glyphs (`•`, `✓`, `✗`,
-    `…`) with zero Unicode Private Use Area (PUA) characters or emojis. Default badges include ` DOOM `, `[DSDA]`,
-    `[UZDoom]`, and `[✓ Readme]`, plus `  Filter: ` and `  README Viewer` prompts. Status markers use `[✓ Found]`,
-    `[✗ Missing]`, `[Optional]`, and `[Disabled]`. `formatEngineTagWithCatalog` (`internal/tui/render.go`) formats
-    custom engine badges (`EngineConfig.BadgeText()`) as 8-column bracketed tags (`"[" + padOrTruncateName(badge, 6) +
-    "]"`) to align with `[DSDA]  ` and `[UZDoom]`, styling `boom` engines with `TagDSDA` and `zdoom` engines with
-    `TagUZDoom`. Only call `renderCapsule` (`internal/tui/render.go`) with rounded Powerlevel10k caps (`U+E0B6` and
-    `U+E0B4`) when `m.nerdFonts` (`nerd-fonts: true` via `doom config set nerd-fonts on`) is active across `RenderBrandPill`,
-    `RenderStatsPill`, `RenderScrollPill`, `renderLaunchOptionsView`, and `renderConfigManagerView`.
+*   **Project rule**:
+    *   Default all badges and prompts to universal ASCII and standard Unicode glyphs (`•`, `✓`, `✗`, `…`) with zero
+        Unicode Private Use Area (PUA) characters or emojis. Default badges include ` DOOM `, `[DSDA]`, `[UZDoom]`, and
+        `[✓ Readme]`, plus `  Filter: ` and `  README Viewer`. Status markers use `[✓ Found]`, `[✗ Missing]`,
+        `[Optional]`, and `[Disabled]`.
+    *   `formatEngineTagWithCatalog` (`internal/tui/render.go`) formats custom engine badges
+        (`EngineConfig.BadgeText()`) as 8-column bracketed tags (`"[" + padOrTruncateName(badge, 6) + "]"`) aligned with
+        `[DSDA]  ` and `[UZDoom]`, styling `boom` engines with `TagDSDA` and `zdoom` engines with `TagUZDoom`.
+    *   Only call `renderCapsule` (`internal/tui/render.go`) with rounded Powerlevel10k caps (`U+E0B6` and `U+E0B4`)
+        when `m.nerdFonts` (`nerd-fonts: true` via `doom config set nerd-fonts on`) is active across `RenderBrandPill`,
+        `RenderStatsPill`, `RenderScrollPill`, `renderLaunchOptionsView`, and `renderConfigManagerView`.
 *   **Reason**: Prevents missing-glyph tofu (`□` or `?`) across default system fonts while supporting opt-in powerline
     styling. See [AGENTS.md](../../AGENTS.md).
 
@@ -231,15 +240,17 @@ archetypes:
 
 ### [P3] cached multi-root directory index on the UI thread
 
-*   **Project rule**: Resolve IWAD, PWAD, and README paths in `model` (`internal/tui/launcher.go`) strictly through
-    pre-constructed `*catalog.DirIndex` (`m.dirIndex`, including cached subdirectory entries) and `m.readmeCache`.
-    Render the `Launch Options` preview via pure zero-I/O `engine.FormatLaunchPreview` (never `engine.PrepareLaunch`).
-    Run `Ctrl+F` asset acquisition asynchronously through a cancellable `tea.Cmd` (`context.WithCancel`,
-    `steam.DiscoverAndExtractContext`, and `wad.Downloader{Ctx: ctx}`). Render and deploy `Configuration Manager` port
-    configs using the cached `s.detectedRes` and `s.detectedRate` (`display.DetectDisplay()`) snapshot via
-    `portcfg.RenderAutoexecWithRate`, `portcfg.RenderDSDADoomWithRes`, `portcfg.DiffConfigsWithDisplay`, and
-    `portcfg.DeployConfigsWithDisplay`. Never run uncached `os.ReadDir` walks, blocking downloads, or display-detection
-    subprocesses inside `View()` or per-keypress `Update()` cycles.
+*   **Project rule**:
+    *   Resolve IWAD, PWAD, and README paths in `model` (`internal/tui/launcher.go`) strictly through pre-constructed
+        `*catalog.DirIndex` (`m.dirIndex`, including cached subdirectory entries) and `m.readmeCache`.
+    *   Render the `Launch Options` preview via pure zero-I/O `engine.FormatLaunchPreview` (never
+        `engine.PrepareLaunch`), and run `Ctrl+F` asset acquisition asynchronously through a cancellable `tea.Cmd`
+        (`context.WithCancel`, `steam.DiscoverAndExtractContext`, and `wad.Downloader{Ctx: ctx}`).
+    *   Render and deploy `Configuration Manager` port configs using cached `s.detectedRes` and `s.detectedRate`
+        (`display.DetectDisplay()`) via `portcfg.RenderAutoexecWithRate`, `portcfg.RenderDSDADoomWithRes`,
+        `portcfg.DiffConfigsWithDisplay`, and `portcfg.DeployConfigsWithDisplay`.
+    *   Never run uncached `os.ReadDir` walks, blocking downloads, or display-detection subprocesses inside `View()` or
+        per-keypress `Update()` cycles.
 *   **Reason**: Keeps fuzzy filtering, form editing, and scrolling responsive without frame stutter on large
     multi-directory WAD collections.
 

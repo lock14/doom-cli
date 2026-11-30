@@ -1,4 +1,5 @@
-// Package tui provides terminal styling, theming, and interactive launcher views.
+// Package tui provides terminal styling, theming, and interactive launcher
+// views.
 package tui
 
 import (
@@ -69,7 +70,8 @@ type ThemeStyles struct {
 	Help             lipgloss.Style
 }
 
-// CustomThemeFile defines the JSON serialization format for user-authored custom theme files.
+// CustomThemeFile defines the JSON serialization format for user-authored
+// custom theme files.
 type CustomThemeFile struct {
 	Name           string `json:"name"`
 	Description    string `json:"description"`
@@ -140,7 +142,8 @@ func CompileStyles(t Theme) ThemeStyles {
 	}
 }
 
-// LoadThemeFile parses a JSON custom theme file, falling back to ClassicTheme for missing properties.
+// LoadThemeFile parses a JSON custom theme file, falling back to ClassicTheme
+// for missing properties.
 func LoadThemeFile(path string) (Theme, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -203,7 +206,8 @@ func assignColor(target *lipgloss.TerminalColor, val string) {
 	}
 }
 
-// ResolveTheme resolves a Theme from configTheme across built-in themes and custom JSON files.
+// ResolveTheme resolves a Theme from configTheme across built-in themes and
+// custom JSON files.
 func ResolveTheme(configTheme, themesDir string) Theme {
 	candidate := strings.TrimSpace(configTheme)
 	if candidate == "" {
@@ -230,8 +234,8 @@ func ResolveTheme(configTheme, themesDir string) Theme {
 	return ClassicTheme
 }
 
-// ListCustomThemes returns all valid custom JSON themes in themesDir that do not shadow
-// built-in theme names, ordered by filename.
+// ListCustomThemes returns all valid custom JSON themes in themesDir that do
+// not shadow built-in theme names, ordered by filename.
 func ListCustomThemes(themesDir string) []Theme {
 	if strings.TrimSpace(themesDir) == "" {
 		return nil
@@ -263,8 +267,8 @@ func ListCustomThemes(themesDir string) []Theme {
 	return custom
 }
 
-// RenderBrandPill renders the DOOM badge using this theme's brand styles.
-// If nerdFonts is true, it renders Powerlevel10k rounded capsule ends ( and ).
+// RenderBrandPill renders the DOOM badge using this theme's brand styles. If
+// nerdFonts is true, it renders Powerlevel10k rounded capsule ends ( and ).
 // Otherwise, it renders a universal solid rectangular badge.
 func (s ThemeStyles) RenderBrandPill(nerdFonts bool) string {
 	if nerdFonts {
@@ -273,7 +277,8 @@ func (s ThemeStyles) RenderBrandPill(nerdFonts bool) string {
 	return s.BrandBody.Render(" DOOM ")
 }
 
-// RenderStatsPill renders the preset count badge using this theme's stats styles.
+// RenderStatsPill renders the preset count badge using this theme's stats
+// styles.
 func (s ThemeStyles) RenderStatsPill(count, total int, nerdFonts bool) string {
 	text := fmt.Sprintf(" %d / %d presets ", count, total)
 	if nerdFonts {

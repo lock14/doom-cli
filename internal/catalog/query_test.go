@@ -13,7 +13,8 @@ func TestLookupNormalization_EngineDisplayName_And_RemovePresetCurated(t *testin
 		t.Fatalf("LoadCurated: %v", err)
 	}
 
-	// 1. Find and FindExact resolve Roman numeral, WAD stem, implicit doom prefix, and initialism queries
+	// 1. Find and FindExact resolve Roman numeral, WAD stem, implicit doom
+	// prefix, and initialism queries
 	for _, tc := range []struct {
 		query  string
 		wantID string
@@ -84,7 +85,8 @@ func TestLookupNormalization_EngineDisplayName_And_RemovePresetCurated(t *testin
 		}
 	}
 
-	// 1b. Ambiguous series queries resolve to the first episode in Find, but return an ambiguity error in FindExact
+	// 1b. Ambiguous series queries resolve to the first episode in Find, but
+	// return an ambiguity error in FindExact
 	if p := curated.Find("btsx"); p == nil || p.ID != "back-to-saturn-x-episode-1" {
 		t.Errorf("curated.Find(\"btsx\") = %+v, want back-to-saturn-x-episode-1", p)
 	}
@@ -92,7 +94,8 @@ func TestLookupNormalization_EngineDisplayName_And_RemovePresetCurated(t *testin
 		t.Errorf("expected curated.FindExact(\"btsx\") to return ambiguity error, got %v", err)
 	}
 
-	// 2. Add custom engine "Woof!" and verify FindEngine matches DisplayName "Woof!" and FormatLabel
+	// 2. Add custom engine "Woof!" and verify FindEngine matches DisplayName
+	// "Woof!" and FormatLabel
 	if _, err := AddEngine(userDir, curated, EngineConfig{
 		ID:          "woof",
 		DisplayName: "Woof!",
@@ -135,7 +138,8 @@ func TestLookupNormalization_EngineDisplayName_And_RemovePresetCurated(t *testin
 		}
 	}
 
-	// 3. RemovePreset rejects built-in curated presets even when an override exists or curated is nil
+	// 3. RemovePreset rejects built-in curated presets even when an override
+	// exists or curated is nil
 	engChoice := "uzdoom"
 	if _, _, err := ConfigPreset(userDir, cat, "doom2", OverridePatchRequest{Engine: &engChoice}); err != nil {
 		t.Fatalf("ConfigPreset(doom2): %v", err)

@@ -21,7 +21,8 @@ import (
 	"github.com/lock14/doom-cli/internal/fsutil"
 )
 
-// Installer manages downloading and deploying Doom source ports from declarative recipes.
+// Installer manages downloading and deploying Doom source ports from
+// declarative recipes.
 type Installer struct {
 	BinDir  string
 	AppsDir string
@@ -85,15 +86,17 @@ type GitHubRelease struct {
 	Assets  []GitHubAsset `json:"assets"`
 }
 
-// GitHubAsset represents a downloadable release asset from the GitHub Releases API.
+// GitHubAsset represents a downloadable release asset from the GitHub Releases
+// API.
 type GitHubAsset struct {
 	Name               string `json:"name"`
 	BrowserDownloadURL string `json:"browser_download_url"`
 	Digest             string `json:"digest,omitempty"`
 }
 
-// SelectAsset evaluates recipe.Assets regex patterns in priority order against assets,
-// returning the first matching download URL and optional SHA-256 hex digest.
+// SelectAsset evaluates recipe.Assets regex patterns in priority order against
+// assets, returning the first matching download URL and optional SHA-256 hex
+// digest.
 func SelectAsset(recipe catalog.PlatformRecipe, assets []GitHubAsset) (string, string, bool) {
 	for _, pattern := range recipe.Assets {
 		re, err := regexp.Compile("(?i)" + pattern)
@@ -171,13 +174,15 @@ func (ins *Installer) resolveRecipeAsset(repo string, recipe catalog.PlatformRec
 	return "", "", fmt.Errorf("no matching release asset found for %s", repo)
 }
 
-// DownloadFileVerified downloads a file from url to targetPath and checks expectedSHA256 when provided.
+// DownloadFileVerified downloads a file from url to targetPath and checks
+// expectedSHA256 when provided.
 func (ins *Installer) DownloadFileVerified(url, targetPath, expectedSHA256 string) error {
 	_, err := fsutil.DownloadVerifiedContext(ins.ctx(), ins.Client, url, targetPath, expectedSHA256, 0o755)
 	return err
 }
 
-// InstallEngine downloads and installs a single engine using its declarative InstallRecipe.
+// InstallEngine downloads and installs a single engine using its declarative
+// InstallRecipe.
 func (ins *Installer) InstallEngine(eng catalog.EngineConfig) error {
 	if eng.Install == nil {
 		return fmt.Errorf("engine %q does not define an install recipe", eng.ID)
@@ -222,8 +227,9 @@ func (ins *Installer) InstallEngine(eng catalog.EngineConfig) error {
 	return ins.deployAsset(targetName, url, sha256Hex)
 }
 
-// InstallCatalog attempts to install all engines in cat that define an InstallRecipe,
-// collecting and returning any errors after trying every installable engine.
+// InstallCatalog attempts to install all engines in cat that define an
+// InstallRecipe, collecting and returning any errors after trying every
+// installable engine.
 func (ins *Installer) InstallCatalog(cat *catalog.Catalog) error {
 	if cat == nil {
 		var err error
@@ -329,7 +335,8 @@ func (ins *Installer) extractZipBinary(zipPath, targetName, dest string) error {
 		}
 	}
 
-	// 2. Fallback: match without .exe extension, ensuring on Windows it has .exe extension
+	// 2. Fallback: match without .exe extension, ensuring on Windows it has
+	// .exe extension
 	if binMatch == nil {
 		for _, zf := range zr.File {
 			if zf.FileInfo().IsDir() || isZipSymlink(zf) || strings.Contains(zf.Name, "..") {
@@ -351,8 +358,9 @@ func (ins *Installer) extractZipBinary(zipPath, targetName, dest string) error {
 		return fmt.Errorf("binary %s not found in zip", targetName)
 	}
 
-	// On macOS, if the binary resides inside a .app bundle (such as dsda-doom-mac-uni.zip),
-	// preserve the complete .app bundle (Contents/Frameworks, Contents/Resources) and install a wrapper.
+	// On macOS, if the binary resides inside a .app bundle (such as
+	// dsda-doom-mac-uni.zip), preserve the complete .app bundle
+	// (Contents/Frameworks, Contents/Resources) and install a wrapper.
 	if ins.goos() == "darwin" {
 		if appPrefix, appName, ok := findAppBundlePrefix(zipEntrySlashName(binMatch)); ok {
 			return ins.extractZipMacAppBundle(zr, appPrefix, appName, targetName, dest)
@@ -369,7 +377,8 @@ func (ins *Installer) extractZipBinary(zipPath, targetName, dest string) error {
 	}
 	_ = os.Chmod(cleanDest, 0o755)
 
-	// Also extract companion files such as .wad, .pk3, shared libraries, and soundfonts.
+	// Also extract companion files such as .wad, .pk3, shared libraries, and
+	// soundfonts.
 	binSlash := zipEntrySlashName(binMatch)
 	binParent := path.Dir(binSlash)
 	for _, zf := range zr.File {

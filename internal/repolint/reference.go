@@ -15,8 +15,9 @@ var presetTableRegex = regexp.MustCompile(
 	`(?i)(## Preconfigured presets\n\n[\s\S]+?\n\n)(\|(?:[^\n]*\n)*\|[^\n]*)(\n\n(?:---|## )|\n*$)`,
 )
 
-// GeneratePresetTable constructs the curated preset markdown table for docs/reference.md
-// using each preset's resolved engine display name, genre, difficulty, quality, and primary link.
+// GeneratePresetTable constructs the curated preset markdown table for
+// docs/reference.md using each preset's resolved engine display name, genre,
+// difficulty, quality, and primary link.
 func GeneratePresetTable(cat *catalog.Catalog) string {
 	lines := []string{
 		"| Megawad or expansion | Engine | Genre | Difficulty | Quality | Compatibility and details |",
@@ -45,7 +46,8 @@ func GeneratePresetTable(cat *catalog.Catalog) string {
 	return strings.Join(lines, "\n")
 }
 
-// SyncReferenceDoc compiles on-disk catalog/*.json in rootDir into the docs/reference.md preset table.
+// SyncReferenceDoc compiles on-disk catalog/*.json in rootDir into the
+// docs/reference.md preset table.
 func SyncReferenceDoc(rootDir string) error {
 	if strings.TrimSpace(rootDir) == "" {
 		rootDir = "."

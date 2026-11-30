@@ -16,7 +16,8 @@ import (
 	"github.com/lock14/doom-cli/internal/fsutil"
 )
 
-// IsSupportedSourceURL reports whether url has a supported downloadable extension (.zip, .wad, .pk3).
+// IsSupportedSourceURL reports whether url has a supported downloadable
+// extension (.zip, .wad, .pk3).
 func IsSupportedSourceURL(url string) bool {
 	return catalog.IsSupportedSourceURL(url)
 }
@@ -33,7 +34,8 @@ func HasErrors(diags []catalog.Diagnostic) bool {
 
 // LintCatalog validates curated entities (from <rootDir>/catalog if present,
 // otherwise embedded), optional user entities in userDir, template files, and
-// docs/reference.md table synchronization when <rootDir>/docs/reference.md exists.
+// docs/reference.md table synchronization when <rootDir>/docs/reference.md
+// exists.
 func LintCatalog(rootDir, userDir string) ([]catalog.Diagnostic, error) {
 	var diags []catalog.Diagnostic
 	addErr := func(where, format string, a ...any) {

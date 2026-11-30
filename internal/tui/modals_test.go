@@ -105,7 +105,8 @@ func TestModel_ReadmeViewer_TopBottomAndShiftQ(t *testing.T) {
 		t.Fatal("expected viewingReadme == true")
 	}
 
-	// Resizing while inside README viewer updates both viewport and search input width
+	// Resizing while inside README viewer updates both viewport and search
+	// input width
 	newM, _ = m.Update(tea.WindowSizeMsg{Width: 60, Height: 24})
 	m = newM.(model)
 	if m.input.Width != calculateSearchWidth(60) {
@@ -201,7 +202,8 @@ func TestHelpTrueColorAlignment_And_80x24LongTitleHeader(t *testing.T) {
 	newM, _ := m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	m = newM.(model)
 
-	// 1. Verify TrueColor buildHelpContent aligns all keybinding description columns
+	// 1. Verify TrueColor buildHelpContent aligns all keybinding description
+	// columns
 	helpText := m.buildHelpContent(helpModeBrowser)
 	targets := []string{
 		"Move selection up or down",
@@ -228,8 +230,9 @@ func TestHelpTrueColorAlignment_And_80x24LongTitleHeader(t *testing.T) {
 		t.Errorf("expected TrueColor help descriptions at col 26, got %d", wantCol)
 	}
 
-	// 2. Verify Launch Options on long title ("Back to Saturn X Episode 2: Tower in the Fountain of Sparks")
-	// truncates header cleanly within 80 columns and stays <= 24 lines.
+	// 2. Verify Launch Options on long title ("Back to Saturn X Episode 2:
+	// Tower in the Fountain of Sparks") truncates header cleanly within 80
+	// columns and stays <= 24 lines.
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlO})
 	m = newM.(model)
 	optView := m.View()

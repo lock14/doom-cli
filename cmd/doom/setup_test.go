@@ -115,7 +115,8 @@ func TestSetupCommand_CoreStepsGamesAndWadsSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Populate mock GOG/Nightdive roots recognized across Linux, macOS, and Windows
+	// Populate mock GOG/Nightdive roots recognized across Linux, macOS, and
+	// Windows
 	for _, steamSub := range []string{
 		filepath.Join(tempDir, "GOG Games", "bundle"),
 		filepath.Join(tempDir, "Saved Games", "Nightdive Studios", "DOOM", "bundle"),
@@ -198,7 +199,8 @@ func TestSetupCommand_CoreStepsGamesAndWadsSelection(t *testing.T) {
 		}
 	}
 
-	// 3. --games heretic extracts HERETIC.WAD while skipping HEXEN.WAD and STRIFE1.WAD
+	// 3. --games heretic extracts HERETIC.WAD while skipping HEXEN.WAD and
+	// STRIFE1.WAD
 	outBuf.Reset()
 	setupCmd = newSetupCmd()
 	setupCmd.SetOut(&outBuf)
@@ -214,7 +216,8 @@ func TestSetupCommand_CoreStepsGamesAndWadsSelection(t *testing.T) {
 		t.Errorf("expected HEXEN.WAD still skipped with --games heretic")
 	}
 
-	// 4. --games all extracts remaining optional IWADs, and --wads doom-ii expands to 5 steps
+	// 4. --games all extracts remaining optional IWADs, and --wads doom-ii
+	// expands to 5 steps
 	outBuf.Reset()
 	setupCmd = newSetupCmd()
 	setupCmd.SetOut(&outBuf)

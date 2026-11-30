@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-We provide security updates for the following versions of `doom-cli`:
+Security updates apply to the following versions of `doom-cli`:
 
 | Version | Supported |
 | :--- | :--- |

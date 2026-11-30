@@ -6,12 +6,13 @@ import (
 	"unicode"
 )
 
-// CoreGame identifies the primary Doom franchise family (Ultimate Doom, Doom II, and Final Doom).
+// CoreGame identifies the primary Doom franchise family (Ultimate Doom, Doom
+// II, and Final Doom).
 const CoreGame = "doom"
 
-// InferGameFromIWAD derives the canonical lowercase game slug from an IWAD filename.
-// Doom-family IWADs (DOOM.WAD, DOOM2.WAD, TNT.WAD, PLUTONIA.WAD, Freedoom) and empty strings
-// resolve to CoreGame ("doom").
+// InferGameFromIWAD derives the canonical lowercase game slug from an IWAD
+// filename. Doom-family IWADs (DOOM.WAD, DOOM2.WAD, TNT.WAD, PLUTONIA.WAD,
+// Freedoom) and empty strings resolve to CoreGame ("doom").
 func InferGameFromIWAD(iwad string) string {
 	base := SlashBase(iwad)
 	norm := NormalizeFilename(base)
@@ -73,7 +74,8 @@ func GameDisplayName(game string) string {
 	}
 }
 
-// OptionalGames returns the sorted distinct non-core game slugs declared across c.Presets.
+// OptionalGames returns the sorted distinct non-core game slugs declared across
+// c.Presets.
 func (c *Catalog) OptionalGames() []string {
 	if c == nil {
 		return nil
@@ -92,8 +94,8 @@ func (c *Catalog) OptionalGames() []string {
 	return games
 }
 
-// InstalledOptionalGames returns the sorted distinct optional game slugs whose base IWAD
-// resolves on disk in idx.
+// InstalledOptionalGames returns the sorted distinct optional game slugs whose
+// base IWAD resolves on disk in idx.
 func (c *Catalog) InstalledOptionalGames(idx *DirIndex) []string {
 	if c == nil || idx == nil {
 		return nil
@@ -114,8 +116,9 @@ func (c *Catalog) InstalledOptionalGames(idx *DirIndex) []string {
 	return games
 }
 
-// FilterByGames returns a deep-cloned Catalog retaining all engines, diagnostics, custom user
-// presets, and curated presets whose EffectiveGame is marked true in allowed.
+// FilterByGames returns a deep-cloned Catalog retaining all engines,
+// diagnostics, custom user presets, and curated presets whose EffectiveGame is
+// marked true in allowed.
 func (c *Catalog) FilterByGames(allowed map[string]bool) *Catalog {
 	if c == nil {
 		return nil
@@ -135,7 +138,8 @@ func (c *Catalog) FilterByGames(allowed map[string]bool) *Catalog {
 	return out
 }
 
-// ForPresets constructs a Catalog containing deep clones of presets alongside c's engines.
+// ForPresets constructs a Catalog containing deep clones of presets alongside
+// c's engines.
 func (c *Catalog) ForPresets(presets ...Preset) *Catalog {
 	out := &Catalog{
 		Engines: make(map[string]EngineConfig),
@@ -152,14 +156,16 @@ func (c *Catalog) ForPresets(presets ...Preset) *Catalog {
 	return out
 }
 
-// IsPresetInLibrary reports whether p belongs in the default installed-only library view:
-// custom user presets are always shown, and curated presets are shown when installed in idx.
+// IsPresetInLibrary reports whether p belongs in the default installed-only
+// library view: custom user presets are always shown, and curated presets are
+// shown when installed in idx.
 func IsPresetInLibrary(p Preset, idx *DirIndex) bool {
 	return p.IsCustom() || (idx != nil && idx.IsPresetInstalled(p))
 }
 
-// LibraryPresets returns the ordered slice of presets visible in the default installed-only
-// library view and the count of hidden uninstalled curated presets.
+// LibraryPresets returns the ordered slice of presets visible in the default
+// installed-only library view and the count of hidden uninstalled curated
+// presets.
 func (c *Catalog) LibraryPresets(idx *DirIndex) ([]Preset, int) {
 	if c == nil {
 		return nil, 0
@@ -176,8 +182,8 @@ func (c *Catalog) LibraryPresets(idx *DirIndex) ([]Preset, int) {
 	return visible, hidden
 }
 
-// FilterLibrary returns a cloned Catalog restricted to LibraryPresets(idx) along with
-// the hidden uninstalled preset count.
+// FilterLibrary returns a cloned Catalog restricted to LibraryPresets(idx)
+// along with the hidden uninstalled preset count.
 func (c *Catalog) FilterLibrary(idx *DirIndex) (*Catalog, int) {
 	if c == nil {
 		return nil, 0

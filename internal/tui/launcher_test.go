@@ -106,7 +106,8 @@ func TestModel_Navigation(t *testing.T) {
 		t.Errorf("statusMsg = %q, want %q", m.statusMsg, wantStatus)
 	}
 
-	// Enter key in README Viewer with missing required WADs closes README Viewer and sets status message
+	// Enter key in README Viewer with missing required WADs closes README
+	// Viewer and sets status message
 	m.viewingReadme = true
 	m.statusMsg = ""
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
@@ -119,7 +120,8 @@ func TestModel_Navigation(t *testing.T) {
 		)
 	}
 
-	// Provide required WADs on disk; first verify empty IWAD is still blocked by isPresetReady
+	// Provide required WADs on disk; first verify empty IWAD is still blocked
+	// by isPresetReady
 	wadsDir := t.TempDir()
 	for _, fname := range []string{"doom2.wad", "eviternityii.wad"} {
 		if err := os.WriteFile(filepath.Join(wadsDir, fname), []byte("WAD"), 0o644); err != nil {
@@ -327,7 +329,8 @@ func TestModel_PagingAndControlNavigation(t *testing.T) {
 		t.Fatalf("expected cursor 0 after Ctrl+U, got %d", m.cursor)
 	}
 
-	// Printable 'q' and 'i' on empty filter feed into text input rather than quitting
+	// Printable 'q' and 'i' on empty filter feed into text input rather than
+	// quitting
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}})
 	m = newM.(model)
 	if m.quitting {
@@ -337,7 +340,8 @@ func TestModel_PagingAndControlNavigation(t *testing.T) {
 		t.Fatalf("expected filter input 'q', got %q", m.input.Value())
 	}
 
-	// Home and End move the filter text input cursor without resetting preset list cursor
+	// Home and End move the filter text input cursor without resetting preset
+	// list cursor
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'u', 'a', 'k', 'e'}})
 	m = newM.(model)
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyHome})
@@ -408,7 +412,8 @@ func TestModel_SearchTokens_CompatibilityAndReadiness(t *testing.T) {
 		t.Errorf("expected Installed mode to hide uninstalled presets, got %+v", m.filtered)
 	}
 
-	// Switch to full Catalog view via F3 to search across installed and uninstalled presets
+	// Switch to full Catalog view via F3 to search across installed and
+	// uninstalled presets
 	newM, _ := m.Update(tea.KeyMsg{Type: tea.KeyF3})
 	m = newM.(model)
 
@@ -449,7 +454,8 @@ func TestHandleFetchAssets_MissingRequiredAndEmptyRoots(t *testing.T) {
 		t.Errorf("expected error statusMsg when no WAD dir configured, got %q", mEmpty.statusMsg)
 	}
 
-	// 2. Missing required files with isolated empty steamSearchRoots dispatches async tea.Cmd
+	// 2. Missing required files with isolated empty steamSearchRoots dispatches
+	// async tea.Cmd
 	emptyWads := t.TempDir()
 	emptySteam := t.TempDir()
 	mMiss := initialModel(cat, []string{emptyWads}, ClassicTheme, false)
@@ -491,7 +497,8 @@ func TestInitialModeConfigAndEngines(t *testing.T) {
 	t.Parallel()
 	cat := mockCatalog()
 
-	// 1. InitialModeConfig starts in Config Manager Tab 1 (CLI Settings) and exits silently on Esc
+	// 1. InitialModeConfig starts in Config Manager Tab 1 (CLI Settings) and
+	// exits silently on Esc
 	mCfg := initialModel(cat, nil, ClassicTheme, false)
 	mCfg.detectedRes = "1920x1080"
 	mCfg.detectedRate = 60
@@ -513,7 +520,8 @@ func TestInitialModeConfigAndEngines(t *testing.T) {
 		t.Errorf("expected empty View() when quitting from InitialModeConfig, got %q", got)
 	}
 
-	// 2. InitialModeEngines starts in Config Manager Tab 2 (Engine Overrides) and exits silently on Esc
+	// 2. InitialModeEngines starts in Config Manager Tab 2 (Engine Overrides)
+	// and exits silently on Esc
 	mEng := initialModel(cat, nil, ClassicTheme, false)
 	mEng.detectedRes = "1920x1080"
 	mEng.detectedRate = 60
@@ -564,7 +572,8 @@ func TestModel_FilteringAndPreviewTaxonomyMetadata(t *testing.T) {
 		t.Fatalf("expected at least 4 matches for '10/10' quality, got %d", len(m.filtered))
 	}
 
-	// Render preview for AUGER;ZENITH and verify Genre, Difficulty, Quality, and Link appear
+	// Render preview for AUGER;ZENITH and verify Genre, Difficulty, Quality,
+	// and Link appear
 	m.updateFiltered("AUGER;ZENITH")
 	m.cursor = 0
 	view := m.View()
@@ -600,7 +609,8 @@ func TestModel_InstalledLibraryToggleAutoCatalogAndOptionalGamePreview(t *testin
 		t.Errorf("expected 'Catalog (37 • 0 ready)' title, got:\n%s", view)
 	}
 
-	// 2. Saving a populated WADs Dir in Config Manager transitions out of autoCatalog into Installed mode
+	// 2. Saving a populated WADs Dir in Config Manager transitions out of
+	// autoCatalog into Installed mode
 	populatedDir := t.TempDir()
 	for _, fname := range []string{"DOOM2.WAD", "HERETIC.WAD"} {
 		if err := os.WriteFile(filepath.Join(populatedDir, fname), []byte("IWAD"), 0o644); err != nil {
@@ -622,7 +632,8 @@ func TestModel_InstalledLibraryToggleAutoCatalogAndOptionalGamePreview(t *testin
 			mZero.showAllPresets, len(mZero.filtered))
 	}
 
-	// 3. InitialModel with installed presets resolves initialPreset against visiblePresets and toggles via F3/Ctrl+T
+	// 3. InitialModel with installed presets resolves initialPreset against
+	// visiblePresets and toggles via F3/Ctrl+T
 	mLib := initialModel(cat, []string{populatedDir}, ClassicTheme, false, "heretic")
 	newM, _ = mLib.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	mLib = newM.(model)

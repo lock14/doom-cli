@@ -1,5 +1,6 @@
 // Package catalog manages declarative engine, preset, and override entities,
-// layered catalog loading, query resolution, user persistence, and WAD indexing.
+// layered catalog loading, query resolution, user persistence, and WAD
+// indexing.
 package catalog
 
 import (
@@ -13,10 +14,12 @@ import (
 // SchemaVersion is the supported entity schema version for catalog JSON files.
 const SchemaVersion = 1
 
-// ComplevelUnset is an override sentinel value (-1) that clears an inherited preset complevel.
+// ComplevelUnset is an override sentinel value (-1) that clears an inherited
+// preset complevel.
 const ComplevelUnset = -1
 
-// ValidateComplevel verifies that cl is a supported Boom/PrBoom+/MBF21 compatibility level (0..17 or 21).
+// ValidateComplevel verifies that cl is a supported Boom, PrBoom+, or MBF21
+// compatibility level (0..17 or 21).
 func ValidateComplevel(cl int) error {
 	if (cl >= 0 && cl <= 17) || cl == 21 {
 		return nil
@@ -24,7 +27,8 @@ func ValidateComplevel(cl int) error {
 	return fmt.Errorf("invalid complevel %d (expected 0..17 or 21)", cl)
 }
 
-// ComplevelLabel formats a compatibility level integer with its common standard name when known.
+// ComplevelLabel formats a compatibility level integer with its common standard
+// name when known.
 func ComplevelLabel(cl int) string {
 	switch cl {
 	case 2:
@@ -94,21 +98,24 @@ func Slug(name string) string {
 	return strings.TrimRight(b.String(), "-")
 }
 
-// PinnedRelease describes a fallback release asset with optional SHA-256 verification.
+// PinnedRelease describes a fallback release asset with optional SHA-256
+// verification.
 type PinnedRelease struct {
 	Version string `json:"version,omitempty"`
 	URL     string `json:"url"`
 	SHA256  string `json:"sha256,omitempty"`
 }
 
-// PlatformRecipe defines how to locate or pin a release asset for a specific GOOS/GOARCH.
+// PlatformRecipe defines how to locate or pin a release asset for a specific
+// GOOS/GOARCH.
 type PlatformRecipe struct {
 	Assets      []string       `json:"assets,omitempty"`
 	Pinned      *PinnedRelease `json:"pinned,omitempty"`
 	Unsupported bool           `json:"unsupported,omitempty"`
 }
 
-// InstallRecipe defines declarative GitHub release installation rules for an engine.
+// InstallRecipe defines declarative GitHub release installation rules for an
+// engine.
 type InstallRecipe struct {
 	Repo      string                    `json:"repo,omitempty"`
 	Platforms map[string]PlatformRecipe `json:"platforms,omitempty"`
@@ -116,19 +123,20 @@ type InstallRecipe struct {
 
 // EngineConfig describes a Doom source port engine entity.
 type EngineConfig struct {
-	SchemaVersion int            `json:"schema-version,omitempty"`
-	Kind          Kind           `json:"kind"`
-	ID            string         `json:"id"`
-	DisplayName   string         `json:"display-name,omitempty"`
-	Description   string         `json:"description,omitempty"`
-	Family        string         `json:"family,omitempty"`
-	ArgsStyle     string         `json:"args-style,omitempty"` // "boom" or "zdoom"
-	Binary        string         `json:"binary,omitempty"`
-	PrefixArgs    []string       `json:"prefix-args,omitempty"`
-	DefaultArgs   []string       `json:"default-args,omitempty"`
-	Aliases       []string       `json:"aliases,omitempty"`
-	Badge         string         `json:"badge,omitempty"`
-	Install       *InstallRecipe `json:"install,omitempty"`
+	SchemaVersion int    `json:"schema-version,omitempty"`
+	Kind          Kind   `json:"kind"`
+	ID            string `json:"id"`
+	DisplayName   string `json:"display-name,omitempty"`
+	Description   string `json:"description,omitempty"`
+	Family        string `json:"family,omitempty"`
+	// ArgsStyle selects argument synthesis ("boom" or "zdoom").
+	ArgsStyle   string         `json:"args-style,omitempty"`
+	Binary      string         `json:"binary,omitempty"`
+	PrefixArgs  []string       `json:"prefix-args,omitempty"`
+	DefaultArgs []string       `json:"default-args,omitempty"`
+	Aliases     []string       `json:"aliases,omitempty"`
+	Badge       string         `json:"badge,omitempty"`
+	Install     *InstallRecipe `json:"install,omitempty"`
 
 	Layer      Layer  `json:"-"`
 	Overridden bool   `json:"-"`
@@ -169,7 +177,8 @@ func (e EngineConfig) BadgeText() string {
 	return upper
 }
 
-// EffectiveArgsStyle returns "boom" or "zdoom", inferring from engine ID or family if unset.
+// EffectiveArgsStyle returns "boom" or "zdoom", inferring from engine ID or
+// family if unset.
 func (e EngineConfig) EffectiveArgsStyle() string {
 	style := strings.ToLower(strings.TrimSpace(e.ArgsStyle))
 	if style == "boom" || style == "zdoom" {
@@ -178,8 +187,8 @@ func (e EngineConfig) EffectiveArgsStyle() string {
 	return GuessArgsStyle(e.ID, e.Family)
 }
 
-// FormatLabel returns a human-readable engine label combining EffectiveDisplayName
-// and Description when present.
+// FormatLabel returns a human-readable engine label combining
+// EffectiveDisplayName and Description when present.
 func (e EngineConfig) FormatLabel() string {
 	disp := e.EffectiveDisplayName()
 	desc := strings.TrimSpace(e.Description)
@@ -196,7 +205,8 @@ func (e EngineConfig) FormatLabel() string {
 	return fmt.Sprintf("%s (%s)", disp, desc)
 }
 
-// GuessArgsStyle infers "boom" or "zdoom" from an engine identifier and family string.
+// GuessArgsStyle infers "boom" or "zdoom" from an engine identifier and family
+// string.
 func GuessArgsStyle(idOrName, family string) string {
 	name := strings.ToLower(idOrName)
 	fam := strings.ToLower(family)
@@ -213,7 +223,8 @@ func GuessArgsStyle(idOrName, family string) string {
 	return "zdoom"
 }
 
-// FileSpec describes a single WAD, PK3, or DeHackEd file in a preset's load order.
+// FileSpec describes a single WAD, PK3, or DeHackEd file in a preset's load
+// order.
 type FileSpec struct {
 	Name     string   `json:"name"`
 	Aliases  []string `json:"aliases,omitempty"`
@@ -227,7 +238,8 @@ type Source struct {
 	SHA256 string `json:"sha256,omitempty"`
 }
 
-// IsSupportedSourceURL reports whether url has a supported downloadable extension (.zip, .wad, .pk3).
+// IsSupportedSourceURL reports whether url has a supported downloadable
+// extension (.zip, .wad, .pk3).
 func IsSupportedSourceURL(url string) bool {
 	lower := strings.ToLower(strings.TrimSpace(url))
 	if idx := strings.IndexAny(lower, "?#"); idx >= 0 {
@@ -276,7 +288,8 @@ type Preset struct {
 	Path             string `json:"-"`
 }
 
-// ArgsForEngine returns a copy of the engine-specific arguments declared for engineID, or nil.
+// ArgsForEngine returns a copy of the engine-specific arguments declared for
+// engineID, or nil.
 func (p Preset) ArgsForEngine(engineID string) []string {
 	if len(p.EngineArgs) == 0 {
 		return nil
@@ -301,7 +314,8 @@ func (p Preset) IsCustom() bool {
 	return p.Layer == LayerUser
 }
 
-// HasRequiredFiles reports whether the preset declares at least one non-optional file.
+// HasRequiredFiles reports whether the preset declares at least one
+// non-optional file.
 func (p Preset) HasRequiredFiles() bool {
 	for _, f := range p.Files {
 		if !f.Optional {
@@ -323,7 +337,8 @@ func (p Preset) FileNames() []string {
 	return out
 }
 
-// PrimaryURL returns the first non-empty informational link URL on the preset, or "".
+// PrimaryURL returns the first non-empty informational link URL on the preset,
+// or "".
 func (p Preset) PrimaryURL() string {
 	for _, l := range p.Links {
 		if u := strings.TrimSpace(l.URL); u != "" {
@@ -339,7 +354,8 @@ type OverrideTarget struct {
 	ID   string `json:"id"`
 }
 
-// OverrideSet holds optional replacement fields for a preset or engine override.
+// OverrideSet holds optional replacement fields for a preset or engine
+// override.
 type OverrideSet struct {
 	Game              *string              `json:"game,omitempty"`
 	Engine            *string              `json:"engine,omitempty"`
@@ -398,7 +414,8 @@ func (s *OverrideSet) IsEmpty() bool {
 		s.DisplayName == nil
 }
 
-// Override patches a lower-layer preset or engine without replacing its base file.
+// Override patches a lower-layer preset or engine without replacing its base
+// file.
 type Override struct {
 	SchemaVersion    int                 `json:"schema-version,omitempty"`
 	Kind             Kind                `json:"kind"`
@@ -421,13 +438,15 @@ type Entity struct {
 	Path     string
 }
 
-// Diagnostic represents a validation or quarantine message produced during loading or linting.
+// Diagnostic represents a validation or quarantine message produced during
+// loading or linting.
 type Diagnostic struct {
 	Path     string
 	Severity string // "error" or "warn"
 	Message  string
 }
 
+// String formats the diagnostic with its severity, optional path, and message.
 func (d Diagnostic) String() string {
 	if d.Path != "" {
 		return fmt.Sprintf("%s: %s: %s", d.Severity, d.Path, d.Message)

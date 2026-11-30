@@ -37,7 +37,8 @@ func TestModel_LaunchOptionsView_EphemeralAndPersistent(t *testing.T) {
 		t.Errorf("Launch Options View() at 80x24 produced %d lines, want <= 24", len(lines))
 	}
 
-	// Move to Skill field (cursor 1) and select Ultra-Violence (4 right presses)
+	// Move to Skill field (cursor 1) and select Ultra-Violence (4 right
+	// presses)
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
 	m = newM.(model)
 	for i := 0; i < 4; i++ {
@@ -57,7 +58,8 @@ func TestModel_LaunchOptionsView_EphemeralAndPersistent(t *testing.T) {
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeySpace})
 	m = newM.(model)
 
-	// Move to Optional WAD checkbox (focusIdx 9 for DOOM II's idkfa 2024.wad) and uncheck it
+	// Move to Optional WAD checkbox (focusIdx 9 for DOOM II's idkfa 2024.wad)
+	// and uncheck it
 	for m.launchOpts.focusIdx < 9 {
 		newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
 		m = newM.(model)
@@ -91,7 +93,8 @@ func TestModel_LaunchOptionsView_EphemeralAndPersistent(t *testing.T) {
 		t.Errorf("expected override removed after Ctrl+R, got %+v", ovAfter)
 	}
 
-	// Ephemeral launch via Enter when DOOM2.WAD is missing stays in TUI and returns to browser with error status
+	// Ephemeral launch via Enter when DOOM2.WAD is missing stays in TUI and
+	// returns to browser with error status
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	m = newM.(model)
 	if m.quitting || m.selected != nil || m.viewingLaunchOpts {
@@ -106,7 +109,8 @@ func TestModel_LaunchOptionsView_EphemeralAndPersistent(t *testing.T) {
 		t.Errorf("statusMsg = %q, want %q", m.statusMsg, wantStatus)
 	}
 
-	// Provide DOOM2.WAD (while optional idkfa 2024.wad remains absent) and launch from Launch Options
+	// Provide DOOM2.WAD (while optional idkfa 2024.wad remains absent) and
+	// launch from Launch Options
 	wadsDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(wadsDir, "DOOM2.WAD"), []byte("IWAD"), 0o644); err != nil {
 		t.Fatal(err)
@@ -134,7 +138,8 @@ func TestLaunchOptions_PreExistingOverride_IdempotentSaveAndReset(t *testing.T) 
 	wadsDir := t.TempDir()
 	_ = os.WriteFile(filepath.Join(wadsDir, "DOOM2.WAD"), []byte("iwad"), 0o644)
 
-	// Write an override with set.args and exclude-files before starting initialModel
+	// Write an override with set.args and exclude-files before starting
+	// initialModel
 	ovJSON := `{"kind":"override","target":{"kind":"preset","id":"doom-ii"},` +
 		`"set":{"args":["-skill","3"]},"exclude-files":["idkfa 2024.wad"]}`
 	if err := os.WriteFile(
@@ -153,14 +158,16 @@ func TestLaunchOptions_PreExistingOverride_IdempotentSaveAndReset(t *testing.T) 
 	newM, _ := m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	m = newM.(model)
 
-	// Open Launch Options via Ctrl+O and verify set.args="-skill 3" loaded into skillIdx
+	// Open Launch Options via Ctrl+O and verify set.args="-skill 3" loaded into
+	// skillIdx
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlO})
 	m = newM.(model)
 	if m.launchOpts.skillIdx != 3 {
 		t.Errorf("expected skillIdx=3 from set.args, got %d", m.launchOpts.skillIdx)
 	}
 
-	// Open Contextual Help from Launch Options via F1 and verify Launch Options is first
+	// Open Contextual Help from Launch Options via F1 and verify Launch Options
+	// is first
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyF1})
 	m = newM.(model)
 	if !strings.Contains(m.helpViewport.View(), "Launch Options & Preset Config (Ctrl+O / F4) — Active View") {
@@ -201,7 +208,8 @@ func TestLaunchOptions_BoomFieldSkipping_SetArgs_And_SurgicalConfigSave(t *testi
 		t.Fatalf("LoadLayered: %v", err)
 	}
 
-	// 1. On UZDoom preset ("eviternity"), Solo-Net and Complevel are skipped by focus and omitted from args
+	// 1. On UZDoom preset ("eviternity"), Solo-Net and Complevel are skipped by
+	// focus and omitted from args
 	m := initialModel(cat, []string{paths.WadsDir}, ClassicTheme, false, "eviternity")
 	m.paths = paths
 	m.appConfig = &config.AppConfig{}
@@ -211,13 +219,15 @@ func TestLaunchOptions_BoomFieldSkipping_SetArgs_And_SurgicalConfigSave(t *testi
 
 	newM, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlO})
 	m = newM.(model)
-	// Pre-populate soloNet/complevelIdx to verify synthesizeAppendArgs suppresses Boom flags on UZDoom
+	// Pre-populate soloNet/complevelIdx to verify synthesizeAppendArgs
+	// suppresses Boom flags on UZDoom
 	m.launchOpts.soloNet = true
 	m.launchOpts.complevelIdx = 6
 	if args := m.launchOpts.synthesizeAppendArgs(); len(args) != 0 {
 		t.Errorf("expected empty Boom flags on UZDoom, got %v", args)
 	}
-	// Step down from Respawn (index 6) and verify Solo-Net (7) and Complevel (8) are skipped
+	// Step down from Respawn (index 6) and verify Solo-Net (7) and Complevel
+	// (8) are skipped
 	m.launchOpts.focusIdx = launchFieldRespawn
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
 	m = newM.(model)
@@ -237,8 +247,9 @@ func TestLaunchOptions_BoomFieldSkipping_SetArgs_And_SurgicalConfigSave(t *testi
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	m = newM.(model)
 
-	// 2. Preset with curated complevel ("sigil" has complevel 3) displays Default (3: Ult. Doom)
-	// and pre-existing set.args preserves replacement set.args on Ctrl+S and omits redundant set.engine
+	// 2. Preset with curated complevel ("sigil" has complevel 3) displays
+	// Default (3: Ult. Doom) and pre-existing set.args preserves replacement
+	// set.args on Ctrl+S and omits redundant set.engine
 	ovSigil := `{"kind":"override","target":{"kind":"preset","id":"sigil"},"set":{"args":["-skill","4"]}}`
 	if err := os.WriteFile(
 		filepath.Join(paths.CatalogDir, "override.preset.sigil.json"), []byte(ovSigil), 0o644,
@@ -268,8 +279,8 @@ func TestLaunchOptions_BoomFieldSkipping_SetArgs_And_SurgicalConfigSave(t *testi
 			pSigil.Args, err)
 	}
 
-	// 3. Config Manager Tab 1 surgical save keeps default theme/nerd_fonts sources untouched,
-	// and Tab 2 warns before discarding unsaved engine edits
+	// 3. Config Manager Tab 1 surgical save keeps default theme/nerd_fonts
+	// sources untouched, and Tab 2 warns before discarding unsaved engine edits
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlG})
 	m = newM.(model)
 	m.cfgMgr.focusIdx = cliFieldBinDir
@@ -329,7 +340,8 @@ func TestLaunchOptions_DefaultDisabledOptionalFile_ToggleSaveAndReset(t *testing
 		t.Errorf("expected Preset Details to show [Disabled] for default-off optional file:\n%s", m.View())
 	}
 
-	// Open Launch Options via Ctrl+O; optional file checkbox should start unchecked ([ ])
+	// Open Launch Options via Ctrl+O; optional file checkbox should start
+	// unchecked ([ ])
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlO})
 	m = newM.(model)
 	if len(m.launchOpts.optionalFiles) != 1 || m.launchOpts.optionalFiles[0].enabled {
@@ -350,7 +362,8 @@ func TestLaunchOptions_DefaultDisabledOptionalFile_ToggleSaveAndReset(t *testing
 		t.Errorf("expected checked optional file in Launch Options view:\n%s", m.View())
 	}
 
-	// Save via Ctrl+S and verify include-files is persisted without exclude-files
+	// Save via Ctrl+S and verify include-files is persisted without
+	// exclude-files
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
 	m = newM.(model)
 	_, ov, err := catalog.LoadPresetBaseAndOverride(userDir, "nostalgia")

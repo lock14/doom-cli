@@ -13,9 +13,9 @@ Follow these contracts when editing player and contributor Markdown (`README.md`
 ## Technical writing skill and deterministic linting
 
 *   **Delegate general writing rules**: Use the `technical-writing` skill from
-    [lock14/agent-skills](https://github.com/lock14/agent-skills) as the primary authority whenever it is available. It
-    governs Diátaxis splits, dual representation, non-accretion edits, and typography. It also enforces Vale diction,
-    Git commit formatting, and pull request descriptions.
+    [lock14/agent-skills](https://github.com/lock14/agent-skills) as the primary authority whenever available. It
+    governs Diátaxis splits, dual representation, atomic bullets, non-accretion edits, and typography. It also enforces
+    Vale diction, 80-column code comment wrapping, Git commit formatting, and pull request descriptions.
 *   **Project configuration** ([.tw-lint.yaml](../../.tw-lint.yaml)): Keep domain proper nouns (`vocab`), vendored
     upstream spec exclusions (`.agents/skills/mono-tui-design/references/**`), and verbatim quote prefixes centralized
     in `.tw-lint.yaml` rather than duplicating linter rules in prose.
@@ -32,19 +32,24 @@ enforced by `internal/repolint/lint_docs.go` and `.tw-lint.yaml`:
     Reserve backticks for literal code, commands, flags, paths, keys, and shortcuts. Reserve `**...**` for UI labels
     and run-in list headings followed by a colon (`:`), never bolding first-column table cells in user or contributor
     docs. Reserve `*...*` for first-use terms and standalone game or megawad titles.
-*   **Clean structure and 120-column wrapping**: Use sentence-case headings and table headers with no trailing
-    punctuation, and omit horizontal rules (`---`). Wrap prose and code within 120 columns, excluding generated preset
-    tables and single-line `**Original**:` upstream quotes in [monospace-tui.md](monospace-tui.md) guarded by
-    `<!-- markdownlint-disable-next-line MD013 -->`. Ensure every relative link, `#anchor` slug, and fenced JSON block
-    resolves and parses cleanly.
+*   **Clean structure, atomic bullets, and 120-column wrapping**:
+    *   Use sentence-case headings and table headers with no trailing punctuation, and omit horizontal rules (`---`).
+    *   Keep every leaf bullet focused on one discrete item or rule (`tw-atomic-bullets`), using a `- **Group**:` stem
+        with indented sub-bullets when grouping multiple items.
+    *   Wrap tracked Markdown prose and fenced code within 120 columns, excluding generated preset tables and
+        single-line `**Original**:` upstream quotes in [monospace-tui.md](monospace-tui.md) guarded by
+        `<!-- markdownlint-disable-next-line MD013 -->`.
+    *   Ensure every relative link, `#anchor` slug, and fenced JSON block resolves and parses cleanly.
 *   **Plain prose diction**: Omit decorative emojis, GitHub emoji shortcodes, ASCII arrows, and italic parenthetical
     asides. Replace optional plurals (`file(s)`) and Latin abbreviations (`e.g.`, `i.e.`, `etc.`, `vs.`) with plain
     English. Write "or" and "and" instead of prose slashes (`/`), `&`, or `+` connectors.
-*   **Code comments, commits, and pull requests**: Start exported Go doc comments with the symbol name and explain
-    "why" in inline comments. Prefix non-blocking review polish with `Nit:` and follow Chris Beams' imperative 50/72
-    commit rules. Complete [PULL_REQUEST_TEMPLATE.md](../../.github/PULL_REQUEST_TEMPLATE.md) in Google CL style: open
-    `## Summary` with one or two concise sentences, place itemized changes in short unwrapped bullets, and update the PR
-    body via `gh pr edit` on follow-up commits.
+*   **Code comments, commits, and pull requests**:
+    *   Start exported Go doc comments with the symbol name in complete sentences, explain "why" in inline comments, and
+        wrap Go doc and implementation comments at 80 columns (`go doc` and diff width).
+    *   Prefix non-blocking review polish with `Nit:` and follow Chris Beams' imperative 50/72 commit rules.
+    *   Complete [PULL_REQUEST_TEMPLATE.md](../../.github/PULL_REQUEST_TEMPLATE.md) in Google CL style: open
+        `## Summary` with one or two concise sentences, place itemized changes in atomic unwrapped bullets, and update
+        the PR body via `gh pr edit` on follow-up commits.
 
 ## Repository surface boundaries and domain parity
 

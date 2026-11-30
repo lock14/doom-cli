@@ -71,7 +71,7 @@ doom wads fetch sunlust,valiant
 ```
 
 > [!IMPORTANT]
-> Commercial game files are not tracked in this repository. Acquire official IWADs legally from digital storefronts,
+> No commercial game files ship in this repository. Acquire official IWADs legally from digital storefronts,
 > then run `doom wads scan` to import them automatically:
 >
 > - *Doom* and *Doom II* (2024 rerelease): [Steam](https://store.steampowered.com/app/2280/DOOM_DOOM_II/) or

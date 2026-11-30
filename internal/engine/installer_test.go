@@ -61,7 +61,8 @@ func TestInstaller_ExtractZipBinary(t *testing.T) {
 		t.Fatalf("expected binary content 'executable binary', got %q (%v)", string(binData), err)
 	}
 
-	// Verify missing binary returns an error rather than falling back to zr.File[0]
+	// Verify missing binary returns an error rather than falling back to
+	// zr.File[0]
 	if err := ins.extractZipBinary(zipPath, "nonexistent-engine", filepath.Join(binDir, "nonexistent")); err == nil {
 		t.Fatal("expected error when target binary is not in zip")
 	}
@@ -257,7 +258,8 @@ func TestInstaller_DarwinZipAppBundleAndSafeShellWrapper(t *testing.T) {
 		t.Fatalf("expected resource preserved at %s, got %q (%v)", resPath, string(got), err)
 	}
 
-	// Verify POSIX shell wrapper uses single quotes so $With and backticks cannot execute commands.
+	// Verify POSIX shell wrapper uses single quotes so $With and backticks
+	// cannot execute commands.
 	wrapperBytes, err := os.ReadFile(wrapperDest)
 	if err != nil {
 		t.Fatal(err)
@@ -313,7 +315,8 @@ func TestInstaller_DarwinZipAppBundleSymlinkConfinement(t *testing.T) {
 		}
 		_, _ = w.Write([]byte(body))
 	}
-	// Place top-level framework symlink BEFORE Versions/Current to exercise multi-pass ordering.
+	// Place top-level framework symlink BEFORE Versions/Current to exercise
+	// multi-pass ordering.
 	writeZipSymlink(vzw, "dsda-doom.app/Contents/Frameworks/SDL2.framework/SDL2", "Versions/Current/SDL2")
 	writeZipSymlink(vzw, "dsda-doom.app/Contents/Frameworks/SDL2.framework/Versions/Current", "A")
 	if err := vzw.Close(); err != nil {
@@ -332,7 +335,8 @@ func TestInstaller_DarwinZipAppBundleSymlinkConfinement(t *testing.T) {
 		t.Fatalf("expected multi-hop framework symlink to resolve to sdl2-bin, got %q (%v)", string(got), readErr)
 	}
 
-	// 2. Malicious chained symlink escape (hop -> .., hop/escape -> ../../../outside) is rejected.
+	// 2. Malicious chained symlink escape (hop to .., hop/escape to
+	// ../../../outside) is rejected.
 	outsideTarget := filepath.Join(tmpDir, "outside.txt")
 	if err := os.WriteFile(outsideTarget, []byte("secret"), 0o600); err != nil {
 		t.Fatal(err)

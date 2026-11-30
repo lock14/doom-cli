@@ -146,7 +146,8 @@ func TestDownloader_ExtractFromZip(t *testing.T) {
 		t.Errorf("expected Credits.txt not to be extracted when eviternityii.txt matches")
 	}
 
-	// Verify <stem>ReadMe*.txt is preferred over <stem>_Changelog.txt when both share the stem prefix
+	// Verify <stem>ReadMe*.txt is preferred over <stem>_Changelog.txt when both
+	// share the stem prefix
 	sunderBuf := new(bytes.Buffer)
 	sunderZW := zip.NewWriter(sunderBuf)
 	for _, entry := range []struct {
@@ -538,7 +539,8 @@ func TestExtractWADLumpFromReaderAndZipSymlinkSkipped(t *testing.T) {
 		t.Errorf("expected missing lump to return false")
 	}
 
-	// Verify zip symlink entries are skipped and never extracted as regular files.
+	// Verify zip symlink entries are skipped and never extracted as regular
+	// files.
 	tmpDir := t.TempDir()
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
@@ -600,7 +602,8 @@ func TestDownloadAllIWADGateAndUninstallPresetSafety(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// Only DOOM2.WAD and shared idkfa 2024.wad are installed; PLUTONIA.WAD is absent.
+	// Only DOOM2.WAD and shared idkfa 2024.wad are installed; PLUTONIA.WAD is
+	// absent.
 	if err := os.WriteFile(filepath.Join(wadsDir, "DOOM2.WAD"), []byte("iwad"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -654,7 +657,8 @@ func TestDownloadAllIWADGateAndUninstallPresetSafety(t *testing.T) {
 		t.Fatalf("expected sunder.wad to be downloaded: %v", err)
 	}
 
-	// DownloadSelected explicitly downloads Plutonia 2 even without PLUTONIA.WAD
+	// DownloadSelected explicitly downloads Plutonia 2 even without
+	// PLUTONIA.WAD
 	if err := dl.DownloadSelected([]catalog.Preset{pl2Preset}, cat); err != nil {
 		t.Fatalf("DownloadSelected failed: %v", err)
 	}
@@ -674,7 +678,8 @@ func TestDownloadAllIWADGateAndUninstallPresetSafety(t *testing.T) {
 		t.Fatalf("expected base IWAD protection error, got %v", err)
 	}
 
-	// 2. UninstallPreset removes sunder.wad, sunder.txt, and .bak.*, while preserving DOOM2.WAD and idkfa 2024.wad
+	// 2. UninstallPreset removes sunder.wad, sunder.txt, and .bak.*, while
+	// preserving DOOM2.WAD and idkfa 2024.wad
 	var unOut bytes.Buffer
 	removed, err := UninstallPreset(sunderPreset, cat, wadsDir, nil, &unOut)
 	if err != nil {

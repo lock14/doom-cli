@@ -51,7 +51,8 @@ func LoadCurated() (*Catalog, error) {
 	return cat.Clone(), nil
 }
 
-// LoadFromDir loads a curated catalog from an on-disk directory (such as "./catalog").
+// LoadFromDir loads a curated catalog from an on-disk directory (such as
+// "./catalog").
 func LoadFromDir(dir string) (*Catalog, error) {
 	info, err := os.Stat(dir)
 	if err != nil {
@@ -71,8 +72,9 @@ func LoadFromDir(dir string) (*Catalog, error) {
 	return Build(curatedEnts, nil), nil
 }
 
-// LoadLayered loads the embedded curated catalog and merges user entities from userPath.
-// When explicitPath is true, a non-existent userPath returns an error instead of being treated as empty.
+// LoadLayered loads the embedded curated catalog and merges user entities from
+// userPath. When explicitPath is true, a non-existent userPath returns an error
+// instead of being treated as empty.
 func LoadLayered(userPath string, explicitPath bool) (*Catalog, error) {
 	curatedEnts, curatedCat, err := loadEmbeddedCurated()
 	if err != nil {
@@ -113,8 +115,8 @@ func LoadLayered(userPath string, explicitPath bool) (*Catalog, error) {
 	return cat, nil
 }
 
-// MergeUserDir merges user entities and overrides from userDir onto a clone of base
-// (or the embedded curated catalog when base is nil).
+// MergeUserDir merges user entities and overrides from userDir onto a clone of
+// base (or the embedded curated catalog when base is nil).
 func MergeUserDir(base *Catalog, userDir string) (*Catalog, error) {
 	if base == nil {
 		return LoadLayered(userDir, false)
@@ -178,7 +180,8 @@ func MergeUserDir(base *Catalog, userDir string) (*Catalog, error) {
 				}
 			}
 		} else if eng.Layer == LayerUser {
-			// Preserve synthetic in-memory fixtures (Path == "") while letting disk userDir govern disk entities.
+			// Preserve synthetic in-memory fixtures (Path == "") while letting
+			// disk userDir govern disk entities.
 			if eng.Path == "" && !diskUserEngines[id] && !eng.Overridden {
 				userEnts = append(userEnts, Entity{Engine: &ec, Path: eng.Path})
 			}
@@ -194,7 +197,8 @@ func MergeUserDir(base *Catalog, userDir string) (*Catalog, error) {
 				pc := *clonePreset(p)
 				userEnts = append(userEnts, Entity{Preset: &pc, Path: p.Path})
 			} else if p.Path != "" && !diskUserPresets[p.ID] && curatedCat != nil {
-				// Restore any curated preset previously shadowed by a now-deleted user preset file.
+				// Restore any curated preset previously shadowed by a
+				// now-deleted user preset file.
 				if cp, findErr := curatedCat.FindExact(p.ID); findErr == nil && cp != nil && cp.ID == p.ID {
 					pc := *clonePreset(*cp)
 					baseEnts = append(baseEnts, Entity{Preset: &pc, Path: pc.Path})
@@ -568,8 +572,8 @@ func applyPresetOverride(cat *Catalog, p *Preset, ov *Override) {
 	p.Overridden = true
 }
 
-// LoadPresetBaseAndOverride loads the unmerged base Preset (from the curated catalog or
-// <catalogDir>/preset.<id>.json) and any existing user Override from
+// LoadPresetBaseAndOverride loads the unmerged base Preset (from the curated
+// catalog or <catalogDir>/preset.<id>.json) and any existing user Override from
 // <catalogDir>/override.preset.<id>.json.
 func LoadPresetBaseAndOverride(catalogDir string, id string) (*Preset, *Override, error) {
 	clean := strings.TrimSpace(id)

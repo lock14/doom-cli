@@ -1,4 +1,5 @@
-// Package steam handles auto-discovery and extraction of official game files from Steam and GOG libraries.
+// Package steam handles auto-discovery and extraction of official game files
+// from Steam and GOG libraries.
 package steam
 
 import (
@@ -18,7 +19,8 @@ import (
 
 const maxSearchDepth = 15
 
-// TargetPattern maps a candidate source filename to its canonical destination name in WADs directory.
+// TargetPattern maps a candidate source filename to its canonical destination
+// name in WADs directory.
 type TargetPattern struct {
 	SourcePattern string
 	DestName      string
@@ -36,8 +38,9 @@ func baseSlash(p string) string {
 	return clean
 }
 
-// DefaultTargetPatterns returns all official commercial Doom files, expansions, and catalog WADs
-// (including declared filename aliases) to extract from Steam and GOG installations.
+// DefaultTargetPatterns returns all official commercial Doom files, expansions,
+// and catalog WADs (including declared filename aliases) to extract from Steam
+// and GOG installations.
 func DefaultTargetPatterns() []TargetPattern {
 	cat, err := catalog.LoadCurated()
 	if err != nil {
@@ -46,8 +49,9 @@ func DefaultTargetPatterns() []TargetPattern {
 	return TargetPatternsForCatalog(cat)
 }
 
-// TargetPatternsForCatalog synthesizes extraction target patterns from the given preset catalog,
-// mapping both canonical filenames and their declared aliases to each preset's canonical filename.
+// TargetPatternsForCatalog synthesizes extraction target patterns from the
+// given preset catalog, mapping both canonical filenames and their declared
+// aliases to each preset's canonical filename.
 func TargetPatternsForCatalog(cat *catalog.Catalog) []TargetPattern {
 	if cat == nil {
 		return nil
@@ -73,7 +77,8 @@ func TargetPatternsForCatalog(cat *catalog.Catalog) []TargetPattern {
 		})
 	}
 
-	// 1. Base IWADs referenced across the catalog (plus official Hexen expansion HEXDD.WAD)
+	// 1. Base IWADs referenced across the catalog (plus official Hexen
+	// expansion HEXDD.WAD)
 	seenIWADs := make(map[string]bool)
 	for _, p := range cat.Presets {
 		iwad := baseSlash(p.IWAD)
@@ -90,7 +95,8 @@ func TargetPatternsForCatalog(cat *catalog.Catalog) []TargetPattern {
 		}
 	}
 
-	// 2. PWADs, DeHackEd patches, and optional soundtracks declared across catalog presets
+	// 2. PWADs, DeHackEd patches, and optional soundtracks declared across
+	// catalog presets
 	for _, p := range cat.Presets {
 		for _, f := range p.Files {
 			dest := baseSlash(f.Name)
@@ -193,9 +199,10 @@ func walkSearchRoot(
 	return walk(root, 0)
 }
 
-// DiscoverAndExtract searches for official game files and catalog WADs across search roots
-// using target patterns synthesized from cat (or the curated catalog when cat is nil).
-// When force is false, files already present in wadsDir or any extraWadRoots are skipped.
+// DiscoverAndExtract searches for official game files and catalog WADs across
+// search roots using target patterns synthesized from cat (or the curated
+// catalog when cat is nil). When force is false, files already present in
+// wadsDir or any extraWadRoots are skipped.
 func DiscoverAndExtract(
 	cat *catalog.Catalog,
 	searchRoots []string,
@@ -209,9 +216,10 @@ func DiscoverAndExtract(
 	)
 }
 
-// DiscoverAndExtractContext searches for official game files and catalog WADs under ctx.
-// Passing searchRoots == nil auto-discovers platform Steam, GOG, Xbox, and Epic directories,
-// whereas a non-nil slice restricts scanning to those directories (after VDF/common expansion).
+// DiscoverAndExtractContext searches for official game files and catalog WADs
+// under ctx. Passing searchRoots == nil auto-discovers platform Steam, GOG,
+// Xbox, and Epic directories, whereas a non-nil slice restricts scanning to
+// those directories (after VDF and steamapps/common expansion).
 func DiscoverAndExtractContext(
 	ctx context.Context,
 	cat *catalog.Catalog,
@@ -332,7 +340,8 @@ func DiscoverAndExtractContext(
 	}
 	fmt.Fprintln(out)
 
-	// Build indexed maps from lowercase and normalized filenames to slices of paths
+	// Build indexed maps from lowercase and normalized filenames to slices of
+	// paths
 	indexed := make(map[string][]string)
 	indexedNorm := make(map[string][]string)
 	for _, root := range existingRoots {

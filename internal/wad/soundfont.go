@@ -11,24 +11,26 @@ import (
 	"github.com/lock14/doom-cli/internal/fsutil"
 )
 
-// DefaultSoundFontURL is the pinned commit mirror URL for the GeneralUser GS SoundFont.
+// DefaultSoundFontURL is the pinned commit mirror URL for the GeneralUser GS
+// SoundFont.
 const DefaultSoundFontURL = "https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/" +
 	"684543d5e5efaef08d02be50dcda8d552478fa60/GeneralUser-GS.sf2"
 
-// DefaultSoundFontSHA256 is the expected SHA-256 hex digest of DefaultSoundFontURL.
+// DefaultSoundFontSHA256 is the expected SHA-256 hex digest of
+// DefaultSoundFontURL.
 const DefaultSoundFontSHA256 = "9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe"
 
 // DefaultSoundFontFile is the default filename of the GeneralUser GS SoundFont.
 const DefaultSoundFontFile = "GeneralUser-GS.sf2"
 
-// InstallSoundFont downloads and installs the SHA-256 verified Roland SC-55 compatible
-// SoundFont from DefaultSoundFontURL.
+// InstallSoundFont downloads and installs the SHA-256 verified Roland SC-55
+// compatible SoundFont from DefaultSoundFontURL.
 func InstallSoundFont(destDir string, force bool, out io.Writer) (string, error) {
 	return InstallSoundFontContext(context.Background(), destDir, force, out)
 }
 
-// InstallSoundFontContext downloads and installs the SHA-256 verified Roland SC-55
-// compatible SoundFont under ctx from DefaultSoundFontURL.
+// InstallSoundFontContext downloads and installs the SHA-256 verified Roland
+// SC-55 compatible SoundFont under ctx from DefaultSoundFontURL.
 func InstallSoundFontContext(
 	ctx context.Context,
 	destDir string,

@@ -1,4 +1,5 @@
-// Package config provides platform-idiomatic path resolution and user settings for doom-cli.
+// Package config provides platform-idiomatic path resolution and user settings
+// for doom-cli.
 package config
 
 import (
@@ -10,8 +11,8 @@ import (
 	"github.com/lock14/doom-cli/internal/fsutil"
 )
 
-// AppConfig represents persistent user settings for doom-cli.
-// User-defined engines, presets, and overrides live in <ConfigDir>/catalog.d/*.json.
+// AppConfig represents persistent user settings for doom-cli. User-defined
+// engines, presets, and overrides live in <ConfigDir>/catalog.d/*.json.
 type AppConfig struct {
 	Theme         string   `json:"theme,omitempty"`
 	NerdFonts     bool     `json:"nerd-fonts,omitempty"`
@@ -24,12 +25,14 @@ type AppConfig struct {
 	extra        map[string]json.RawMessage
 }
 
-// HasNerdFonts reports whether nerd-fonts was explicitly configured in config.json or set via SetNerdFonts.
+// HasNerdFonts reports whether nerd-fonts was explicitly configured in
+// config.json or set via SetNerdFonts.
 func (c *AppConfig) HasNerdFonts() bool {
 	return c != nil && (c.NerdFonts || c.nerdFontsSet)
 }
 
-// SetNerdFonts updates NerdFonts and marks it as explicitly configured for persistence.
+// SetNerdFonts updates NerdFonts and marks it as explicitly configured for
+// persistence.
 func (c *AppConfig) SetNerdFonts(v bool) {
 	if c == nil {
 		return
@@ -47,8 +50,9 @@ var knownConfigKeys = map[string]bool{
 	"soundfonts-dir": true,
 }
 
-// LoadConfig reads the user configuration file if present, returning defaults if not found.
-// Unknown top-level JSON keys are preserved in memory so SaveConfig does not strip them.
+// LoadConfig reads the user configuration file if present, returning defaults
+// if not found. Unknown top-level JSON keys are preserved in memory so
+// SaveConfig does not strip them.
 func LoadConfig(paths *Paths) (*AppConfig, error) {
 	cfg := &AppConfig{}
 	if paths == nil || paths.ConfigFile == "" {
@@ -88,8 +92,9 @@ func LoadConfig(paths *Paths) (*AppConfig, error) {
 	return cfg, nil
 }
 
-// SaveConfig writes the user configuration file atomically, creating a timestamped
-// backup when overwriting an existing file and preserving any unknown top-level keys.
+// SaveConfig writes the user configuration file atomically, creating a
+// timestamped backup when overwriting an existing file and preserving any
+// unknown top-level keys.
 func SaveConfig(paths *Paths, cfg *AppConfig) error {
 	if paths == nil || paths.ConfigFile == "" {
 		return nil
@@ -162,7 +167,8 @@ func DirSource(cfgVal string) string {
 	return "default"
 }
 
-// WadsDirsSource returns "config" when cfg defines one or more WadsDirs, or "default" otherwise.
+// WadsDirsSource returns "config" when cfg defines one or more WadsDirs, or
+// "default" otherwise.
 func WadsDirsSource(cfg *AppConfig) string {
 	if cfg != nil && len(cfg.WadsDirs) > 0 {
 		return "config"
@@ -170,7 +176,8 @@ func WadsDirsSource(cfg *AppConfig) string {
 	return "default"
 }
 
-// ResolveNerdFontsWithSource returns the effective nerd-fonts flag and its provenance ("config" or "default").
+// ResolveNerdFontsWithSource returns the effective nerd-fonts flag and its
+// provenance ("config" or "default").
 func ResolveNerdFontsWithSource(cfg *AppConfig) (bool, string) {
 	if cfg != nil && cfg.HasNerdFonts() {
 		return cfg.NerdFonts, "config"

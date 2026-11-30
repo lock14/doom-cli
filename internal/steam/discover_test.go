@@ -103,7 +103,8 @@ func TestDiscoverAndExtract(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Create mock game files (including normalized underscore variant idkfa_2024.wad and aliases)
+	// Create mock game files (including normalized underscore variant
+	// idkfa_2024.wad and aliases)
 	_ = os.WriteFile(filepath.Join(doomDir, "doom2.wad"), []byte("doom2-data"), 0o644)
 	_ = os.WriteFile(filepath.Join(doomDir, "sunder.wad"), []byte("sunder-data"), 0o644)
 	_ = os.WriteFile(filepath.Join(doomDir, "DOOMZERO.DEH"), []byte("doomzero-deh-data"), 0o644)
@@ -170,7 +171,8 @@ func TestDiscoverAndExtract(t *testing.T) {
 		t.Errorf("custom_addon_v2.wad was not created from custom_addon.wad: %v", err)
 	}
 
-	// Verify files already present in extraWadRoots are not re-extracted when !force
+	// Verify files already present in extraWadRoots are not re-extracted when
+	// !force
 	primaryEmpty := filepath.Join(tmpDir, "primary_empty")
 	out.Reset()
 	count4, err := DiscoverAndExtract(customCat, []string{mockSteam}, primaryEmpty, false, &out, destWads)
@@ -381,7 +383,8 @@ func TestDiscoverAndExtract_SkipsWadsDirSelfCopyAndExtractsBex(t *testing.T) {
 	t.Parallel()
 	tmpDir := t.TempDir()
 
-	// Nest destWads inside scanRoot to verify WalkDir skips destWads even under force=true.
+	// Nest destWads inside scanRoot to verify WalkDir skips destWads even under
+	// force=true.
 	scanRoot := filepath.Join(tmpDir, "Games")
 	gameDir := filepath.Join(scanRoot, "DoomPack")
 	destWads := filepath.Join(scanRoot, "wads")
@@ -525,7 +528,8 @@ func TestResolveSteamCommonDirsAndExpandSearchRoots(t *testing.T) {
 	t.Parallel()
 	tmpDir := evalTempDir(t)
 
-	// Primary Steam install has steamapps + libraryfolders.vdf, but no common/ directory.
+	// Primary Steam install has steamapps + libraryfolders.vdf, but no common/
+	// directory.
 	primarySteam := filepath.Join(tmpDir, "PrimarySteam")
 	primarySteamApps := filepath.Join(primarySteam, "steamapps")
 	secondaryLib := filepath.Join(tmpDir, "SecondaryLibrary")
@@ -595,7 +599,7 @@ func TestDiscoverAndExtract_EarlyExitAndSummaryMessages(t *testing.T) {
 		},
 	}
 
-	// 1. Zero installed and zero found -> clear "No matching game files found" message
+	// 1. Zero installed and zero found prints "No matching game files found"
 	var out bytes.Buffer
 	count, err := DiscoverAndExtract(cat, []string{scanDir}, destWads, false, &out)
 	if err != nil || count != 0 {
@@ -605,7 +609,8 @@ func TestDiscoverAndExtract_EarlyExitAndSummaryMessages(t *testing.T) {
 		t.Errorf("expected no-matching message, got:\n%s", out.String())
 	}
 
-	// 2. Partial installed (1 of 2) and zero newly found -> reports 1 existing file installed
+	// 2. Partial installed (1 of 2) and zero newly found reports 1 existing
+	// file
 	if err := os.WriteFile(filepath.Join(destWads, "DOOM2.WAD"), []byte("iwad"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -618,7 +623,7 @@ func TestDiscoverAndExtract_EarlyExitAndSummaryMessages(t *testing.T) {
 		t.Errorf("expected partial existing count in message, got:\n%s", out.String())
 	}
 
-	// 3. All target files installed (!force) -> skips walking searchRoots entirely
+	// 3. All target files installed (!force) skips walking searchRoots entirely
 	if err := os.WriteFile(filepath.Join(destWads, "NERVE.WAD"), []byte("pwad"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -668,7 +673,8 @@ func TestDiscoverAndExtract_FollowsSymlinkDirAndGuardsCycles(t *testing.T) {
 	if err := os.Symlink(filepath.Dir(externalGame), linkPath); err != nil {
 		t.Skipf("skipping symlink directory test (os.Symlink unavailable): %v", err)
 	}
-	// Create a symlink loop inside externalGame pointing back to steamCommon to test cycle guard.
+	// Create a symlink loop inside externalGame pointing back to steamCommon to
+	// test cycle guard.
 	_ = os.Symlink(steamCommon, filepath.Join(externalGame, "cycle_back"))
 
 	cat := &catalog.Catalog{
@@ -692,7 +698,8 @@ func TestMacBundlesProtonCompatAndPruneNestedDirs(t *testing.T) {
 	t.Parallel()
 	tmpDir := evalTempDir(t)
 
-	// 1. Case-insensitive macOS app bundle discovery across system and user Applications dirs
+	// 1. Case-insensitive macOS app bundle discovery across system and user
+	// Applications dirs
 	sysApps := filepath.Join(tmpDir, "Applications")
 	userApps := filepath.Join(tmpDir, "UserApplications")
 	for _, d := range []string{
@@ -709,7 +716,8 @@ func TestMacBundlesProtonCompatAndPruneNestedDirs(t *testing.T) {
 		t.Fatalf("expected 2 matching macOS app bundles, got %d: %v", len(bundles), bundles)
 	}
 
-	// 2. Proton compatdata Nightdive Saved Games resolution alongside steamapps/common
+	// 2. Proton compatdata Nightdive Saved Games resolution alongside
+	// steamapps/common
 	steamLib := filepath.Join(tmpDir, "SteamDeckLib")
 	steamCommon := filepath.Join(steamLib, "steamapps", "common")
 	protonNightdive := filepath.Join(
@@ -728,7 +736,8 @@ func TestMacBundlesProtonCompatAndPruneNestedDirs(t *testing.T) {
 		t.Errorf("resolveSteamCommonDirs = %v, want [%s, %s]", gotSteamDirs, steamCommon, protonNightdive)
 	}
 
-	// 3. Nested-root pruning drops child directories while keeping prefix-similar siblings
+	// 3. Nested-root pruning drops child directories while keeping
+	// prefix-similar siblings
 	gamesRoot := filepath.Join(tmpDir, "Games")
 	heroicChild := filepath.Join(gamesRoot, "Heroic")
 	gamesExtraSibling := filepath.Join(tmpDir, "GamesExtra")
@@ -743,7 +752,8 @@ func TestMacBundlesProtonCompatAndPruneNestedDirs(t *testing.T) {
 		t.Errorf("ExpandSearchRoots nested pruning = %v, want %v", pruned, wantPruned)
 	}
 
-	// 4. Wine/CrossOver dosdevices directory is skipped so z: -> / symlink never escapes prefix
+	// 4. Wine or CrossOver dosdevices directory is skipped so z: symlink to /
+	// never escapes prefix
 	winePrefix := filepath.Join(tmpDir, "wine_prefix")
 	dosDevices := filepath.Join(winePrefix, "dosdevices", "z_drive")
 	driveCGOG := filepath.Join(winePrefix, "drive_c", "GOG Games", "Doom")

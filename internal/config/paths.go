@@ -1,4 +1,5 @@
-// Package config provides platform-idiomatic path resolution and user settings for doom-cli.
+// Package config provides platform-idiomatic path resolution and user settings
+// for doom-cli.
 package config
 
 import (
@@ -8,7 +9,8 @@ import (
 	"strings"
 )
 
-// Paths holds the resolved platform-idiomatic paths for Doom source ports and tools.
+// Paths holds the resolved platform-idiomatic paths for Doom source ports and
+// tools.
 type Paths struct {
 	UZDoomDir     string
 	DSDADir       string
@@ -92,7 +94,8 @@ func ResolveFor(targetOS string) *Paths {
 	return p
 }
 
-// SetConfigDir updates ConfigDir and synchronizes ConfigFile, CatalogDir, ThemesDir, and PortCfgDir.
+// SetConfigDir updates ConfigDir and synchronizes ConfigFile, CatalogDir,
+// ThemesDir, and PortCfgDir.
 func (p *Paths) SetConfigDir(dir string) {
 	p.ConfigDir = dir
 	p.ConfigFile = filepath.Join(dir, "config.json")
@@ -106,7 +109,8 @@ func (p *Paths) SetBinDir(dir string) {
 	p.SetBinDirForOS(runtime.GOOS, dir)
 }
 
-// SetBinDirForOS updates BinDir and, when targetOS is windows, synchronizes UZDoomDir and DSDADir.
+// SetBinDirForOS updates BinDir and, when targetOS is windows, synchronizes
+// UZDoomDir and DSDADir.
 func (p *Paths) SetBinDirForOS(targetOS, dir string) {
 	p.BinDir = dir
 	if targetOS == "windows" {

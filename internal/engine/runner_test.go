@@ -123,7 +123,8 @@ func TestPrepareLaunch_UZDoom_OptionalAudioAndLoadMapsAfterMods(t *testing.T) {
 		t.Errorf("expected optional soundtrack warning, got: %s", out.String())
 	}
 
-	// Now create idkfa 2024.wad and verify LoadMapsAfterMods reorders optional mods before required maps
+	// Now create idkfa 2024.wad and verify LoadMapsAfterMods reorders optional
+	// mods before required maps
 	_ = os.WriteFile(filepath.Join(wadsDir, "idkfa 2024.wad"), []byte("music"), 0o644)
 	pReorder := catalog.Preset{
 		Name:              "Sigil II",
@@ -304,7 +305,8 @@ func TestFormatLaunchPreview(t *testing.T) {
 		t.Errorf("FormatLaunchPreview(nil idx) = %q", previewNoIdx)
 	}
 
-	// Multiple .deh and .bex files mixed with present and missing optional .wad files
+	// Multiple .deh and .bex files mixed with present and missing optional .wad
+	// files
 	_ = os.WriteFile(filepath.Join(wadsDir, "patch2.bex"), []byte("bex"), 0o644)
 	idxMulti := catalog.NewDirIndex(wadsDir)
 	pMulti := catalog.Preset{
@@ -462,7 +464,8 @@ func TestBuildEngineArgs_ComplevelAndEngineArgsIsolation(t *testing.T) {
 	}
 	idx := catalog.NewDirIndex(wadsDir).WithCatalog(cat)
 
-	// 1. Default uzdoom omits -complevel and dsda-doom engine-args, includes uzdoom engine-args + universal args
+	// 1. Default uzdoom omits -complevel and dsda-doom engine-args, includes
+	// uzdoom engine-args + universal args
 	uzPreview := FormatLaunchPreview(p, cat, idx, nil)
 	if strings.Contains(uzPreview, "-complevel") || strings.Contains(uzPreview, "-solonet") {
 		t.Errorf("expected uzdoom preview to omit Boom complevel/solonet, got %q", uzPreview)
@@ -471,7 +474,8 @@ func TestBuildEngineArgs_ComplevelAndEngineArgsIsolation(t *testing.T) {
 		t.Errorf("expected uzdoom preview to contain uzdoom engine-args and universal args, got %q", uzPreview)
 	}
 
-	// 2. Switching to dsda-doom emits -complevel 11 + dsda-doom engine-args (-solonet) + universal args
+	// 2. Switching to dsda-doom emits -complevel 11 + dsda-doom engine-args
+	// (-solonet) + universal args
 	pDSDA := p
 	pDSDA.Engine = "dsda-doom"
 	dsdaPreview := FormatLaunchPreview(pDSDA, cat, idx, nil)
@@ -482,7 +486,8 @@ func TestBuildEngineArgs_ComplevelAndEngineArgsIsolation(t *testing.T) {
 		t.Errorf("expected dsda-doom preview to omit uzdoom engine-args, got %q", dsdaPreview)
 	}
 
-	// 3. Switching to custom Boom engine woof automatically inherits -complevel 11 without dsda-doom's -solonet
+	// 3. Switching to custom Boom engine woof automatically inherits -complevel
+	// 11 without dsda-doom's -solonet
 	pWoof := p
 	pWoof.Engine = "woof"
 	woofPreview := FormatLaunchPreview(pWoof, cat, idx, nil)
@@ -490,7 +495,8 @@ func TestBuildEngineArgs_ComplevelAndEngineArgsIsolation(t *testing.T) {
 		t.Errorf("expected woof preview to inherit '-complevel 11' without dsda-doom '-solonet', got %q", woofPreview)
 	}
 
-	// 4. Explicit CLI extraArgs -complevel overrides p.Complevel without duplicating -complevel
+	// 4. Explicit CLI extraArgs -complevel overrides p.Complevel without
+	// duplicating -complevel
 	overridePreview := FormatLaunchPreview(pDSDA, cat, idx, []string{"-complevel", "21"})
 	if strings.Contains(overridePreview, "-complevel 11") || !strings.Contains(overridePreview, "-complevel 21") {
 		t.Errorf("expected CLI -complevel 21 to supersede base -complevel 11, got %q", overridePreview)

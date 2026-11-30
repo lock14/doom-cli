@@ -316,7 +316,8 @@ func TestUserPortOverlays_SaveDeployDiffResetAndSyncIsolation(t *testing.T) {
 		t.Fatalf("initial DeployConfigsWithDisplay: %v", err)
 	}
 
-	// 2. Simulate user customizing binds in-game (DSDA-Doom) and appending binds in UZDoom autoexec.cfg
+	// 2. Simulate user customizing binds in-game (DSDA-Doom) and appending
+	// binds in UZDoom autoexec.cfg
 	dsdaFile := filepath.Join(paths.DSDADir, "dsda-doom.cfg")
 	rawDSDA, err := os.ReadFile(dsdaFile)
 	if err != nil {
@@ -348,7 +349,8 @@ func TestUserPortOverlays_SaveDeployDiffResetAndSyncIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Verify LCS diff shows only the modified lines (not 400+ shifted lines on an inserted line)
+	// Verify LCS diff shows only the modified lines (not 400+ shifted lines on
+	// an inserted line)
 	var diffOut bytes.Buffer
 	if err := DiffConfigsWithDisplay(paths, "1920x1080", 60, &diffOut); err != nil {
 		t.Fatalf("DiffConfigsWithDisplay before save: %v", err)
@@ -367,7 +369,8 @@ func TestUserPortOverlays_SaveDeployDiffResetAndSyncIsolation(t *testing.T) {
 		t.Fatalf("UserOverlayCounts = (%d, %d), want (2, 2)", uzLines, dsdaKeys)
 	}
 
-	// Verify saved overlay files exclude machine-specific resolution, refresh rate, and SoundFont paths
+	// Verify saved overlay files exclude machine-specific resolution, refresh
+	// rate, and SoundFont paths
 	savedDSDAOv, err := os.ReadFile(filepath.Join(paths.PortCfgDir, "dsda-doom.cfg"))
 	if err != nil {
 		t.Fatal(err)
@@ -386,7 +389,8 @@ func TestUserPortOverlays_SaveDeployDiffResetAndSyncIsolation(t *testing.T) {
 		t.Errorf("saved autoexec overlay leaked machine settings:\n%s", string(savedAutoOv))
 	}
 
-	// 4. Redeploy on a new 4K 240Hz monitor with force=true: resolution updates while personal binds survive!
+	// 4. Redeploy on a new 4K 240Hz monitor with force=true: resolution updates
+	// while personal binds survive!
 	if err := DeployConfigsWithDisplay(paths, "3840x2160", 240, true, io.Discard); err != nil {
 		t.Fatalf("redeploy on new monitor: %v", err)
 	}
@@ -409,7 +413,8 @@ func TestUserPortOverlays_SaveDeployDiffResetAndSyncIsolation(t *testing.T) {
 		t.Errorf("expected both configs in sync with overlay active, got:\n%s", diffOut.String())
 	}
 
-	// 5. Maintainer SyncConfigs strips personal PortCfgDir overrides so repo templates stay clean
+	// 5. Maintainer SyncConfigs strips personal PortCfgDir overrides so repo
+	// templates stay clean
 	repoDir := filepath.Join(tmpDir, "repo")
 	_ = os.MkdirAll(filepath.Join(repoDir, "configs", "uzdoom"), 0o755)
 	_ = os.MkdirAll(filepath.Join(repoDir, "configs", "dsda-doom"), 0o755)

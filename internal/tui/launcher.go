@@ -1,4 +1,5 @@
-// Package tui provides an interactive terminal user interface for launching Doom presets.
+// Package tui provides an interactive terminal user interface for launching
+// Doom presets.
 package tui
 
 import (
@@ -35,13 +36,16 @@ const (
 // InitialModeWads opens the TUI in the interactive WAD browser (default).
 const InitialModeWads = 0
 
-// InitialModeConfig opens the TUI directly on the CLI settings tab of the configuration manager.
+// InitialModeConfig opens the TUI directly on the CLI settings tab of the
+// configuration manager.
 const InitialModeConfig = 1
 
-// InitialModeEngines opens the TUI directly on the engine overrides tab of the configuration manager.
+// InitialModeEngines opens the TUI directly on the engine overrides tab of the
+// configuration manager.
 const InitialModeEngines = 2
 
-// LauncherOptions holds optional runtime context for RunInteractiveLauncherWithOptions.
+// LauncherOptions holds optional runtime context for
+// RunInteractiveLauncherWithOptions.
 type LauncherOptions struct {
 	Paths            *config.Paths
 	AppConfig        *config.AppConfig
@@ -841,7 +845,8 @@ func (m model) View() string {
 	return "\n" + header + panels + footer + "\n"
 }
 
-// RunInteractiveLauncherWithOptions runs the interactive Bubble Tea UI launcher with full CLI context.
+// RunInteractiveLauncherWithOptions runs the interactive Bubble Tea UI launcher
+// with full CLI context.
 func RunInteractiveLauncherWithOptions(
 	cat *catalog.Catalog,
 	wadRoots []string,

@@ -16,10 +16,12 @@ import (
 	"github.com/lock14/doom-cli/internal/catalog"
 )
 
-// MaxRootAgentsLines caps the line count of root AGENTS.md so always-on instructions stay lean.
+// MaxRootAgentsLines caps the line count of root AGENTS.md so always-on
+// instructions stay lean.
 const MaxRootAgentsLines = 150
 
-// MaxScopedRuleBytes caps .agents/rules/*.md files below the 24,000-byte per-file truncation limit.
+// MaxScopedRuleBytes caps .agents/rules/*.md files below the 24,000-byte
+// per-file truncation limit.
 const MaxScopedRuleBytes = 24000
 
 const forbiddenRepolintPkg = "github.com/lock14/doom-cli/internal/repolint"
@@ -40,7 +42,8 @@ var (
 	headingLinkRegex   = regexp.MustCompile(`\[([^\]]+)\]\([^)]+\)`)
 )
 
-// GitHubHeadingSlug computes the GitHub-flavored Markdown anchor slug for a heading.
+// GitHubHeadingSlug computes the GitHub-flavored Markdown anchor slug for a
+// heading.
 func GitHubHeadingSlug(heading string) string {
 	stripped := headingLinkRegex.ReplaceAllString(heading, "$1")
 	s := strings.ToLower(strings.TrimSpace(stripped))

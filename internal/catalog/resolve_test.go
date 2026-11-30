@@ -32,7 +32,8 @@ func TestResolveFileSubpathsMultiRootAndSubdirs(t *testing.T) {
 	avSub := filepath.Join(root1, "av", "AV.WAD")
 	_ = os.WriteFile(avSub, []byte("PWAD"), 0o644)
 
-	// Place an IWAD inside a subdirectory only — IWADs must NOT resolve from subdirectories
+	// Place an IWAD inside a subdirectory only — IWADs must NOT resolve from
+	// subdirectories
 	_ = os.WriteFile(filepath.Join(root1, "av", "DOOM2.WAD"), []byte("IWAD"), 0o644)
 
 	// Create alias files
@@ -168,7 +169,8 @@ func TestResolveReadmeRegression2(t *testing.T) {
 		})
 	}
 
-	// Verify a megawad with required PWADs does NOT borrow doom2.txt or sequel .txt
+	// Verify a megawad with required PWADs does NOT borrow doom2.txt or sequel
+	// .txt
 	av := cat.Find("Alien Vendetta")
 	if av == nil {
 		t.Fatal("Alien Vendetta not found")
@@ -190,7 +192,8 @@ func TestResolveReadmeRegression2(t *testing.T) {
 		t.Fatalf("expected Scythe not to falsely resolve scythe2.txt, got %q", got)
 	}
 
-	// Verify <stem>ReadMe*.txt fallback (such as SunderReadMeV2.TXT from Sunder_2512.zip)
+	// Verify <stem>ReadMe*.txt fallback (such as SunderReadMeV2.TXT from
+	// Sunder_2512.zip)
 	sunderDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(sunderDir, "SunderReadMeV2.TXT"), []byte("sunder readme"), 0o644); err != nil {
 		t.Fatal(err)
@@ -223,7 +226,8 @@ func TestDirIndex_CachedRelativeSubpath(t *testing.T) {
 		t.Fatalf("first ResolveFile = (%q, %v), want (%q, true)", got1, ok1, wadPath)
 	}
 
-	// Remove the file from disk after initial scan to verify subsequent resolution uses cached entries.
+	// Remove the file from disk after initial scan to verify subsequent
+	// resolution uses cached entries.
 	if err := os.Remove(wadPath); err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +291,8 @@ func TestNeedsSteamDiscoveryAndNonDirCatalogErrors(t *testing.T) {
 	}
 	idx := NewDirIndex(wadsDir)
 
-	// 1. Preset with empty IWAD, download sources, and no missing optional files does not need Steam discovery
+	// 1. Preset with empty IWAD, download sources, and no missing optional
+	// files does not need Steam discovery
 	pNoIWAD := Preset{
 		ID:      "standalone",
 		Name:    "Standalone",
@@ -299,7 +304,8 @@ func TestNeedsSteamDiscoveryAndNonDirCatalogErrors(t *testing.T) {
 		t.Errorf("expected NeedsSteamDiscovery=false for preset with empty IWAD and sources")
 	}
 
-	// 2. Preset with present IWAD, download sources, and optional file satisfied via FileSpec.Aliases
+	// 2. Preset with present IWAD, download sources, and optional file
+	// satisfied via FileSpec.Aliases
 	pOptAlias := Preset{
 		ID:      "sigil-opt",
 		Name:    "Sigil Opt",
@@ -329,7 +335,8 @@ func TestNeedsSteamDiscoveryAndNonDirCatalogErrors(t *testing.T) {
 		t.Errorf("expected NeedsSteamDiscovery=true when optional file is missing")
 	}
 
-	// 4. LoadLayered, MergeUserDir, and LoadPresetBaseAndOverride reject regular file userDir
+	// 4. LoadLayered, MergeUserDir, and LoadPresetBaseAndOverride reject
+	// regular file userDir
 	notADir := filepath.Join(t.TempDir(), "not-a-dir.json")
 	if err := os.WriteFile(notADir, []byte(`{}`), 0o644); err != nil {
 		t.Fatal(err)
@@ -353,7 +360,8 @@ func TestNeedsSteamDiscoveryAndNonDirCatalogErrors(t *testing.T) {
 func TestIsReadmeSuffix_RootPrecedence_And_Symlinks(t *testing.T) {
 	t.Parallel()
 
-	// 1. Verify IsReadmeSuffix rejects sequel+version ("2v1.0") while accepting dotted versions ("1.1")
+	// 1. Verify IsReadmeSuffix rejects sequel+version ("2v1.0") while accepting
+	// dotted versions ("1.1")
 	if IsReadmeSuffix("2v1.0") {
 		t.Errorf("expected IsReadmeSuffix(\"2v1.0\") = false")
 	}
@@ -361,7 +369,8 @@ func TestIsReadmeSuffix_RootPrecedence_And_Symlinks(t *testing.T) {
 		t.Errorf("expected IsReadmeSuffix to accept 1.1, v2.0, and readme_final")
 	}
 
-	// 2. Verify DirIndex primary root precedence over secondary root and symlink handling
+	// 2. Verify DirIndex primary root precedence over secondary root and
+	// symlink handling
 	root0 := t.TempDir()
 	root1 := t.TempDir()
 	primAlias := filepath.Join(root0, "custom_short.wad")

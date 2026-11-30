@@ -70,8 +70,8 @@ func TestLintCatalog_FileAliasesValidation(t *testing.T) {
 	t.Parallel()
 	userDir := t.TempDir()
 
-	// Redundant alias, path-separator alias, cross-IWAD alias (HERETIC.WAD on DOOM2 preset),
-	// and canonical target collision (scythe.wad)
+	// Redundant alias, path-separator alias, cross-IWAD alias (HERETIC.WAD on
+	// DOOM2 preset), and canonical target collision (scythe.wad)
 	badPreset := `{
   "schema-version": 1,
   "kind": "preset",
@@ -141,7 +141,8 @@ func TestLintCatalog_FileAliasesValidation(t *testing.T) {
 func TestLintCatalog_CuratedSHA256_IWADAlias_And_NonRepoSkip(t *testing.T) {
 	t.Parallel()
 
-	// 1. LintCatalog skips repo checks (reference table parity and lintDocumentation) when <rootDir>/catalog is absent
+	// 1. LintCatalog skips repo checks (reference table parity and
+	// lintDocumentation) when <rootDir>/catalog is absent
 	nonRepoDir := t.TempDir()
 	if err := os.WriteFile(
 		filepath.Join(nonRepoDir, "README.md"),
@@ -158,7 +159,8 @@ func TestLintCatalog_CuratedSHA256_IWADAlias_And_NonRepoSkip(t *testing.T) {
 		t.Errorf("expected 0 diagnostics when <rootDir>/catalog does not exist, got %v", nonRepoDiags)
 	}
 
-	// 2. LintCatalog enforces curated SHA-256, normalized IWAD alias check, and JSON-escaped Windows path audit
+	// 2. LintCatalog enforces curated SHA-256, normalized IWAD alias check, and
+	// JSON-escaped Windows path audit
 	lintRoot := t.TempDir()
 	lintCatDir := filepath.Join(lintRoot, "catalog")
 	_ = os.MkdirAll(lintCatDir, 0o755)

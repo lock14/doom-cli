@@ -13,7 +13,8 @@ import (
 	"github.com/lock14/doom-cli/internal/fsutil"
 )
 
-// MarshalEntity serializes an entity value as indented JSON without HTML escaping.
+// MarshalEntity serializes an entity value as indented JSON without HTML
+// escaping.
 func MarshalEntity(v any) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -25,7 +26,8 @@ func MarshalEntity(v any) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// ValidateSHA256 verifies that digest is either empty or a valid 64-character hex string.
+// ValidateSHA256 verifies that digest is either empty or a valid 64-character
+// hex string.
 func ValidateSHA256(digest string) error {
 	clean := strings.TrimSpace(digest)
 	if clean == "" {
@@ -50,8 +52,9 @@ func validateCatalogDirPath(userDir string) error {
 	return nil
 }
 
-// AddEngine writes or updates a user engine entity file in userDir (<userDir>/engine.<id>.json).
-// It refuses to shadow a curated engine ID or alias.
+// AddEngine writes or updates a user engine entity file in userDir
+// (<userDir>/engine.<id>.json). It refuses to shadow a curated engine ID or
+// alias.
 func AddEngine(userDir string, curated *Catalog, eng EngineConfig) (string, error) {
 	if err := validateCatalogDirPath(userDir); err != nil {
 		return "", err
@@ -122,8 +125,8 @@ type EngineOverrideOptions struct {
 }
 
 // ConfigEngine creates or updates <userDir>/override.engine.<id>.json for the
-// target engine, preserving any previously configured override fields not touched
-// by opts.
+// target engine, preserving any previously configured override fields not
+// touched by opts.
 func ConfigEngine(userDir string, layered *Catalog, key string, opts EngineOverrideOptions) (string, error) {
 	if err := validateCatalogDirPath(userDir); err != nil {
 		return "", err
@@ -212,7 +215,8 @@ func ConfigEngine(userDir string, layered *Catalog, key string, opts EngineOverr
 	return overridePath, nil
 }
 
-// ResetEngineOverride removes <userDir>/override.engine.<id>.json for the given engine.
+// ResetEngineOverride removes <userDir>/override.engine.<id>.json for the given
+// engine.
 func ResetEngineOverride(userDir string, layered *Catalog, key string) error {
 	if err := validateCatalogDirPath(userDir); err != nil {
 		return err
@@ -293,8 +297,9 @@ func RemoveEngine(userDir string, curated, layered *Catalog, key string) (string
 	return userFile, dependents, nil
 }
 
-// AddPreset writes or updates a user preset entity file in userDir (<userDir>/preset.<id>.json).
-// It refuses to collide with a curated preset ID or a user preset that has a different display name.
+// AddPreset writes or updates a user preset entity file in userDir
+// (<userDir>/preset.<id>.json). It refuses to collide with a curated preset ID
+// or a user preset that has a different display name.
 func AddPreset(userDir string, curated, layered *Catalog, p Preset) (string, error) {
 	if err := validateCatalogDirPath(userDir); err != nil {
 		return "", err
@@ -467,8 +472,8 @@ type OverridePatchRequest struct {
 }
 
 // ConfigPreset creates or updates <userDir>/override.preset.<id>.json for the
-// target preset, preserving any previously configured override fields not touched
-// by req.
+// target preset, preserving any previously configured override fields not
+// touched by req.
 func ConfigPreset(userDir string, layered *Catalog, key string, req OverridePatchRequest) (string, *Preset, error) {
 	if err := validateCatalogDirPath(userDir); err != nil {
 		return "", nil, err
@@ -653,7 +658,8 @@ func ConfigPreset(userDir string, layered *Catalog, key string, req OverridePatc
 	return overridePath, target, nil
 }
 
-// ResetPresetOverride removes <userDir>/override.preset.<id>.json for the given preset.
+// ResetPresetOverride removes <userDir>/override.preset.<id>.json for the given
+// preset.
 func ResetPresetOverride(userDir string, layered *Catalog, key string) (*Preset, bool, error) {
 	if err := validateCatalogDirPath(userDir); err != nil {
 		return nil, false, err
@@ -676,9 +682,10 @@ func ResetPresetOverride(userDir string, layered *Catalog, key string) (*Preset,
 	return target, true, nil
 }
 
-// RemovePreset deletes a custom user preset (<userDir>/preset.<id>.json) and any
-// accompanying override (<userDir>/override.preset.<id>.json) for the matching preset.
-// Built-in curated presets cannot be removed; use ResetPresetOverride instead.
+// RemovePreset deletes a custom user preset (<userDir>/preset.<id>.json) and
+// any accompanying override (<userDir>/override.preset.<id>.json) for the
+// matching preset. Built-in curated presets cannot be removed; use
+// ResetPresetOverride instead.
 func RemovePreset(userDir string, curated, layered *Catalog, key string) (*Preset, error) {
 	if err := validateCatalogDirPath(userDir); err != nil {
 		return nil, err

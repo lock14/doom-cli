@@ -53,7 +53,8 @@ func TestParseDisplayOutputs(t *testing.T) {
 		t.Errorf("parseWlrDisplay = (%q, %d), want (\"3840x2160\", 240)", res, rate)
 	}
 
-	// ProMotion / VRR range on macOS captures upper bound rather than minimum floor.
+	// ProMotion / VRR range on macOS captures upper bound rather than minimum
+	// floor.
 	darwinVRR := "Displays:\n  Liquid Retina XDR:\n" +
 		"    Resolution: 3456 x 2234\n    UI Looks like: 1728 x 1117 @ 48.00Hz - 120.00Hz\n"
 	if res, rate := parseDarwinDisplay(darwinVRR); res != "3456x2234" || rate != 120 {
@@ -68,13 +69,15 @@ func TestParseDisplayOutputs(t *testing.T) {
 		t.Errorf("parseXrandrDisplay(multi) = (%q, %d), want (\"2560x1440\", 165)", res, rate)
 	}
 
-	// kscreen-doctor strips ANSI escapes and selects active @144* mode over listed @60 mode.
+	// kscreen-doctor strips ANSI escapes and selects active @144* mode over
+	// listed @60 mode.
 	kscreenOut := "\x1b[32mOutput: 1 DP-1\x1b[0m\n  Modes: 1:2560x1440@60 2:2560x1440@144*!\n"
 	if rate := parseKscreenRate(kscreenOut); rate != 144 {
 		t.Errorf("parseKscreenRate = %d, want 144", rate)
 	}
 
-	// Windows multi-GPU + virtual adapter output selects active primary display.
+	// Windows multi-GPU + virtual adapter output selects active primary
+	// display.
 	winMulti := "x@\n1920x1080@60\n2560x1440@165\n2560x1440\n"
 	if res, rate := parseWindowsDisplay(winMulti); res != "2560x1440" || rate != 165 {
 		t.Errorf("parseWindowsDisplay = (%q, %d), want (\"2560x1440\", 165)", res, rate)

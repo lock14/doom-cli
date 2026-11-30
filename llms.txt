@@ -1,13 +1,13 @@
 # doom-cli
 
 > Unified cross-platform CLI tool, curated engine configurations, and launcher presets for classic Doom source
-> ports (DSDA-Doom, UZDoom).
+> ports (DSDA-Doom and UZDoom).
 
 ## Overview
 
-`github.com/lock14/doom-cli` provides a static, zero-dependency Go CLI (`doom`) that automates Doom source port
-management, engine configuration deployment with display auto-detection, Steam and GOG game file discovery,
-multi-mirror community megawad downloading, and interactive terminal launching across Linux, macOS, and Windows.
+`github.com/lock14/doom-cli` provides a static Go CLI (`doom`) for Linux, macOS, and Windows. It automates source port
+installation, display-aware configuration deployment, storefront game imports, verified megawad downloads, and
+interactive terminal launching.
 
 ## Quick start
 
@@ -31,24 +31,21 @@ doom wads
 
 ## CLI command tree
 
-- `doom [wad] [flags]`: Direct game launcher (defaults to *The Ultimate Doom* when `<wad>` is omitted). Accepts preset
-  IDs, unquoted titles (`doom Doom II`), numerals (`doom doom2`, `doom 2`, `doom sigil2`), filenames (`doom av`,
-  `doom sunlust.wad`), and acronyms (`doom btsx1`, `doom d2twid`, `doom nrftl`). Supports `--engine` (`-e`), `--dry-run`,
-  and pass-through engine flags (such as `-skill 4`, `-warp 1 1`, or `+map E1M1`).
+- `doom [wad] [flags]`: Direct game launcher (defaults to *The Ultimate Doom* without `<wad>`). Matches preset IDs,
+  titles (`doom Doom II`), numerals (`doom 2`), filenames (`doom av`), and acronyms (`doom btsx1` or `doom d2twid`).
+  Supports `--engine` (`-e`), `--dry-run`, `--version` (`-v`), and pass-through engine flags (such as `-skill 4`).
 - `doom wads [--all]`: Opens the interactive TUI WAD browser powered by Bubble Tea (showing installed presets by
   default, or the full curated catalog with `--all` or `F3` and `Ctrl+T`).
 - `doom wads list [--all]`: Lists installed presets by default (or all curated and custom presets with `--all`), engine
-  assignments, genre, difficulty, quality rating, and on-disk readiness (`[✓ Ready]` or `[✗ Missing]`).
-- `doom wads show <name>`: Displays resolved game, launch configuration, genre, difficulty, quality rating,
-  `Launch Cmd:` preview, sources, links, and file availability.
-- `doom wads fetch <name[,name...]|all>`: Downloads and extracts SHA-256 verified community megawads from idgames
-  mirrors and extracts missing commercial IWADs or optional assets (`idkfa 2024.wad`) from local Steam, GOG, Xbox, and
-  Epic libraries (`--games` scopes `all` to include optional non-Doom games; `--from` scans explicit directories).
-- `doom wads uninstall <name[,name...]>`: Deletes preset-exclusive PWAD, PK3, DeHackEd, companion `.txt`, and `.bak.*`
-  files from primary `wads-dir` while protecting base IWADs, shared files, and secondary read-only `wads-dirs`.
-- `doom wads scan [--games <list|all>] [--from <dir[,dir...]>]`: Auto-discovers and imports official Steam, GOG, Xbox,
-  and Epic commercial IWADs and expansions (Doom plus installed optional games by default, or explicit `--games` and
-  `--from` directories), and synthesizes `idkfa 2024.wad` from `extras.wad`.
+  assignments, taxonomy metadata, and on-disk readiness (`[✓ Ready]` or `[✗ Missing]`).
+- `doom wads show <name>`: Displays resolved game, engine, taxonomy metadata, and `Launch Cmd:` preview. Also shows
+  download sources, documentation links, and file readiness.
+- `doom wads fetch <name[,name...]|all>`: Downloads SHA-256 verified community megawads and imports missing commercial
+  IWADs or optional assets (`idkfa 2024.wad`) from local libraries. Accepts `--games`, `--from`, and `--force`.
+- `doom wads uninstall <name[,name...]>`: Deletes preset-exclusive PWAD, PK3, DeHackEd, and `.txt` files (plus `.bak.*`
+  backups) from primary `wads-dir`. Protects base IWADs, shared files, and read-only `wads-dirs`.
+- `doom wads scan [--games <list|all>] [--from <dir[,dir...]>]`: Imports official Steam, GOG, Xbox, and Epic IWADs and
+  expansions (Doom plus installed optional games by default), and synthesizes `idkfa 2024.wad` from `extras.wad`.
 - `doom wads add <name>`: Adds a custom WAD or preset to `catalog.d/preset.<id>.json`.
 - `doom wads set <name>`: Configures per-WAD overrides in `catalog.d/override.preset.<id>.json`.
 - `doom wads reset <name>`: Clears persistent launch overrides for a WAD.
@@ -64,40 +61,39 @@ doom wads
 - `doom engines set <name>`: Configures per-engine overrides in `catalog.d/override.engine.<id>.json`.
 - `doom engines reset <name>`: Clears persistent overrides for an engine.
 - `doom engines remove <name>`: Removes a custom engine from the user catalog.
-- `doom engines cfg [diff|install|save|reset|sync]`: Inspects, deploys, saves personal `<ConfigDir>/portcfg/` keybind
-  and CVAR overlays from live in-game configs (`save`), clears saved personal overlays (`reset`), or deploys curated and
-  personal `.cfg` templates with native display auto-detection and backups (`sync` is a hidden maintainer command).
+- `doom engines cfg [diff|install|save|reset|sync]`: Diffs or deploys `.cfg` templates with display auto-detection and
+  backups (`diff`, `install`). Also saves or clears `<ConfigDir>/portcfg/` user overlays (`save`, `reset`), plus hidden
+  maintainer `sync`.
 - `doom config`: Opens the interactive TUI CLI settings editor on TTY terminals (or displays active settings on
   non-TTY stdout).
 - `doom config show`: Displays effective CLI settings (`config` or `default`) and source annotations.
 - `doom config get [key]`: Retrieves an effective configuration value (`theme`, `nerd-fonts`, `wads-dir`, `wads-dirs`,
-  `bin-dir`, `soundfonts-dir`), or shows all settings when no key is specified.
+  `bin-dir`, or `soundfonts-dir`). Shows all settings without `<key>`.
 - `doom config set <key> <val>`: Sets a persistent configuration value in `config.json`.
 - `doom config themes`: Lists built-in and custom JSON color themes with ANSI color swatches.
-- `doom setup`: Turnkey 4-step core setup (configs, engines, SoundFont, and Steam or GOG Doom IWADs), with optional
-  `--wads <none|all|names>` for community megawads, `--games <list|all>` for optional non-Doom id Tech 1 games, and
-  `--from <dir[,dir...]>` for custom game or storefront directories.
+- `doom setup`: Runs 4-step core setup (configs, engines, SoundFont, and Doom IWADs). Accepts `--wads <none|all|names>`,
+  `--games <list|all>`, `--from <dir[,dir...]>`, and `--force`.
 - `doom completion <shell>`: Generates shell autocompletion for bash, zsh, fish, or powershell.
-- `doom skill [install|uninstall]`: Prints the embedded `doom-cli` Agent Skill (`SKILL.md`) to `stdout`, or installs and
-  uninstalls `<skills-dir>/doom-cli/SKILL.md` across `agents`, `antigravity`, `claude`, `codex`, `cursor`, `gemini`, or
-  explicit `--dir <path>` targets (`--force` overwrites with a timestamped backup).
+- `doom skill [install|uninstall]`: Prints the embedded `SKILL.md` to `stdout` or manages `<skills-dir>/doom-cli/SKILL.md`
+  for `agents`, `antigravity`, `claude`, `codex`, `cursor`, and `gemini` (or `--dir <path>`).
 
 ## CLI flags and environment variables
 
 Settings resolve in two-tier precedence order (`config.json` takes precedence over platform defaults):
 
 - Root `doom` flags: `--engine` (`-e`), `--dry-run`, and `--version` (`-v`).
-- `doom wads` flags: `--all` on `wads` and `wads list`; `--id`, `--engine` (`-e`), `--complevel`, `--engine-args`,
-  `--files`, `--args`, `--iwad`, and `--description` on `wads add` and `wads set`; `--include-file` and
-  `--exclude-file` on `wads set`.
-- `doom engines` flags: `--id`, `--binary`, `--style`, `--args`, `--prefix-args`, `--badge`, `--display-name`, and
-  `--description` on `engines add` and `engines set`.
+- `doom wads` list and catalog flags: `--all` on `wads` and `wads list`; `--id` and `--description` on `wads add`;
+  `--include-file` and `--exclude-file` on `wads set`.
+- `doom wads` shared preset flags (`wads add` and `wads set`): `--engine` (`-e`), `--complevel`, `--engine-args`,
+  `--files`, `--args`, and `--iwad`.
+- `doom engines` flags (`engines add` and `engines set`): `--binary`, `--style`, `--args`, `--prefix-args`, and
+  `--badge`, plus `--id` and `--description` on `engines add` and `--display-name` on `engines set`.
 - Discovery, setup, and skill flags: `--wads` on `doom setup`; `--games` and `--from` on `doom setup`,
-  `doom wads scan`, and `doom wads fetch`; `--dir` on `doom skill install` and `doom skill uninstall`; and `--force` on
-  `doom setup`, `doom wads fetch`, `doom wads scan`, `doom engines install`, and `doom skill install`.
-- Environment variables: `DOOM_CONFIG_DIR` overrides the `doom-cli` configuration directory (which holds `config.json`,
-  `catalog.d/`, `portcfg/`, and `themes/`), alongside standard OS directory variables (`XDG_CONFIG_HOME`,
-  `XDG_DATA_HOME`, `HOME`, `LOCALAPPDATA`, `USERPROFILE`).
+  `doom wads scan`, and `doom wads fetch`; `--dir` on `doom skill install` and `uninstall`; and `--force` on overwriting
+  commands.
+- Environment variables: `DOOM_CONFIG_DIR` overrides the `doom-cli` configuration directory (`config.json`, `catalog.d/`,
+  `portcfg/`, and `themes/`). Platform defaults respect `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `HOME`, `LOCALAPPDATA`, and
+  `USERPROFILE`.
 
 ## Architecture and modular packages
 
@@ -114,16 +110,16 @@ Settings resolve in two-tier precedence order (`config.json` takes precedence ov
   - `main.go`: Entrypoint, root direct game launcher (`doom [wad] [flags]`), and path helpers.
   - `games.go`: Game-scope (`--games`), megawad selection (`--wads`), preset target list, and missing-argument hint
     helpers (`exactArgsWithHint`).
-  - `wads.go`: `doom wads` interactive TUI browser and subcommands (`list`, `show`, `fetch`, `uninstall`, `scan`, `add`,
-    `set`, `reset`, `remove`, `lint`, and hidden `build`).
-  - `engines.go`: `doom engines` interactive TUI engine manager and subcommands (`list`, `install`, `add`, `set`,
-    `reset`, `remove`, and `cfg` with `diff`, `install`, `save`, `reset`, and hidden `sync`).
+  - `wads.go`: `doom wads` TUI browser plus `list`, `show`, `fetch`, `uninstall`, and `scan` subcommands. Also hosts
+    `add`, `set`, `reset`, `remove`, `lint`, and hidden `build`.
+  - `engines.go`: `doom engines` TUI manager plus `list`, `install`, `add`, `set`, `reset`, and `remove` subcommands.
+    Also hosts `cfg` (`diff`, `install`, `save`, `reset`, and hidden `sync`).
   - `config.go`: `doom config` interactive TUI settings editor and subcommands (`show`, `get`, `set`, `themes`).
   - `setup.go`: `doom setup` automated turnkey workflow.
   - `skill.go`: `doom skill` embedded `SKILL.md` `stdout` emitter, cross-agent installer, and uninstaller.
-- `internal/catalog/`: Runtime two-layer entity catalog, game inference and library scoping, store operations, tiered
-  query normalization, multi-root file and alias resolution, and CP437 decoding (`entity.go`, `games.go`, `codec.go`,
-  `loader.go`, `query.go`, `store.go`, `resolve.go`, `decode.go`).
+- `internal/catalog/`: Two-layer entity catalog (`entity.go`, `codec.go`, `loader.go`, `store.go`) and game scoping
+  (`games.go`). Also provides query normalization, multi-root file resolution, and CP437 decoding (`query.go`,
+  `resolve.go`, `decode.go`).
 - `internal/config/`: Cross-platform path resolution adhering to XDG, Library, and AppData (`paths.go`), plus
   settings-only `config.json` and two-tier provenance helpers (`settings.go`).
 - `internal/display/`: Native display resolution and refresh rate auto-detection.
@@ -131,22 +127,20 @@ Settings resolve in two-tier precedence order (`config.json` takes precedence ov
   synthesis (`PrepareLaunch`), and zero-I/O command preview formatting (`FormatLaunchPreview` in `runner.go`).
 - `internal/fsutil/`: Atomic file writes with timestamped backups, SHA-256 verified HTTP downloads (`DownloadVerified`
   and `UserAgent`), and path-containment helpers (`fsutil.go`).
-- `internal/portcfg/`: Two-layer embedded source port configuration template rendering with `<ConfigDir>/portcfg/` user
-  overlays (`render.go`), portable user override capture and reset (`overlay.go`), atomic backup deployment
-  (`deploy.go`), and LCS diffing plus maintainer reverse synchronization stripping user overlays (`sync.go`).
+- `internal/portcfg/`: Two-layer configuration rendering with `<ConfigDir>/portcfg/` user overlays (`render.go`) and
+  portable override capture (`overlay.go`). Also handles atomic deployment (`deploy.go`) plus LCS diffing and maintainer
+  sync (`sync.go`).
 - `internal/repolint/`: Maintainer catalog schema and invariant linter, documentation linter, and `docs/reference.md`
   preset table synchronizer (`lint_catalog.go`, `lint_docs.go`, `reference.go`).
-- `internal/steam/`: Multi-library `libraryfolders.vdf`, Windows Registry, `steamapps/common`, Proton `compatdata`,
-  Flatpak, CrossOver, Whisky, and nested-root pruned storefront discovery (`vdf.go`), pre-walk readiness checks,
-  symlink-safe traversal, and catalog-driven extraction prioritizing `rerelease/` candidates over `base/`
-  (`discover.go`), and streaming `idkfa 2024.wad` soundtrack synthesis from `extras.wad` (`idkfa.go`).
-- `internal/tui/`: Interactive Bubble Tea launcher (`launcher.go`, `options.go`, `options_state.go`, `config_view.go`,
-  `config_actions.go`, `config_tabs.go`, `layout.go`, `render.go`, `modals.go`, `menu.go`, `theme.go`,
-  `builtin_themes.go`).
-- `internal/wad/`: Multi-mirror SHA-256 verified downloader (`DownloadAll`, `DownloadSelected`), Zip Slip hardened
-  extractor, embedded `DEHACKED` lump extractor, ranked `.txt` README extractor with `<primaryStem>.txt` fallback
-  normalization, safe preset PWAD uninstaller (`UninstallPreset`), and SoundFont installer (`downloader.go`,
-  `extract.go`, `uninstall.go`, `soundfont.go`).
+- `internal/steam/`: Storefront root discovery across VDF, Windows Registry, Proton, GOG, Xbox, and Epic (`vdf.go`).
+  Also provides rerelease-first extraction (`discover.go`) and `idkfa 2024.wad` synthesis from `extras.wad`
+  (`idkfa.go`).
+- `internal/tui/`: Bubble Tea launcher (`launcher.go`), launch options (`options.go` and `options_state.go`), and 3-tab
+  config manager (`config_view.go`, `config_actions.go`, and `config_tabs.go`). Also provides layout and rendering
+  (`layout.go`, `render.go`, `modals.go`, and `menu.go`) plus themes (`theme.go` and `builtin_themes.go`).
+- `internal/wad/`: Multi-mirror verified downloader (`downloader.go`) and Zip Slip hardened archive, `DEHACKED` lump,
+  and ranked `.txt` README extractor (`extract.go`). Also provides safe preset uninstall (`uninstall.go`) and SoundFont
+  installation (`soundfont.go`).
 - `internal/wadfmt/`: Shared binary Doom `IWAD` and `PWAD` lump directory reader, lump extractor, streaming `PWAD`
   builder, and serializer (`wadfmt.go`).
 - `.agents/`: Glob-scoped domain rules (`.agents/rules/catalog-curation.md`, `.agents/rules/documentation-style.md`,
@@ -155,20 +149,21 @@ Settings resolve in two-tier precedence order (`config.json` takes precedence ov
 
 ## Key design invariants
 
-- **Single source of truth**: Curated engines and presets are defined one-entity-per-file in `catalog/*.json`, with
-  user entities and overrides layered from `<ConfigDir>/catalog.d/*.json`.
-- **Catalog-driven WAD aliases and Steam synthesis**: Alternate filename stems (`files[].aliases`) are declared once in
-  `catalog/preset.<id>.json` and `<ConfigDir>/catalog.d/*.json`; `catalog.DirIndex` and `steam.DefaultTargetPatterns()`
-  synthesize their lookup tables directly from the catalog alongside normalized filename matching
-  (`catalog.NormalizeFilename`) and preset query normalization (`catalog.NormalizePresetQuery`).
+- **Single source of truth**: Curated engines and presets live one entity per file in `catalog/*.json`, while user
+  entities and overrides layer cleanly from `<ConfigDir>/catalog.d/*.json`.
+- **Catalog-driven WAD aliases and Steam synthesis**: `catalog/preset.<id>.json` and `<ConfigDir>/catalog.d/*.json`
+  declare alternate filename stems once in `files[].aliases`. `catalog.DirIndex` and `steam.DefaultTargetPatterns()`
+  derive lookup tables directly from the catalog alongside `catalog.NormalizeFilename` and
+  `catalog.NormalizePresetQuery`.
 - **Portability**: Configuration templates use `__RESOLUTION__`, `__REFRESH_RATE__`, and `__SOUNDFONT__` placeholders.
 - **Destructive safety**: All CLI and in-TUI (`Ctrl+S`, `Ctrl+R`) writes use atomic rename (`writeReaderTempAndRename`)
-  and non-clobbering timestamped backups (`.bak.<timestamp>`, keeping at most `MaxBackupsPerFile = 3`). Orphaned
-  backups are cleaned up via `fsutil.RemoveBackups` on entity deletion, uninstall, and `doom engines cfg sync`.
+  and non-clobbering timestamped backups (`.bak.<timestamp>`, keeping at most `MaxBackupsPerFile = 3`).
+  `fsutil.RemoveBackups` cleans up orphaned backups on entity deletion, uninstall, and `doom engines cfg sync`.
 - **Archive and download security**: Prevents Zip Slip and path traversal via `fsutil.CleanRel`, `fsutil.SafeJoin`, and
   `fsutil.WriteLimitedReaderAtomic`. Rejects HTTPS-to-HTTP downgrades and enforces streaming SHA-256 verification via
   `fsutil.DownloadVerifiedContext` (`fsutil.UserAgent` `"doom-cli/2.0"`) on curated sources and `GeneralUser-GS.sf2`.
-- **Strict line length (120 columns)**: Code enforced at 120 columns via `revive.toml` and `.editorconfig`.
+- **Strict line limits**: Enforces 120 columns on Go code and Markdown (`revive.toml`, `.editorconfig`, `.tw-lint.yaml`)
+  and 80 columns on Go source comments.
 
 ## References
 
