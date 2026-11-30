@@ -74,7 +74,8 @@ func TestConfigThemesAndThemeValidation(t *testing.T) {
 		t.Errorf("cfg.Theme = %q, expected 'custom'", cfg.Theme)
 	}
 
-	// 4. Setting custom theme by mixed-case file path preserves original path casing
+	// 4. Setting custom theme by mixed-case file path preserves original path
+	// casing
 	mixedCaseFile := filepath.Join(tempDir, "MyCustomTheme.json")
 	if err := os.WriteFile(mixedCaseFile, []byte(customContent), 0o600); err != nil {
 		t.Fatalf("WriteFile(MyCustomTheme.json) error = %v", err)

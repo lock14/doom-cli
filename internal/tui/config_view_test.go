@@ -52,7 +52,8 @@ func TestModel_ConfigManagerView_TabsSaveAndRevert(t *testing.T) {
 		t.Errorf("Config Manager Tab 1 at 80x24 produced %d lines, want <= 24", len(lines))
 	}
 
-	// Cycle Theme on Tab 1 (live preview) and toggle Nerd Fonts, then press Esc to verify revert
+	// Cycle Theme on Tab 1 (live preview) and toggle Nerd Fonts, then press Esc
+	// to verify revert
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRight})
 	m = newM.(model)
 	if m.theme.Name == "classic" {
@@ -121,7 +122,8 @@ func TestModel_ConfigManagerView_TabsSaveAndRevert(t *testing.T) {
 			m.cfgMgr.uzdoomStatus, m.cfgMgr.dsdaStatus)
 	}
 
-	// Customize dsda-doom.cfg on disk with CRLF, verify [● Modified], save via Ctrl+S, and reset via Ctrl+R
+	// Customize dsda-doom.cfg on disk with CRLF, verify [● Modified], save via
+	// Ctrl+S, and reset via Ctrl+R
 	dsdaFile := filepath.Join(paths.DSDADir, "dsda-doom.cfg")
 	rawDSDA, err := os.ReadFile(dsdaFile)
 	if err != nil {
@@ -206,7 +208,8 @@ func TestConfigManager_DigitInputAndFlagPreservationAndEngineAppendArgs(t *testi
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlG})
 	m = newM.(model)
 
-	// Save Tab 1 without modifying WADs Dir; config.json's WadsDir must remain '/saved/in/config'
+	// Save Tab 1 without modifying WADs Dir; config.json's WadsDir must remain
+	// '/saved/in/config'
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
 	m = newM.(model)
 	if m.appConfig.WadsDir != "/saved/in/config" {
@@ -214,7 +217,8 @@ func TestConfigManager_DigitInputAndFlagPreservationAndEngineAppendArgs(t *testi
 			m.appConfig.WadsDir)
 	}
 
-	// Focus Extra WADs Dirs (field 3) and type '1', '2', '3' as the first characters
+	// Focus Extra WADs Dirs (field 3) and type '1', '2', '3' as the first
+	// characters
 	for m.cfgMgr.focusIdx < cliFieldExtraWadsDirs {
 		newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
 		m = newM.(model)
@@ -228,7 +232,8 @@ func TestConfigManager_DigitInputAndFlagPreservationAndEngineAppendArgs(t *testi
 		t.Errorf("expected extraDirsInput='123', got %q", m.cfgMgr.extraDirsInput.Value())
 	}
 
-	// Save Tab 1, close Config Manager via Esc, and reopen via Ctrl+G; updated provenance must persist on model
+	// Save Tab 1, close Config Manager via Esc, and reopen via Ctrl+G; updated
+	// provenance must persist on model
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
 	m = newM.(model)
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
@@ -240,7 +245,8 @@ func TestConfigManager_DigitInputAndFlagPreservationAndEngineAppendArgs(t *testi
 			m.cfgMgr.extraDirsSource)
 	}
 
-	// Switch to Tab 2 via ']' and press Ctrl+S; DefaultArgs must not duplicate append_args
+	// Switch to Tab 2 via ']' and press Ctrl+S; DefaultArgs must not duplicate
+	// append_args
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{']'}})
 	m = newM.(model)
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
@@ -274,7 +280,8 @@ func TestConfigManager_CtrlJKAndDiffHelpAndWidth90Footer(t *testing.T) {
 	m.width = 90
 	m.height = 24
 
-	// At width 90 (== sideBySideMinWidth), renderFooter should use the full side-by-side footer strip
+	// At width 90 (== sideBySideMinWidth), renderFooter should use the full
+	// side-by-side footer strip
 	footer90 := m.renderFooter(true)
 	if !strings.Contains(footer90, "Ctrl+O") || !strings.Contains(footer90, "F1") {
 		t.Errorf("expected width=90 footer to include Ctrl+O and F1, got %q", footer90)

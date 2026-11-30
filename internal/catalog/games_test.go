@@ -80,7 +80,8 @@ func TestCatalogOptionalGamesScopingAndLibrary(t *testing.T) {
 		t.Errorf("InstalledOptionalGames = %v, want [heretic]", gotInst)
 	}
 
-	// Add a custom uninstalled user preset and verify it remains visible in LibraryPresets and FilterByGames
+	// Add a custom uninstalled user preset and verify it remains visible in
+	// LibraryPresets and FilterByGames
 	cat.Presets = append(cat.Presets, Preset{
 		ID:     "my-custom-wad",
 		Name:   "My Custom WAD",

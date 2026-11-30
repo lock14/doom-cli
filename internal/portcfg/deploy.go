@@ -13,20 +13,23 @@ import (
 	"github.com/lock14/doom-cli/internal/fsutil"
 )
 
-// DeployConfigsTo installs autoexec.cfg and dsda-doom.cfg with backups, reporting output to out.
+// DeployConfigsTo installs autoexec.cfg and dsda-doom.cfg with backups,
+// reporting output to out.
 func DeployConfigsTo(paths *config.Paths, out io.Writer) error {
 	return DeployConfigsWithOptions(paths, true, out)
 }
 
-// DeployConfigsWithOptions installs autoexec.cfg and dsda-doom.cfg. When force is false,
-// existing configuration files on disk are preserved without being overwritten.
+// DeployConfigsWithOptions installs autoexec.cfg and dsda-doom.cfg. When force
+// is false, existing configuration files on disk are preserved without being
+// overwritten.
 func DeployConfigsWithOptions(paths *config.Paths, force bool, out io.Writer) error {
 	res, rate := display.DetectDisplay()
 	return DeployConfigsWithDisplay(paths, res, rate, force, out)
 }
 
-// DeployConfigsWithDisplay installs autoexec.cfg and dsda-doom.cfg using pre-detected display
-// parameters so callers that already probed the display avoid spawning duplicate subprocesses.
+// DeployConfigsWithDisplay installs autoexec.cfg and dsda-doom.cfg using
+// pre-detected display parameters so callers that already probed the display
+// avoid spawning duplicate subprocesses.
 func DeployConfigsWithDisplay(paths *config.Paths, res string, rate int, force bool, out io.Writer) error {
 	if paths == nil {
 		return errors.New("nil configuration paths")

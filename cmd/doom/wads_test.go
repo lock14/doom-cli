@@ -55,8 +55,9 @@ func TestWadsCommands(t *testing.T) {
 		}
 	}
 
-	// 1. default wads list shows only installed presets ([✓ Ready] Doom II) and hidden count;
-	// wads list --all shows all presets including [✗ Missing] community megawads
+	// 1. default wads list shows only installed presets ([✓ Ready] Doom II) and
+	// hidden count; wads list --all shows all presets including [✗ Missing]
+	// community megawads
 	var listOut bytes.Buffer
 	wadsCmd = newWadsCmd()
 	wadsCmd.SetOut(&listOut)
@@ -100,7 +101,8 @@ func TestWadsCommands(t *testing.T) {
 		t.Errorf("expected wads show to include Launch Cmd preview, got:\n%s", avOut.String())
 	}
 
-	// 3. wads add custom with a custom engine that has DisplayName and Description
+	// 3. wads add custom with a custom engine that has DisplayName and
+	// Description
 	enginesCmd := newEnginesCmd()
 	enginesCmd.SetArgs([]string{
 		"add", "Woof!", "--id", "woof", "--binary", "woof", "--style", "boom", "--description", "MBF21 port",
@@ -123,7 +125,8 @@ func TestWadsCommands(t *testing.T) {
 		t.Fatalf("wads add failed: %v", err)
 	}
 
-	// 4. wads show custom displays DisplayName, Description, Complevel, and Engine Args
+	// 4. wads show custom displays DisplayName, Description, Complevel, and
+	// Engine Args
 	var showOut bytes.Buffer
 	wadsCmd = newWadsCmd()
 	wadsCmd.SetOut(&showOut)
@@ -142,7 +145,8 @@ func TestWadsCommands(t *testing.T) {
 		}
 	}
 
-	// 5. wads set across multiple calls preserves prior fields (including --complevel and --engine-args)
+	// 5. wads set across multiple calls preserves prior fields (including
+	// --complevel and --engine-args)
 	wadsCmd = newWadsCmd()
 	wadsCmd.SetArgs([]string{"set", "Sunlust", "-e", "uzdoom", "--engine-args", "uzdoom=+gl_tonemap 3"})
 	if err := wadsCmd.Execute(); err != nil {
@@ -175,7 +179,8 @@ func TestWadsCommands(t *testing.T) {
 		t.Fatalf("wads reset evilution failed: %v", err)
 	}
 
-	// Verify wads list --all displays (custom) and (overridden), and default wads list keeps custom presets visible
+	// Verify wads list --all displays (custom) and (overridden), and default
+	// wads list keeps custom presets visible
 	listOut.Reset()
 	wadsCmd = newWadsCmd()
 	wadsCmd.SetOut(&listOut)
@@ -216,7 +221,8 @@ func TestWadsCommands(t *testing.T) {
 		t.Fatalf("expected Sunlust launch options reverted to curated defaults, got %+v", sunlust)
 	}
 
-	// 7. wads remove rejects built-in curated presets (including via substring lookup) and removes custom presets
+	// 7. wads remove rejects built-in curated presets (including via substring
+	// lookup) and removes custom presets
 	for _, curatedQuery := range []string{"doom2", "plutonia"} {
 		wadsCmd = newWadsCmd()
 		wadsCmd.SetArgs([]string{"remove", curatedQuery})
@@ -249,7 +255,8 @@ func TestWadsCommands(t *testing.T) {
 		t.Fatalf("wads lint outside repo checkout failed: %v", err)
 	}
 
-	// Verify lint fails on invalid user entity without double-printing quarantine warning
+	// Verify lint fails on invalid user entity without double-printing
+	// quarantine warning
 	paths := resolveAppPaths()
 	if err := os.MkdirAll(paths.CatalogDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -305,7 +312,8 @@ func TestRunWadsTUISingleShot(t *testing.T) {
 		return
 	}
 
-	// 2. Selecting a preset executes the engine once and exits immediately without looping
+	// 2. Selecting a preset executes the engine once and exits immediately
+	// without looping
 	if err := os.WriteFile(filepath.Join(tempDir, "DOOM2.WAD"), []byte("IWAD"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -380,7 +388,8 @@ func TestWadsListAndShowTaxonomyMetadata(t *testing.T) {
 		t.Errorf("expected empty-library guidance, got:\n%s", emptyBuf.String())
 	}
 
-	// 2. Placing HERETIC.WAD in wads-dir auto-reveals Heretic in default wads list
+	// 2. Placing HERETIC.WAD in wads-dir auto-reveals Heretic in default wads
+	// list
 	if err := os.WriteFile(filepath.Join(wadsDir, "HERETIC.WAD"), []byte("IWAD"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -497,7 +506,8 @@ func TestRootExecFlag_BuildLauncherNilCfg_ThemeDirReject_And_FetchBehavior(t *te
 		t.Errorf("expected runConfigSet(theme, directory) to fail, got nil")
 	}
 
-	// 3. doom wads fetch <commercial> returns non-zero error when missing from local and Steam libraries.
+	// 3. doom wads fetch <commercial> returns non-zero error when missing from
+	// local and Steam libraries.
 	var fetchOut bytes.Buffer
 	wadsCmd := newWadsCmd()
 	wadsCmd.SetOut(&fetchOut)
@@ -510,7 +520,8 @@ func TestRootExecFlag_BuildLauncherNilCfg_ThemeDirReject_And_FetchBehavior(t *te
 		t.Errorf("expected commercial game message for missing doom-ii, got:\n%s", fetchOut.String())
 	}
 
-	// 4. doom wads fetch <custom> returns non-zero error with non-commercial message when required file is missing.
+	// 4. doom wads fetch <custom> returns non-zero error with non-commercial
+	// message when required file is missing.
 	addCmd := newWadsCmd()
 	addCmd.SetArgs([]string{"add", "LocalMap", "--files", "missing-local.wad"})
 	if err := addCmd.Execute(); err != nil {
@@ -529,7 +540,8 @@ func TestRootExecFlag_BuildLauncherNilCfg_ThemeDirReject_And_FetchBehavior(t *te
 		t.Errorf("expected custom no-sources message for LocalMap, got:\n%s", fetchOut.String())
 	}
 
-	// 5. doom -exec autoexec.cfg -errorlog err.txt --dry-run forwards -exec and -errorlog cleanly.
+	// 5. doom -exec autoexec.cfg -errorlog err.txt --dry-run forwards -exec and
+	// -errorlog cleanly.
 	if err := os.WriteFile(filepath.Join(wadsDir, "DOOM.WAD"), []byte("IWAD"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -553,8 +565,8 @@ func TestRootExecFlag_BuildLauncherNilCfg_ThemeDirReject_And_FetchBehavior(t *te
 		t.Errorf("expected -exec and -errorlog forwarded to engine, got:\n%s", rootOut.String())
 	}
 
-	// 6. doom wads fetch doom-ii runs Steam discovery to synthesize optional idkfa 2024.wad
-	// even when DOOM2.WAD is already present in wads-dir.
+	// 6. doom wads fetch doom-ii runs Steam discovery to synthesize optional
+	// idkfa 2024.wad even when DOOM2.WAD is already present in wads-dir.
 	oggPayload := []byte("OggS\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00")
 	extrasBuf, err := wadfmt.BuildBytes("PWAD", []wadfmt.Lump{{Name: "H_RUNNIN", Data: oggPayload}})
 	if err != nil {
@@ -584,7 +596,8 @@ func TestRootExecFlag_BuildLauncherNilCfg_ThemeDirReject_And_FetchBehavior(t *te
 		t.Errorf("expected wads fetch doom-ii to synthesize optional idkfa 2024.wad, stat err: %v", err)
 	}
 
-	// 7. Malformed config warning routes through cmd.ErrOrStderr() via loadAppStateWithErr.
+	// 7. Malformed config warning routes through cmd.ErrOrStderr() via
+	// loadAppStateWithErr.
 	if err := os.WriteFile(paths.ConfigFile, []byte("{broken"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -646,7 +659,8 @@ func TestWadsFetchScopingUninstallScanAndArgHints(t *testing.T) {
 		}
 	}
 
-	// 2. Single-preset fetch isolates Steam discovery (fetching doom-ii does not extract HERETIC.WAD)
+	// 2. Single-preset fetch isolates Steam discovery (fetching doom-ii does
+	// not extract HERETIC.WAD)
 	for _, steamSub := range []string{
 		filepath.Join(tempDir, "GOG Games", "bundle"),
 		filepath.Join(tempDir, "Saved Games", "Nightdive Studios", "DOOM", "bundle"),
@@ -722,7 +736,8 @@ func TestWadsFetchScopingUninstallScanAndArgHints(t *testing.T) {
 		t.Errorf("expected wads uninstall doom-ii to reject base IWAD deletion")
 	}
 
-	// 4. wads scan and wads fetch --from validation and custom directory extraction
+	// 4. wads scan and wads fetch --from validation and custom directory
+	// extraction
 	filePath := filepath.Join(tempDir, "not-a-dir.txt")
 	if err := os.WriteFile(filePath, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)

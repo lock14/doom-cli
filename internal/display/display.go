@@ -1,4 +1,5 @@
-// Package display provides native display resolution and refresh rate detection.
+// Package display provides native display resolution and refresh rate
+// detection.
 package display
 
 import (
@@ -37,8 +38,9 @@ func runProbe(name string, args ...string) ([]byte, error) {
 	return exec.CommandContext(ctx, name, args...).Output()
 }
 
-// DetectDisplay discovers both the primary monitor's resolution (such as "1920x1080")
-// and refresh rate in Hz (such as 60, 144, or 240) in a single query pass where possible.
+// DetectDisplay discovers both the primary monitor's resolution (such as
+// "1920x1080") and refresh rate in Hz (such as 60, 144, or 240) in a single
+// query pass where possible.
 func DetectDisplay() (string, int) {
 	res, rate := detectDisplayOS(runtime.GOOS)
 	if !reResFormat.MatchString(res) {
@@ -50,13 +52,15 @@ func DetectDisplay() (string, int) {
 	return res, rate
 }
 
-// DetectResolution attempts to discover the primary monitor's resolution (such as "1920x1080").
+// DetectResolution attempts to discover the primary monitor's resolution (such
+// as "1920x1080").
 func DetectResolution() string {
 	res, _ := DetectDisplay()
 	return res
 }
 
-// DetectRefreshRate attempts to discover the primary monitor's refresh rate in Hz (such as 60, 144, or 240).
+// DetectRefreshRate attempts to discover the primary monitor's refresh rate in
+// Hz (such as 60, 144, or 240).
 func DetectRefreshRate() int {
 	_, rate := DetectDisplay()
 	return rate

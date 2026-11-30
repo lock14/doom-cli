@@ -8,9 +8,9 @@ import (
 	"golang.org/x/text/encoding/charmap"
 )
 
-// DecodeText converts raw text bytes (such as idgames .txt and README files) into valid UTF-8,
-// normalizing line endings and automatically detecting DOS Code Page 437 (ASCII and ANSI art),
-// Windows-1252, or standard UTF-8.
+// DecodeText converts raw text bytes (such as idgames .txt and README files)
+// into valid UTF-8, normalizing line endings and automatically detecting DOS
+// Code Page 437 (ASCII and ANSI art), Windows-1252, or standard UTF-8.
 func DecodeText(raw []byte) string {
 	if len(raw) == 0 {
 		return ""
@@ -59,8 +59,8 @@ func DecodeText(raw []byte) string {
 	return string(normalized)
 }
 
-// ReadReadme reads and decodes an accompanying documentation file, converting CP437 or Windows-1252 to UTF-8
-// and normalizing carriage returns.
+// ReadReadme reads and decodes an accompanying documentation file, converting
+// CP437 or Windows-1252 to UTF-8 and normalizing carriage returns.
 func ReadReadme(path string) (string, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {

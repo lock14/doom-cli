@@ -150,7 +150,8 @@ func TestModel_80x24_AllCuratedPresetsShowIWADAndFiles(t *testing.T) {
 	}
 
 	tmpDir := t.TempDir()
-	// Create a readme for Legacy of Rust and a synthetic 6-file preset to test worst-case 80x24 file density
+	// Create a readme for Legacy of Rust and a synthetic 6-file preset to test
+	// worst-case 80x24 file density
 	if err := os.WriteFile(filepath.Join(tmpDir, "id1.txt"), []byte("Legacy of Rust readme"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +308,8 @@ func TestModel_80x24_CustomPresetLongFilenamesAndManyFiles(t *testing.T) {
 	newM, _ := m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	m = newM.(model)
 
-	// 1. Verify long filenames in column 1 do not push column 2 or status badges off-screen at 80x24
+	// 1. Verify long filenames in column 1 do not push column 2 or status
+	// badges off-screen at 80x24
 	viewLong := m.View()
 	for _, want := range []string{
 		"IWAD:",
@@ -323,7 +325,8 @@ func TestModel_80x24_CustomPresetLongFilenamesAndManyFiles(t *testing.T) {
 		}
 	}
 
-	// 2. Verify >10 files + README at 80x24 displays (+N more files) and preserves [✓ Readme]
+	// 2. Verify >10 files + README at 80x24 displays (+N more files) and
+	// preserves [✓ Readme]
 	m.cursor = 1
 	viewMany := m.View()
 	for _, want := range []string{

@@ -21,14 +21,16 @@ var (
 	reSndSoundfont  = regexp.MustCompile(`(?m)^(\s*snd_soundfont\s+)"[^"\r\n]*"`)
 )
 
-// DiffConfigs compares installed system configs against rendered templates and prints differences.
+// DiffConfigs compares installed system configs against rendered templates and
+// prints differences.
 func DiffConfigs(paths *config.Paths, out io.Writer) error {
 	res, rate := display.DetectDisplay()
 	return DiffConfigsWithDisplay(paths, res, rate, out)
 }
 
-// DiffConfigsWithDisplay compares installed system configs against rendered templates using
-// pre-detected display parameters to avoid redundant display probes.
+// DiffConfigsWithDisplay compares installed system configs against rendered
+// templates using pre-detected display parameters to avoid redundant display
+// probes.
 func DiffConfigsWithDisplay(paths *config.Paths, res string, rate int, out io.Writer) error {
 	if paths == nil {
 		return errors.New("nil configuration paths")
@@ -192,8 +194,8 @@ func stripDSDAOverlayForSync(text string, paths *config.Paths) string {
 	return strings.Join(outLines, "\n")
 }
 
-// SyncConfigs normalizes live system configs, excludes any personal overrides in paths.PortCfgDir,
-// and writes them back into repo templates if repo exists.
+// SyncConfigs normalizes live system configs, excludes any personal overrides
+// in paths.PortCfgDir, and writes them back into repo templates if repo exists.
 func SyncConfigs(paths *config.Paths, repoDir string, out io.Writer) error {
 	if paths == nil {
 		return errors.New("nil configuration paths")

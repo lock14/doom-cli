@@ -1,4 +1,5 @@
-// Package portcfg renders, deploys, diffs, and synchronizes source-port configuration templates.
+// Package portcfg renders, deploys, diffs, and synchronizes source-port
+// configuration templates.
 package portcfg
 
 import (
@@ -45,8 +46,8 @@ func normalizeLineEndings(s string) string {
 	return strings.ReplaceAll(s, "\r", "\n")
 }
 
-// ConfigsInSync reports whether expected and actual configuration text match after
-// normalizing CRLF line endings and surrounding whitespace.
+// ConfigsInSync reports whether expected and actual configuration text match
+// after normalizing CRLF line endings and surrounding whitespace.
 func ConfigsInSync(expected, actual string) bool {
 	return strings.TrimSpace(normalizeLineEndings(expected)) ==
 		strings.TrimSpace(normalizeLineEndings(actual))
@@ -196,15 +197,16 @@ func applyDSDAOverlay(baseRendered, overlayText string) string {
 	return out
 }
 
-// RenderAutoexec returns expected autoexec.cfg content with detected display, soundfont,
-// and any personal overrides from <PortCfgDir>/autoexec.cfg.
+// RenderAutoexec returns expected autoexec.cfg content with detected display,
+// soundfont, and any personal overrides from <PortCfgDir>/autoexec.cfg.
 func RenderAutoexec(paths *config.Paths) string {
 	rate := display.DetectRefreshRate()
 	return RenderAutoexecWithRate(paths, rate)
 }
 
-// RenderAutoexecWithRate returns expected autoexec.cfg content for a given refresh rate,
-// soundfont path, and any personal overrides from <PortCfgDir>/autoexec.cfg.
+// RenderAutoexecWithRate returns expected autoexec.cfg content for a given
+// refresh rate, soundfont path, and any personal overrides from
+// <PortCfgDir>/autoexec.cfg.
 func RenderAutoexecWithRate(paths *config.Paths, rate int) string {
 	content := renderBaseAutoexec(paths, rate)
 	if paths != nil && strings.TrimSpace(paths.PortCfgDir) != "" {
@@ -216,15 +218,17 @@ func RenderAutoexecWithRate(paths *config.Paths, rate int) string {
 	return content
 }
 
-// RenderDSDADoom returns expected dsda-doom.cfg content with detected resolution, soundfont,
-// and any personal overrides from <PortCfgDir>/dsda-doom.cfg.
+// RenderDSDADoom returns expected dsda-doom.cfg content with detected
+// resolution, soundfont, and any personal overrides from
+// <PortCfgDir>/dsda-doom.cfg.
 func RenderDSDADoom(paths *config.Paths) string {
 	res := display.DetectResolution()
 	return RenderDSDADoomWithRes(paths, res)
 }
 
-// RenderDSDADoomWithRes returns expected dsda-doom.cfg content for a given resolution,
-// soundfont path, and any personal overrides from <PortCfgDir>/dsda-doom.cfg.
+// RenderDSDADoomWithRes returns expected dsda-doom.cfg content for a given
+// resolution, soundfont path, and any personal overrides from
+// <PortCfgDir>/dsda-doom.cfg.
 func RenderDSDADoomWithRes(paths *config.Paths, res string) string {
 	content := renderBaseDSDADoom(paths, res)
 	if paths != nil && strings.TrimSpace(paths.PortCfgDir) != "" {

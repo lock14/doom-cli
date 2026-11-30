@@ -34,63 +34,81 @@ matching domain file before editing its area:
 
 ## Architecture and schema invariants
 
-*   **Two-layer catalog and baseline isolation**: `catalog/*.json` (`LayerCurated`, embedded via root `embed.go`) and
-    `<ConfigDir>/catalog.d/*.json` (`LayerUser` entities and `override.*`) share an identical schema for single-file
-    `cp` promotion. `<ConfigDir>/portcfg/{dsda-doom.cfg,autoexec.cfg}` layers portable user keybinds and CVARs onto
-    curated `configs/` templates (`doom engines cfg save` and `reset`, stripped during maintainer `sync`), while
-    `config.json` stores CLI settings only. `LoadCurated`, `LoadLayered`, and `MergeUserDir` must deep-copy slices and
-    maps and reset `loadEmbeddedCurated` baselines before merging `catalog.d` so reloads stay idempotent. Quarantine
-    malformed `catalog.d` files without breaking siblings, and block shadowing curated engine IDs or aliases or
-    deleting `LayerCurated` entities.
-*   **Typed domain fields over string-scraping heuristics**: Never overload untyped flag slices or scrape and rewrite
-    CLI strings across engine families at runtime. Model compatibility as typed `complevel` (`*int` `0..17` or `21`),
-    synthesized as `-complevel <N>` on `args-style: "boom"` and omitted on `"zdoom"`. Scope port-specific flags in
-    `engine-args` keyed by canonical engine ID (`ResolveEngineAlias`), and keep `args` universal. Preserve tri-state
-    semantics across `OverrideSet`, `OverridePatchRequest`, and `PresetConfigOptions`: unchanged (`nil`), cleared
-    (`ComplevelUnset = -1` or empty slice or map pointer), and replaced values.
-*   **Strict kebab-case and zero legacy shims**: Use hyphenated `kebab-case` across all `doom-cli`-owned JSON files
-    (`config.json`, `catalog`, `catalog.d`, `themes`), CLI flags, and `doom config` keys. Enforce
-    `DisallowUnknownFields()` and reject trailing tokens on entity and theme decoders (`config.json` preserves unknown
-    top-level keys while deduplicating case variants on save). Only structs decoding external APIs (such as GitHub
-    Releases in `internal/engine/installer.go`) mirror upstream casing. Never add deprecated flag aliases, env
-    fallbacks, shorthand key shims, or single-root wrapper functions; make clean breaks and update callers directly.
-*   **Two-tier settings, disk-as-state, and lookup safety**: Resolve CLI settings strictly as `config.json` over
-    platform defaults, with `DOOM_CONFIG_DIR` as the sole app environment variable and zero global persistent flags or
-    per-setting `DOOM_*` variables. Never store installed-game state in `config.json`; derive optional games from on-disk
-    IWADs via `InstalledOptionalGames`. Default `doom setup` to 4 core steps (`--wads none`), require an explicit target
-    or `all` on `doom wads fetch`, and skip presets missing their base IWAD during bulk `DownloadAll`. Default
-    `doom wads`, `doom wads list`, and `RunNumberedMenu` to `LibraryPresets`, toggling the full catalog via `--all`,
-    `F3`, or `Ctrl+T` (auto-falling back when zero presets exist). Use `Catalog.Find` for read and launch commands, and
-    `Catalog.FindExact` or `FindEngine` for mutating or destructive commands (`set`, `reset`, `remove`, `uninstall`).
-*   **Five-pillar CLI and unified launch synthesis**: Organize commands around `doom [wad] [flags]`, `doom wads`,
-    `doom engines`, `doom config`, and `doom setup`. Pair them with helpers `doom completion` and `doom skill`
-    (embedding player-only [SKILL.md](skills/doom-cli/SKILL.md) separately from contributor `.agents/skills/`). Restrict
-    `DisableFlagParsing: true` and `UnknownFlags: true` to root `doom` with zero `reflect` on unexported Cobra or pflag
-    fields. Enforce `cobra.NoArgs` on non-positional commands, enforce `exactArgsWithHint` on positional subcommands,
-    and wire `signal.NotifyContext` into `ExecuteContext`. Share `resolveEngineConfig` and `buildEngineArgs` across
-    `PrepareLaunch` (`filepath.Abs` canonicalization) and pure zero-I/O `FormatLaunchPreview`, routing readiness checks
-    through `DirIndex.ResolveFileSpec`.
+*   **Two-layer catalog and baseline isolation**:
+    *   `catalog/*.json` (`LayerCurated`, embedded via root `embed.go`) and `<ConfigDir>/catalog.d/*.json` (`LayerUser`
+        entities and `override.*`) share an identical schema for single-file `cp` promotion.
+    *   `<ConfigDir>/portcfg/{dsda-doom.cfg,autoexec.cfg}` layers portable user keybinds and CVARs onto curated
+        `configs/` templates (`doom engines cfg save` and `reset`, stripped during maintainer `sync`), while
+        `config.json` stores CLI settings only.
+    *   `LoadCurated`, `LoadLayered`, and `MergeUserDir` must deep-copy slices and maps and reset
+        `loadEmbeddedCurated` baselines before merging `catalog.d` so reloads stay idempotent.
+    *   Quarantine malformed `catalog.d` files without breaking siblings, and block shadowing curated engine IDs or
+        aliases or deleting `LayerCurated` entities.
+*   **Typed domain fields over string-scraping heuristics**:
+    *   Never overload untyped flag slices or scrape and rewrite CLI strings across engine families at runtime.
+    *   Model compatibility as typed `complevel` (`*int` `0..17` or `21`), synthesized as `-complevel <N>` on
+        `args-style: "boom"` and omitted on `"zdoom"`.
+    *   Scope port-specific flags in `engine-args` keyed by canonical engine ID (`ResolveEngineAlias`), and keep `args`
+        universal.
+    *   Preserve tri-state semantics across `OverrideSet`, `OverridePatchRequest`, and `PresetConfigOptions`: unchanged
+        (`nil`), cleared (`ComplevelUnset = -1` or empty slice or map pointer), and replaced values.
+*   **Strict kebab-case and zero legacy shims**:
+    *   Use hyphenated `kebab-case` across all `doom-cli`-owned JSON files (`config.json`, `catalog`, `catalog.d`,
+        `themes`), CLI flags, and `doom config` keys.
+    *   Enforce `DisallowUnknownFields()` and reject trailing tokens on entity and theme decoders (`config.json`
+        preserves unknown top-level keys while deduplicating case variants on save).
+    *   Only structs decoding external APIs (such as GitHub Releases in `internal/engine/installer.go`) mirror upstream
+        casing.
+    *   Never add deprecated flag aliases, env fallbacks, shorthand key shims, or single-root wrapper functions; make
+        clean breaks and update callers directly.
+*   **Two-tier settings, disk-as-state, and lookup safety**:
+    *   Resolve CLI settings strictly as `config.json` over platform defaults, with `DOOM_CONFIG_DIR` as the sole app
+        environment variable and zero global persistent flags or per-setting `DOOM_*` variables.
+    *   Never store installed-game state in `config.json`; derive optional games from on-disk IWADs via
+        `InstalledOptionalGames`.
+    *   Default `doom setup` to 4 core steps (`--wads none`), require an explicit target or `all` on `doom wads fetch`,
+        and skip presets missing their base IWAD during bulk `DownloadAll`.
+    *   Default `doom wads`, `doom wads list`, and `RunNumberedMenu` to `LibraryPresets`, toggling the full catalog via
+        `--all`, `F3`, or `Ctrl+T` (auto-falling back when zero presets exist).
+    *   Use `Catalog.Find` for read and launch commands, and `Catalog.FindExact` or `FindEngine` for mutating or
+        destructive commands (`set`, `reset`, `remove`, `uninstall`).
+*   **Five-pillar CLI and unified launch synthesis**:
+    *   Organize commands around `doom [wad] [flags]`, `doom wads`, `doom engines`, `doom config`, and `doom setup`,
+        paired with helpers `doom completion` and `doom skill` (embedding player-only [SKILL.md](skills/doom-cli/SKILL.md)
+        separately from contributor `.agents/skills/`).
+    *   Restrict `DisableFlagParsing: true` and `UnknownFlags: true` to root `doom` with zero `reflect` on unexported
+        Cobra or pflag fields.
+    *   Enforce `cobra.NoArgs` on non-positional commands, enforce `exactArgsWithHint` on positional subcommands, and
+        wire `signal.NotifyContext` into `ExecuteContext`.
+    *   Share `resolveEngineConfig` and `buildEngineArgs` across `PrepareLaunch` (`filepath.Abs` canonicalization) and
+        pure zero-I/O `FormatLaunchPreview`, routing readiness checks through `DirIndex.ResolveFileSpec`.
 
 ## Safety, portability, and code boundaries
 
-*   **Portability and Windows locality**: Never commit personal paths, resolutions, or refresh rates. Use
-    `__RESOLUTION__`, `__REFRESH_RATE__`, and `__SOUNDFONT__` tokens in `configs/`, preserving UZDoom's Nightdive
-    "Software-Plus" profile (`F5`, `F6`, `F9` only) and DSDA-Doom's software lightmaps and WASD Profile 0 defaults. On
-    Windows, deploy `dsda-doom.cfg` and `autoexec.cfg` directly to `BinDir` (`$PROGDIR` portable locality). Bound OS
-    display probes to `1500ms` (`display.DetectDisplay()`), probing once per diff, deploy, or TUI session. Skip
-    existing binaries and `.cfg` files unless `--force` is set. Check all `WadRoots` (`WadsDir` and read-only
-    `WadsDirs`) before downloading or walking game libraries, narrowing Steam roots to `steamapps/common`, supporting
-    `--from` directories, and resolving Steam symlinks up to depth 15 with cycle guards.
-*   **Atomic writes, verified downloads, and OS confinement**: Route config and catalog writes through `fsutil`
-    post-validation atomic rename (`writeReaderTempAndRename`) with bounded backups (`MaxBackupsPerFile = 3`, cleaned
-    via `RemoveBackups`) while preserving untouched fields. `wad.UninstallPreset` deletes only preset-exclusive files
-    in primary `WadsDir`, protecting base IWADs, shared assets (`idkfa 2024.wad`, `VOICES.WAD`), escaping symlinks, and
-    secondary `WadsDirs`. Route outbound HTTP downloads through `fsutil.DownloadVerifiedContext` (mandatory curated
-    `sha256`, HTTPS downgrade rejection, bounded reads). Sanitize paths via `fsutil.CleanRel` and `fsutil.SafeJoin`,
-    and confine engine binary and `.app` extraction via `os.OpenRoot` with post-extraction symlink-chain verification.
-*   **Package boundaries, Go discipline, and CI security**: Sibling runtime packages under `internal/` must never import
-    maintainer-only `internal/repolint`. Use singular domain package names (`portcfg`, `wadfmt`, `fsutil`), and share
-    binary `IWAD` and `PWAD` lump parsing and building in `internal/wadfmt` (`MaxLumps = 65536`, `io.ReaderAt`). Split
-    `.go` and co-located `*_test.go` files before roughly `900` to `1,000` lines, and enforce the 120-column line limit
-    (`revive.toml`) without shadowing Go built-ins. Never combine `t.Parallel()` with `t.Setenv`, and bind untrusted
-    `${{ github.event.* }}` values through `env:` in `.github/workflows/*.yml`.
+*   **Portability and Windows locality**:
+    *   Never commit personal paths, resolutions, or refresh rates. Use `__RESOLUTION__`, `__REFRESH_RATE__`, and
+        `__SOUNDFONT__` tokens in `configs/`, preserving UZDoom's Nightdive "Software-Plus" profile (`F5`, `F6`, `F9`
+        only) and DSDA-Doom's software lightmaps and WASD Profile 0 defaults.
+    *   On Windows, deploy `dsda-doom.cfg` and `autoexec.cfg` directly to `BinDir` (`$PROGDIR` portable locality).
+    *   Bound OS display probes to `1500ms` (`display.DetectDisplay()`), probing once per diff, deploy, or TUI session.
+        Skip existing binaries and `.cfg` files without `--force`.
+    *   Check all `WadRoots` (`WadsDir` and read-only `WadsDirs`) before downloading or walking game libraries. Narrow
+        Steam roots to `steamapps/common`, support `--from` directories, and resolve Steam symlinks up to depth 15 with
+        cycle guards.
+*   **Atomic writes, verified downloads, and OS confinement**:
+    *   Route config and catalog writes through `fsutil` post-validation atomic rename (`writeReaderTempAndRename`) with
+        bounded backups (`MaxBackupsPerFile = 3`, cleaned via `RemoveBackups`) while preserving untouched fields.
+    *   `wad.UninstallPreset` deletes only preset-exclusive files in primary `WadsDir`, protecting base IWADs, shared
+        assets (`idkfa 2024.wad`, `VOICES.WAD`), escaping symlinks, and secondary `WadsDirs`.
+    *   Route outbound HTTP downloads through `fsutil.DownloadVerifiedContext` (mandatory curated `sha256`, HTTPS
+        downgrade rejection, bounded reads).
+    *   Sanitize paths via `fsutil.CleanRel` and `fsutil.SafeJoin`, and confine engine binary and `.app` extraction via
+        `os.OpenRoot` with post-extraction symlink-chain verification.
+*   **Package boundaries, Go discipline, and CI security**:
+    *   Sibling runtime packages under `internal/` must never import maintainer-only `internal/repolint`.
+    *   Use singular domain package names (`portcfg`, `wadfmt`, `fsutil`), and share binary `IWAD` and `PWAD` lump
+        parsing and building in `internal/wadfmt` (`MaxLumps = 65536`, `io.ReaderAt`).
+    *   Split `.go` and co-located `*_test.go` files before roughly `900` to `1,000` lines, wrap Go comments at 80
+        columns, and enforce the 120-column code limit (`revive.toml`) without shadowing Go built-ins.
+    *   Never combine `t.Parallel()` with `t.Setenv`, and bind untrusted `${{ github.event.* }}` values through `env:`
+        in `.github/workflows/*.yml`.

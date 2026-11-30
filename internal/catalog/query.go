@@ -125,8 +125,8 @@ func tokenizePresetQuery(s string) []string {
 
 // NormalizePresetQuery normalizes a preset query string by stripping optional
 // .wad, .pk3, .deh, or .bex extensions, tokenizing on word boundaries,
-// converting Roman numerals ("iv", "iii", "ii", "i") to Arabic ("4", "3", "2", "1"),
-// and joining tokens into a lowercase alphanumeric key.
+// converting Roman numerals ("iv", "iii", "ii", "i") to Arabic ("4", "3", "2",
+// "1"), and joining tokens into a lowercase alphanumeric key.
 func NormalizePresetQuery(s string) string {
 	tokens := tokenizePresetQuery(s)
 	if len(tokens) > 0 {
@@ -199,7 +199,8 @@ func presetInitialisms(p Preset) (exact []string, prefix []string) {
 	}
 	exact = append(exact, full.String())
 
-	// Episode shorthand (such as "Back to Saturn X: Episode 1" mapping to "btsx1" and series prefix "btsx")
+	// Episode shorthand (such as "Back to Saturn X: Episode 1" mapping to
+	// "btsx1" and series prefix "btsx")
 	if len(tokens) >= 3 && tokens[len(tokens)-2] == "episode" {
 		var epShort strings.Builder
 		for i, tok := range tokens {
@@ -341,7 +342,8 @@ func (c *Catalog) findMatches(target string, allowFuzzy bool) []int {
 		return matches
 	}
 
-	// Tier 2c: Implicit "doom" prefix ("II", "ii", "2" map to "doom-ii"; "1", "i" to "doom"; "zero" to "doom-zero").
+	// Tier 2c: Implicit "doom" prefix ("II", "ii", "2" map to "doom-ii"; "1",
+	// "i" to "doom"; "zero" to "doom-zero").
 	doomNorm := "doom" + normTarget
 	doomRoman := "doom" + romanTarget
 	for i := range c.Presets {
@@ -361,7 +363,8 @@ func (c *Catalog) findMatches(target string, allowFuzzy bool) []int {
 		return matches
 	}
 
-	// Tier 2d: Multi-word initialisms and acronyms (such as "av", "aa", "btsx1", "btsx2", "nrftl", "sod", "lor", "gd").
+	// Tier 2d: Multi-word initialisms and acronyms (such as "av", "aa",
+	// "btsx1", "btsx2", "nrftl", "sod", "lor", "gd").
 	for i := range c.Presets {
 		exactInit, _ := presetInitialisms(c.Presets[i])
 		if sliceContainsAny(exactInit, normTarget, romanTarget) {
@@ -372,7 +375,8 @@ func (c *Catalog) findMatches(target string, allowFuzzy bool) []int {
 		return matches
 	}
 
-	// Tier 3: Whole-word token sequence or series-prefix initialism (such as "evilution", "revilution", "btsx").
+	// Tier 3: Whole-word token sequence or series-prefix initialism (such as
+	// "evilution", "revilution", "btsx").
 	queryTokens := tokenizePresetQuery(clean)
 	if len(queryTokens) > 0 && len(normTarget) >= 3 {
 		for i := range c.Presets {
@@ -397,7 +401,8 @@ func (c *Catalog) findMatches(target string, allowFuzzy bool) []int {
 		return nil
 	}
 
-	// Tier 4a: Prefix match on Name, ID, or normalized Name/ID (preferring shortest preset name).
+	// Tier 4a: Prefix match on Name, ID, or normalized Name or ID (preferring
+	// shortest preset name).
 	for i := range c.Presets {
 		normName := NormalizeFilename(c.Presets[i].Name)
 		normID := NormalizeFilename(c.Presets[i].ID)
@@ -413,7 +418,8 @@ func (c *Catalog) findMatches(target string, allowFuzzy bool) []int {
 		return []int{bestPresetMatch(c.Presets, matches)}
 	}
 
-	// Tier 4b: Substring match on normalized Name/ID (preferring shortest preset name).
+	// Tier 4b: Substring match on normalized Name or ID (preferring shortest
+	// preset name).
 	for i := range c.Presets {
 		normName := NormalizeFilename(c.Presets[i].Name)
 		normID := NormalizeFilename(c.Presets[i].ID)
@@ -430,9 +436,10 @@ func (c *Catalog) findMatches(target string, allowFuzzy bool) []int {
 	return nil
 }
 
-// Find searches for a preset using deterministic tiered resolution: exact ID or name,
-// normalized or Roman-numeral match, canonical WAD filename stem, implicit "doom" prefix,
-// multi-word initialism, whole-word token sequence, or prefix/substring fallback.
+// Find searches for a preset using deterministic tiered resolution: exact ID or
+// name, normalized or Roman-numeral match, canonical WAD filename stem,
+// implicit "doom" prefix, multi-word initialism, whole-word token sequence, or
+// prefix or substring fallback.
 func (c *Catalog) Find(target string) *Preset {
 	matches := c.findMatches(target, true)
 	if len(matches) == 0 {
@@ -442,9 +449,10 @@ func (c *Catalog) Find(target string) *Preset {
 }
 
 // FindExact resolves a preset by exact ID, unambiguous case-insensitive Name,
-// unambiguous normalized/Roman-numeral match, canonical WAD stem, implicit "doom" prefix,
-// multi-word initialism, or unambiguous whole-word token match.
-// Partial-word prefix and substring matches are not accepted, making FindExact safe for mutating commands.
+// unambiguous normalized/Roman-numeral match, canonical WAD stem, implicit
+// "doom" prefix, multi-word initialism, or unambiguous whole-word token match.
+// Partial-word prefix and substring matches are not accepted, making FindExact
+// safe for mutating commands.
 func (c *Catalog) FindExact(target string) (*Preset, error) {
 	if c == nil {
 		return nil, fmt.Errorf("preset %q not found", target)

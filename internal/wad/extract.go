@@ -17,14 +17,16 @@ import (
 
 const maxEmbeddedLumpBytes = 64 << 20
 
-// ExtractWADLump extracts the raw payload of the first non-empty lump matching lumpName
-// (case-insensitive, up to 8 ASCII characters) from an IWAD or PWAD byte slice.
+// ExtractWADLump extracts the raw payload of the first non-empty lump matching
+// lumpName (case-insensitive, up to 8 ASCII characters) from an IWAD or PWAD
+// byte slice.
 func ExtractWADLump(wadData []byte, lumpName string) ([]byte, bool) {
 	return ExtractWADLumpFromReader(bytes.NewReader(wadData), int64(len(wadData)), lumpName)
 }
 
-// ExtractWADLumpFromReader extracts the raw payload of the first non-empty lump matching
-// lumpName from an io.ReaderAt without reading the entire WAD file into memory.
+// ExtractWADLumpFromReader extracts the raw payload of the first non-empty lump
+// matching lumpName from an io.ReaderAt without reading the entire WAD file
+// into memory.
 func ExtractWADLumpFromReader(r io.ReaderAt, dataLen int64, lumpName string) ([]byte, bool) {
 	return wadfmt.ExtractLump(r, dataLen, lumpName, maxEmbeddedLumpBytes)
 }
@@ -160,7 +162,8 @@ func (d *Downloader) extractFromZip(
 			}
 		}
 
-		// 4. Single-file fallback when the preset expects exactly one file of that type
+		// 4. Single-file fallback when the preset expects exactly one file of
+		// that type
 		if match == nil {
 			if strings.HasSuffix(expLower, ".wad") && wadExpCount == 1 && len(wadFiles) == 1 {
 				match = wadFiles[0]
@@ -182,10 +185,11 @@ func (d *Downloader) extractFromZip(
 		fmt.Fprintf(d.Out, "    Installed: %s -> %s\n", zipBase(match.Name), destPath)
 	}
 
-	// Extract accompanying readme (.txt) if present in the archive, preferring entries
-	// whose normalized stem matches an expected file stem, alias, or preset name.
-	// Generic fallback files (such as readme.txt) are saved as <primaryStem>.txt so
-	// DirIndex.ResolveReadme resolves them and archives never overwrite each other.
+	// Extract accompanying readme (.txt) if present in the archive, preferring
+	// entries whose normalized stem matches an expected file stem, alias, or
+	// preset name. Generic fallback files (such as readme.txt) are saved as
+	// <primaryStem>.txt so DirIndex.ResolveReadme resolves them and archives
+	// never overwrite each other.
 	for _, tf := range orderReadmeCandidates(txtFiles, expectedFiles, aliasCat, presets) {
 		cleanName := zipBase(tf.Name)
 		if strings.EqualFold(cleanName, "license.txt") {

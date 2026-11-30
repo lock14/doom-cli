@@ -74,7 +74,8 @@ func TestEnginesCommands(t *testing.T) {
 		t.Fatalf("engines set 'Woof!' by DisplayName failed: %v", err)
 	}
 
-	// 3. engines set on built-in dsda-doom across multiple calls, clearing fields, and engines reset
+	// 3. engines set on built-in dsda-doom across multiple calls, clearing
+	// fields, and engines reset
 	enginesCmd = newEnginesCmd()
 	enginesCmd.SetArgs([]string{
 		"set", "dsda-doom", "--binary", "/custom/dsda-doom", "--badge", "DSDA+", "--args", "-fast -nomonsters",
@@ -89,7 +90,8 @@ func TestEnginesCommands(t *testing.T) {
 		t.Fatalf("expected overridden dsda-doom with args, got %+v", eng)
 	}
 
-	// Verify engines list displays (custom) for woof and (overridden) for dsda-doom
+	// Verify engines list displays (custom) for woof and (overridden) for
+	// dsda-doom
 	listOut.Reset()
 	enginesCmd = newEnginesCmd()
 	enginesCmd.SetOut(&listOut)
@@ -161,7 +163,8 @@ func TestEnginesCommands(t *testing.T) {
 		t.Errorf("expected engines cfg to run diff, got:\n%s", cfgOut.String())
 	}
 
-	// 5b. engines cfg save, forced cfg install preserving saved binds, and engines cfg reset
+	// 5b. engines cfg save, forced cfg install preserving saved binds, and
+	// engines cfg reset
 	paths := resolveAppPaths()
 	dsdaLive := filepath.Join(paths.DSDADir, "dsda-doom.cfg")
 	liveData, err := os.ReadFile(dsdaLive)
@@ -226,7 +229,8 @@ func TestEnginesCommands(t *testing.T) {
 	enginesCmd.SetArgs([]string{"cfg", "install"})
 	_ = enginesCmd.Execute()
 
-	// 6. engines install (without --force) preserves existing .cfg files and verifies SoundFont
+	// 6. engines install (without --force) preserves existing .cfg files and
+	// verifies SoundFont
 	for _, binName := range []string{"uzdoom", "dsda-doom", "uzdoom.exe", "dsda-doom.exe"} {
 		if err := os.WriteFile(filepath.Join(binDir, binName), []byte("bin"), 0o755); err != nil {
 			t.Fatal(err)

@@ -19,13 +19,16 @@ import (
 	"time"
 )
 
-// MaxBackupsPerFile is the maximum number of timestamped backup files retained per target file.
+// MaxBackupsPerFile is the maximum number of timestamped backup files retained
+// per target file.
 const MaxBackupsPerFile = 3
 
-// MaxDownloadBytes is the maximum payload size (2 GiB) accepted by DownloadVerified.
+// MaxDownloadBytes is the maximum payload size (2 GiB) accepted by
+// DownloadVerified.
 const MaxDownloadBytes int64 = 2 << 30
 
-// MaxExtractFileBytes is the maximum decompressed size (2 GiB) accepted per archive entry.
+// MaxExtractFileBytes is the maximum decompressed size (2 GiB) accepted per
+// archive entry.
 const MaxExtractFileBytes int64 = 2 << 30
 
 // UserAgent is the HTTP User-Agent header sent on all outbound downloads.
@@ -48,11 +51,12 @@ func isWindowsReservedSegment(part string) bool {
 	return windowsReservedNames[stem]
 }
 
-// BackupFile creates a non-destructive timestamped backup (.bak.<YYYYMMDDHHMMSS>)
-// if path already exists, pruning older backup siblings so at most MaxBackupsPerFile
-// backups are retained. If a backup with the same second-resolution timestamp
-// already exists, a numeric suffix (-1, -2, ...) is appended so earlier backups
-// are never clobbered. If path does not exist, BackupFile returns ("", nil).
+// BackupFile creates a non-destructive timestamped backup
+// (.bak.<YYYYMMDDHHMMSS>) if path already exists, pruning older backup siblings
+// so at most MaxBackupsPerFile backups are retained. If a backup with the same
+// second-resolution timestamp already exists, a numeric suffix (-1, -2, ...) is
+// appended so earlier backups are never clobbered. If path does not exist,
+// BackupFile returns ("", nil).
 func BackupFile(path string) (string, error) {
 	backupPath, err := createBackupUnpruned(path)
 	if err != nil || backupPath == "" {
@@ -199,7 +203,8 @@ func WriteFileAtomic(path string, data []byte, perm os.FileMode) (string, error)
 
 // WriteReaderAtomic streams r to path atomically via a temporary file in the
 // same directory and os.Rename. If path already exists, a timestamped backup is
-// created first via BackupFile and its path is returned alongside the byte count.
+// created first via BackupFile and its path is returned alongside the byte
+// count.
 func WriteReaderAtomic(path string, r io.Reader, perm os.FileMode) (int64, string, error) {
 	if path == "" {
 		return 0, "", errors.New("empty file path")
@@ -207,8 +212,9 @@ func WriteReaderAtomic(path string, r io.Reader, perm os.FileMode) (int64, strin
 	return writeReaderTempAndRename(path, r, perm, true, nil)
 }
 
-// WriteLimitedReaderAtomic streams r to path atomically while rejecting payloads
-// exceeding maxBytes before any existing target file is backed up or overwritten.
+// WriteLimitedReaderAtomic streams r to path atomically while rejecting
+// payloads exceeding maxBytes before any existing target file is backed up or
+// overwritten.
 func WriteLimitedReaderAtomic(
 	path string,
 	r io.Reader,
@@ -316,9 +322,10 @@ func writeReaderTempAndRename(
 }
 
 // CleanRel validates and normalizes a relative path (converting backslashes to
-// forward slashes), rejecting empty strings, NUL bytes, leading slashes, Windows
-// drive-letter prefixes, UNC prefixes, trailing spaces or dots on segments,
-// Windows reserved DOS device names, and any "." or ".." path segments.
+// forward slashes), rejecting empty strings, NUL bytes, leading slashes,
+// Windows drive-letter prefixes, UNC prefixes, trailing spaces or dots on
+// segments, Windows reserved DOS device names, and any "." or ".." path
+// segments.
 func CleanRel(rel string) (string, error) {
 	if rel == "" {
 		return "", errors.New("empty relative path")
@@ -375,9 +382,10 @@ func SafeJoin(root, rel string) (string, error) {
 	return target, nil
 }
 
-// DownloadVerified fetches url using client (or a bounded default client if nil)
-// with UserAgent, verifies an HTTP 200 OK status and optional expectedSHA256 hex
-// digest, and atomically writes the verified payload to targetPath with perm.
+// DownloadVerified fetches url using client (or a bounded default client if
+// nil) with UserAgent, verifies an HTTP 200 OK status and optional
+// expectedSHA256 hex digest, and atomically writes the verified payload to
+// targetPath with perm.
 func DownloadVerified(
 	client *http.Client,
 	url, targetPath, expectedSHA256 string,
@@ -386,10 +394,11 @@ func DownloadVerified(
 	return DownloadVerifiedContext(context.Background(), client, url, targetPath, expectedSHA256, perm)
 }
 
-// DownloadVerifiedContext fetches url under ctx using client (or a bounded default
-// client if nil), rejects HTTPS-to-HTTP redirect downgrades and payloads exceeding
-// MaxDownloadBytes, verifies an HTTP 200 OK status and optional expectedSHA256 hex
-// digest, and atomically writes the verified payload to targetPath with perm.
+// DownloadVerifiedContext fetches url under ctx using client (or a bounded
+// default client if nil), rejects HTTPS-to-HTTP redirect downgrades and
+// payloads exceeding MaxDownloadBytes, verifies an HTTP 200 OK status and
+// optional expectedSHA256 hex digest, and atomically writes the verified
+// payload to targetPath with perm.
 func DownloadVerifiedContext(
 	ctx context.Context,
 	client *http.Client,

@@ -10,7 +10,7 @@ environment variables, platform paths, and all 37 curated presets. For step-by-s
 
 | Command | Description |
 | :--- | :--- |
-| `doom [wad] [flags]` | Directly launches a WAD preset (defaults to *The Ultimate Doom* when `<wad>` is omitted) |
+| `doom [wad] [flags]` | Directly launches a WAD preset (defaults to *The Ultimate Doom* without `<wad>`) |
 | `doom [wad] -e <engine>` | Launches a WAD preset with an explicit engine override (`--engine` or `-e`) |
 | `doom [wad] --dry-run` | Prints the synthesized launch command without starting the game |
 | `doom --version` | Prints build version, commit SHA, and build timestamp (`--version` or `-v`) |
@@ -68,7 +68,7 @@ environment variables, platform paths, and all 37 curated presets. For step-by-s
 | :--- | :--- |
 | `doom config` | Opens the interactive TUI CLI settings editor (or shows settings on non-TTY stdout) |
 | `doom config show` | Displays active CLI user configuration and source precedence |
-| `doom config get [key]` | Retrieves an effective configuration value (or shows all settings when `<key>` is omitted) |
+| `doom config get [key]` | Retrieves an effective configuration value (or shows all settings without `<key>`) |
 | `doom config set <key> <val>` | Sets a configuration value (such as `doom config set theme blood`) |
 | `doom config themes` | Lists all built-in and custom themes with live ANSI color swatches |
 

@@ -11,10 +11,10 @@ import (
 	"github.com/lock14/doom-cli/internal/wadfmt"
 )
 
-// idkfaReusedTrackSlots maps an H_ lump name in extras.wad to additional D_ lump
-// names that share the same composition in DOOM.WAD and DOOM2.WAD (per TRAKINFO).
-// Multiple WAD directory entries share the same lump offset and size without
-// duplicating audio payload bytes.
+// idkfaReusedTrackSlots maps an H_ lump name in extras.wad to additional D_
+// lump names that share the same composition in DOOM.WAD and DOOM2.WAD (per
+// TRAKINFO). Multiple WAD directory entries share the same lump offset and size
+// without duplicating audio payload bytes.
 var idkfaReusedTrackSlots = map[string][]string{
 	// Doom I reused music slots
 	"H_INTRO": {"D_INTROA"},
@@ -38,10 +38,11 @@ var idkfaReusedTrackSlots = map[string][]string{
 	"H_MESSAG": {"D_MESSG2"},
 }
 
-// SynthesizeIDKFAWAD extracts Andrew Hulshult's IDKFA soundtrack lumps (prefixed with H_)
-// from a DOOM + DOOM II (2024) extras.wad file, renames each lump prefix from H_ to D_
-// (including reused map music slots from TRAKINFO) so classic source ports play them
-// automatically, and writes a valid PWAD atomically to dstPath.
+// SynthesizeIDKFAWAD extracts Andrew Hulshult's IDKFA soundtrack lumps
+// (prefixed with H_) from a DOOM + DOOM II (2024) extras.wad file, renames each
+// lump prefix from H_ to D_ (including reused map music slots from TRAKINFO) so
+// classic source ports play them automatically, and writes a valid PWAD
+// atomically to dstPath.
 func SynthesizeIDKFAWAD(srcExtrasPath, dstPath string) (int, error) {
 	f, err := os.Open(srcExtrasPath)
 	if err != nil {

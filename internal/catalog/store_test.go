@@ -85,7 +85,8 @@ func TestStoreLifecycleAndQuarantine(t *testing.T) {
 		t.Fatalf("third ConfigPreset (uppercase): %v", err)
 	}
 
-	// 6. Write a malformed entity file in userDir and verify quarantine fault isolation
+	// 6. Write a malformed entity file in userDir and verify quarantine fault
+	// isolation
 	badFile := filepath.Join(userDir, "preset.broken.json")
 	if err := os.WriteFile(badFile, []byte("{not valid json"), 0o644); err != nil {
 		t.Fatalf("WriteFile broken: %v", err)
@@ -136,7 +137,8 @@ func TestConfigEngineAndResetEngineOverride(t *testing.T) {
 		t.Errorf("unexpected override path: %s", ovPath)
 	}
 
-	// 2. Configure append_args and prefix_args in a second call; prior binary and badge must be preserved
+	// 2. Configure append_args and prefix_args in a second call; prior binary
+	// and badge must be preserved
 	appendArgs := []string{"-complevel", "21"}
 	prefixArgs := []string{"flatpak", "run"}
 	if _, err := ConfigEngine(userDir, cat, "dsda", EngineOverrideOptions{
@@ -164,7 +166,8 @@ func TestConfigEngineAndResetEngineOverride(t *testing.T) {
 		t.Errorf("expected AppendArgs appended to DefaultArgs, got %v", eng.DefaultArgs)
 	}
 
-	// 2b. Clear default_args, prefix_args, and badge back to empty and verify round-trip
+	// 2b. Clear default_args, prefix_args, and badge back to empty and verify
+	// round-trip
 	emptySlice := []string{}
 	emptyStr := ""
 	if _, err := ConfigEngine(userDir, cat, "dsda-doom", EngineOverrideOptions{
@@ -234,7 +237,8 @@ func TestConfigPreset_ExcludeFilesAndBaseAndOverride(t *testing.T) {
 		t.Fatalf("ConfigPreset: %v", err)
 	}
 
-	// Verify LoadPresetBaseAndOverride returns unfiltered base files and stored override
+	// Verify LoadPresetBaseAndOverride returns unfiltered base files and stored
+	// override
 	basePreset, ov, err := LoadPresetBaseAndOverride(userDir, "doom-ii")
 	if err != nil {
 		t.Fatalf("LoadPresetBaseAndOverride: %v", err)
@@ -264,7 +268,8 @@ func TestConfigPreset_ExcludeFilesAndBaseAndOverride(t *testing.T) {
 		t.Errorf("expected p.Args=[-skill 4], got %v", p.Args)
 	}
 
-	// Verify empty exclude_files clears the exclusion while preserving AppendArgs
+	// Verify empty exclude_files clears the exclusion while preserving
+	// AppendArgs
 	emptyExcluded := []string{}
 	if _, _, err := ConfigPreset(userDir, merged, "doom-ii", OverridePatchRequest{
 		ExcludeFiles: &emptyExcluded,
@@ -318,7 +323,8 @@ func TestConfigPreset_ExcludeFilesAndBaseAndOverride(t *testing.T) {
 			pSunlust.ArgsForEngine("uzdoom"))
 	}
 
-	// Verify default-disabled optional files (nostalgia) versus default-enabled (no-end-in-sight) and IncludeFiles.
+	// Verify default-disabled optional files (nostalgia) versus default-enabled
+	// (no-end-in-sight) and IncludeFiles.
 	pNEIS, err := mergedSunlustCat.FindExact("no-end-in-sight")
 	if err != nil || len(pNEIS.Files) != 3 || !pNEIS.Files[2].Optional || pNEIS.Files[2].Disabled {
 		t.Fatalf("expected no-end-in-sight to include default-enabled idkfa 2024.wad, got %+v (err=%v)", pNEIS, err)
@@ -348,7 +354,8 @@ func TestConfigPreset_ExcludeFilesAndBaseAndOverride(t *testing.T) {
 	if err != nil || pNosEnabled.Files[1].Disabled {
 		t.Fatalf("expected nostalgia idkfa 2024.wad enabled after IncludeFiles, got %+v (err=%v)", pNosEnabled, err)
 	}
-	// Passing ExcludeFiles without IncludeFiles removes matching entry from IncludeFiles
+	// Passing ExcludeFiles without IncludeFiles removes matching entry from
+	// IncludeFiles
 	reExclude := []string{"idkfa 2024.wad"}
 	if _, _, err := ConfigPreset(userDir, enabledCat, "nostalgia", OverridePatchRequest{
 		ExcludeFiles: &reExclude,
@@ -366,7 +373,8 @@ func TestConfigPreset_ExcludeFilesAndBaseAndOverride(t *testing.T) {
 		t.Error("expected DecodeEntity to reject disabled:true without optional:true")
 	}
 
-	// Clear dsda-doom engine-args and revert Complevel back to curated 9 while keeping uzdoom engine-args
+	// Clear dsda-doom engine-args and revert Complevel back to curated 9 while
+	// keeping uzdoom engine-args
 	clearDSDA := map[string][]string{"dsda-doom": {}}
 	if _, _, err := ConfigPreset(userDir, mergedSunlustCat, "sunlust", OverridePatchRequest{
 		ClearComplevel: true,

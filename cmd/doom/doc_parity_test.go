@@ -51,7 +51,8 @@ func isFlagIdentChar(b byte) bool {
 	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '-'
 }
 
-// containsFlagToken checks that tok (such as "--engine" or "-e") appears as a complete flag token.
+// containsFlagToken checks that tok (such as "--engine" or "-e") appears as a
+// complete flag token.
 func containsFlagToken(text, tok string) bool {
 	start := 0
 	for {
@@ -70,8 +71,9 @@ func containsFlagToken(text, tok string) bool {
 	}
 }
 
-// containsCommandRef matches exact command paths as well as bracketed optional/alternation table syntax
-// such as "doom engines cfg [diff]" or "doom engines cfg [diff|install|sync]".
+// containsCommandRef matches exact command paths as well as bracketed
+// optional or alternation table syntax such as "doom engines cfg [diff]" or
+// "doom engines cfg [diff|install|sync]".
 func containsCommandRef(text, cmdPath string) bool {
 	if strings.Contains(text, cmdPath) {
 		return true
@@ -148,8 +150,8 @@ func TestUserDocsAndLLMsCLIParity(t *testing.T) {
 		if cmd.Hidden {
 			return
 		}
-		// Skip Cobra's generated shell sub-subcommands (bash, zsh, fish, powershell);
-		// their shell names are checked under "doom completion".
+		// Skip Cobra's generated shell sub-subcommands (bash, zsh, fish,
+		// powershell); their shell names are checked under "doom completion".
 		if cmd.Parent() != nil && cmd.Parent().Name() == "completion" {
 			return
 		}

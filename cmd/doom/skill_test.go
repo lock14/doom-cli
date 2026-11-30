@@ -100,7 +100,8 @@ func TestSkillCmd_InstallAndUninstallLifecycle(t *testing.T) {
 		})
 	}
 
-	// Custom --dir lifecycle: preserve without --force, overwrite + backup with --force, clean uninstall
+	// Custom --dir lifecycle: preserve without --force, overwrite + backup with
+	// --force, clean uninstall
 	customRoot := filepath.Join(homeDir, "custom-skills")
 	customSkillDir := filepath.Join(customRoot, "doom-cli")
 	customFile := filepath.Join(customSkillDir, "SKILL.md")
@@ -160,7 +161,8 @@ func TestSkillCmd_InstallAndUninstallLifecycle(t *testing.T) {
 		t.Fatalf("expected 1 backup file after --force, got %v (err=%v)", bakMatches, err)
 	}
 
-	// Uninstall removes SKILL.md, cleans .bak.* files, and removes empty doom-cli directory
+	// Uninstall removes SKILL.md, cleans .bak.* files, and removes empty
+	// doom-cli directory
 	out.Reset()
 	cmd = newRootCmd()
 	cmd.SetOut(&out)
@@ -237,7 +239,8 @@ func TestSkillCmd_ValidationAndRootSkillFlagIsolation(t *testing.T) {
 		})
 	}
 
-	// Verify engine '-skill 4' flag on root 'doom' still routes to game launch synthesis
+	// Verify engine '-skill 4' flag on root 'doom' still routes to game launch
+	// synthesis
 	wadsDir := filepath.Join(homeDir, "games", "doom")
 	binDir := filepath.Join(homeDir, ".local", "bin")
 	for _, d := range []string{wadsDir, binDir} {

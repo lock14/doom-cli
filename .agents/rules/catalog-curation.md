@@ -12,12 +12,14 @@ Follow these rules when adding, modifying, linting, extracting, or launching cur
 
 ## Engine selection and compatibility levels
 
-*   **DSDA-Doom default**: Assign `dsda-doom` to Doom presets where demo accuracy, authentic physics, and 256-color
-    software palettes matter. This covers vanilla (`2` to `4`), limit-removing (`2` and `3`), Boom (`9`), MBF (`11`),
-    and MBF21 or ID24 (`21`) releases. Representative presets include *Alien Vendetta*, *Ancient Aliens*,
-    *AUGER;ZENITH*, *BTSX*, and *Eviternity II*. It also covers *Going Down Turbo*, *Legacy of Rust*, *Overboard*, and
-    *Sigil*. Challenge mapsets such as *Sunder*, *Sunlust*, and *Valiant* use it too. OTEX is a standard-resolution,
-    8-bit paletted texture pack and runs natively in DSDA-Doom.
+*   **DSDA-Doom default**:
+    *   Assign `dsda-doom` to Doom presets where demo accuracy, authentic physics, and 256-color software palettes
+        matter. This covers vanilla (`2` to `4`), limit-removing (`2` and `3`), Boom (`9`), MBF (`11`), and MBF21 or
+        ID24 (`21`) releases.
+    *   Representative presets include *Alien Vendetta*, *Ancient Aliens*, *AUGER;ZENITH*, *BTSX*, and *Eviternity II*.
+        It also covers *Going Down Turbo*, *Legacy of Rust*, *Overboard*, and *Sigil*. Challenge mapsets such as
+        *Sunder*, *Sunlust*, and *Valiant* use it too.
+    *   OTEX is a standard-resolution, 8-bit paletted texture pack and runs natively in DSDA-Doom.
 *   **UZDoom exceptions**: Reserve `uzdoom` for mapsets requiring ZScript or UDMF scripting (*MyHouse.pk3*) and Raven
     Software or Rogue Entertainment games (*Heretic*, *Hexen*, *Strife*). Also use `uzdoom` for pre-`UMAPINFO` mapsets
     relying on `ZMAPINFO` and `ACS` for episode menus, episode pistol starts, and weather effects (*Eviternity*, which
@@ -53,14 +55,16 @@ Follow these rules when adding, modifying, linting, extracting, or launching cur
     via `catalog.InferGameFromIWAD` so Doom presets omit `"game"` (preserving single-file `cp` promotion from
     `<ConfigDir>/catalog.d/`). Curated non-Doom presets (`HERETIC.WAD`, `HEXEN.WAD`, `STRIFE1.WAD`) must explicitly
     declare `"game"` (`"heretic"`, `"hexen"`, or `"strife"`), validated by `LintCatalog`.
-*   **Curated edition policy and taxonomy metadata**: Every `LayerCurated` preset in `catalog/preset.<id>.json` must
-    declare `author`, `release-date`, `category`, and a unique positive `sort` integer spaced by 10. It must also
-    declare `genre`, `difficulty`, `quality`, and `links` (with `PrimaryURL()` rendered as a clickable title in
-    [docs/reference.md](../../docs/reference.md)). When an author releases a sanctioned compatibility update or
-    rebalanced edition, curate the definitive release instead of keeping broken older mirrors. Examples include *Going
-    Down Turbo* (`gdturbo.wad`, `mouldy`'s 2024 remaster of *Going Down*) and `Veddge`'s April 2025 update of
-    *MyHouse.pk3* for GZDoom 4.14 and UZDoom. Route legacy shorthand queries (`doom gd`, `doom going-down`) to the
-    canonical preset via `NormalizePresetQuery`.
+*   **Curated edition policy and taxonomy metadata**:
+    *   Every `LayerCurated` preset in `catalog/preset.<id>.json` must declare `author`, `release-date`, `category`,
+        and a unique positive `sort` integer spaced by 10.
+    *   Each curated preset must also declare `genre`, `difficulty`, `quality`, and `links` (with `PrimaryURL()`
+        rendered as a clickable title in [docs/reference.md](../../docs/reference.md)).
+    *   When an author releases a sanctioned compatibility update or rebalanced edition, curate the definitive release
+        instead of keeping broken older mirrors (such as *Going Down Turbo* via `gdturbo.wad` and `Veddge`'s April 2025
+        update of *MyHouse.pk3*).
+    *   Route legacy shorthand queries (`doom gd`, `doom going-down`) to the canonical preset via
+        `NormalizePresetQuery`.
 
 ## Filenames, aliases, load ordering, and soundtrack hygiene
 
@@ -70,14 +74,16 @@ Follow these rules when adding, modifying, linting, extracting, or launching cur
     rerelease stems (`sigil.wad`, `sigil2.wad`, `sigil_ii.wad`, `sunder.wad`). Never add case, space, dash, or
     underscore variants that `catalog.NormalizeFilename` already resolves. Both `catalog.DirIndex` and
     `steam.DefaultTargetPatterns()` derive lookup tables directly from `files[].aliases`.
-*   **DeHackEd extraction, load ordering, and README normalization**: Order `.deh` and `.bex` patches after map `.wad`
-    files (`runner.go` splits `.deh` and `.bex` into `-deh` on Boom ports while preserving relative order). When a
-    preset declares both a `.wad` and `.deh` file and its direct `.wad` embeds a `DEHACKED` lump (such as
-    `DoomZero.wad`), `wad.Downloader` extracts the lump atomically via `internal/wadfmt`. During `.zip` extraction,
-    `orderReadmeCandidates` ranks companion `.txt` manuals by stem, alias, and preset name (skipping `license.txt`) and
-    renames generic `readme.txt` fallbacks to `<primaryWadStem>.txt` so manuals never collide in `wads-dir`.
-    `DirIndex.ResolveReadme` matches versioned suffixes via `IsReadmeSuffix` without matching sequel numbers (`2`) or
-    borrowing base IWAD `.txt` files for PWAD presets.
+*   **DeHackEd extraction, load ordering, and README normalization**:
+    *   Order `.deh` and `.bex` patches after map `.wad` files (`runner.go` splits `.deh` and `.bex` into `-deh` on
+        Boom ports while preserving relative order).
+    *   When a preset declares both a `.wad` and `.deh` file and its direct `.wad` embeds a `DEHACKED` lump (such as
+        `DoomZero.wad`), `wad.Downloader` extracts the lump atomically via `internal/wadfmt`.
+    *   During `.zip` extraction, `orderReadmeCandidates` ranks companion `.txt` manuals by stem, alias, and preset
+        name (skipping `license.txt`) and renames generic `readme.txt` fallbacks to `<primaryWadStem>.txt` so manuals
+        never collide in `wads-dir`.
+    *   `DirIndex.ResolveReadme` matches versioned suffixes via `IsReadmeSuffix` without matching sequel numbers (`2`)
+        or borrowing base IWAD `.txt` files for PWAD presets.
 *   **Soundtrack and subset WAD hygiene**:
     *   **Default-on soundtrack**: Attach `{"name": "idkfa 2024.wad", "optional": true}` to presets relying on stock
         Doom or Doom II `D_*` MIDI slots without custom music. This covers official releases (`doom`, `doom-ii`,

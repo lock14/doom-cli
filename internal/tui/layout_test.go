@@ -87,7 +87,8 @@ func TestModel_View_Layouts(t *testing.T) {
 				}
 			}
 
-			// Verify that every line in view fits within the terminal width and has proper borders
+			// Verify that every line in view fits within the terminal width and
+			// has proper borders
 			rawLines := strings.Split(view, "\n")
 			if len(rawLines) > tt.height {
 				t.Errorf("raw view line count %d exceeds terminal height %d", len(rawLines), tt.height)

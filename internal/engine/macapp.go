@@ -161,7 +161,8 @@ func (ins *Installer) extractZipMacAppBundle(
 	var symlinks []*zip.File
 	var symlinkRels []string
 
-	// Pass 1: extract regular files inside os.Root before creating any symlinks.
+	// Pass 1: extract regular files inside os.Root before creating any
+	// symlinks.
 	for _, zf := range zr.File {
 		slashName := zipEntrySlashName(zf)
 		if !strings.HasPrefix(slashName, appPrefix) {

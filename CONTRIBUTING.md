@@ -22,7 +22,7 @@ All contributions must respect the core repository invariants:
 *   **Destructive safety and backup policy**:
     *   **Atomic writes and bounded backups**: Every CLI and TUI configuration or catalog write creates a
         non-clobbering timestamped backup (`.bak.<timestamp>`, keeping at most `MaxBackupsPerFile = 3` per file) before
-        overwriting an existing user file. Orphaned backups are removed via `fsutil.RemoveBackups` on entity deletion,
+        overwriting an existing user file. `fsutil.RemoveBackups` cleans up orphaned backups on entity deletion,
         uninstall, in-TUI `Ctrl+R` resets, and `doom engines cfg sync`.
     *   **Post-validation rename**: `fsutil.WriteFileAtomic`, `fsutil.WriteReaderAtomic`, `fsutil.CopyFileAtomic`, and
         `fsutil.DownloadVerified` share `writeReaderTempAndRename`. It streams to a same-directory `.doom-tmp-*` file,
@@ -31,14 +31,14 @@ All contributions must respect the core repository invariants:
     *   **Safe preset uninstallation**: `doom wads uninstall` (`wad.UninstallPreset`) removes only preset-exclusive
         files (PWAD, PK3, DeHackEd, companion `.txt`, and `.bak.*`) inside primary `wads-dir`. It protects base IWADs,
         shared files (`idkfa 2024.wad` and `VOICES.WAD`), escaping symlinks, and secondary read-only `wads-dirs`.
-*   **Verified HTTP downloads and archive security**: All outbound HTTP downloads (`engine.Installer`,
-    `wad.Downloader`, and `wad.InstallSoundFontContext`) must use `fsutil.DownloadVerified` or
-    `fsutil.DownloadVerifiedContext` and `fsutil.UserAgent` (`"doom-cli/2.0"`), enforcing bounded stream sizes and
-    rejecting `https://` to `http://` redirect downgrades. Every curated preset source in `catalog/preset.<id>.json`
-    must include a verified 64-character hex `sha256` digest, and `DefaultSoundFontURL` is pinned to an immutable commit
-    with `DefaultSoundFontSHA256`. All archive extractions (`archive/zip`), direct downloads, and relative sub-path
-    resolutions must sanitize entry paths via `fsutil.CleanRel` and `fsutil.SafeJoin` and verify containment before any
-    filesystem write.
+*   **Verified HTTP downloads and archive security**:
+    *   All outbound HTTP downloads (`engine.Installer`, `wad.Downloader`, and `wad.InstallSoundFontContext`) must use
+        `fsutil.DownloadVerified` or `fsutil.DownloadVerifiedContext` and `fsutil.UserAgent` (`"doom-cli/2.0"`),
+        enforcing bounded stream sizes and rejecting `https://` to `http://` redirect downgrades.
+    *   Every curated preset source in `catalog/preset.<id>.json` must include a verified 64-character hex `sha256`
+        digest, and `DefaultSoundFontURL` pins an immutable commit paired with `DefaultSoundFontSHA256`.
+    *   All archive extractions (`archive/zip`), direct downloads, and relative sub-path resolutions must sanitize entry
+        paths via `fsutil.CleanRel` and `fsutil.SafeJoin` and verify containment before any filesystem write.
 *   **Two-tier settings precedence and disk-as-state separation**:
     *   **Settings hierarchy**: CLI settings (`theme`, `nerd-fonts`, `wads-dir`, `wads-dirs`, `bin-dir`, and
         `soundfonts-dir`) resolve strictly as `config.json` over platform defaults. `DOOM_CONFIG_DIR` is the sole app
@@ -66,8 +66,8 @@ All contributions must respect the core repository invariants:
     *   **Lookup safety and soundtrack hygiene**: Read and launch commands (`doom <wad>`, `wads show`, `wads fetch`)
         use 4-tier `Catalog.Find`. Mutating or destructive commands (`set`, `reset`, `remove`, `uninstall`) must use
         `Catalog.FindExact` or `FindEngine` without substring guessing. Enable `idkfa 2024.wad` by default only on
-        stock-MIDI presets, mark it `"disabled": true` when custom music is supplied, and omit it from bespoke-score
-        megawads like `legacy-of-rust`.
+        stock-MIDI presets, mark it `"disabled": true` when a preset supplies custom music, and omit it from
+        bespoke-score megawads like `legacy-of-rust`.
     *   **Curated edition policy and taxonomy metadata**: Every curated preset must declare `genre`, `difficulty`,
         `quality`, and `links`. `PrimaryURL()` renders as a clickable `docs/reference.md` title link, while taxonomy
         fields surface in `doom wads list`, `doom wads show`, and the TUI browser and preview pane. When a mapset has an
@@ -269,7 +269,7 @@ Because user entities in `<ConfigDir>/catalog.d/preset.<id>.json` share the exac
      ```
      Then populate metadata fields (`author`, `release-date`, `category`, and `links`). Also set `genre`, `difficulty`,
      `quality`, and a unique positive `sort` integer spaced by 10.
-   - **IWAD separation and optional game metadata**: Do not include the base game IWAD in `files`. Omit `"game"` on
+   - **IWAD separation and optional game metadata**: Omit the base game IWAD from `files`. Omit `"game"` on
      Doom-family presets (inferred automatically from `iwad` as `"doom"`), and set `"game"` explicitly (`"heretic"`,
      `"hexen"`, `"strife"`) on non-Doom id Tech 1 presets.
    - **Canonical archive filenames and aliases**: `files[].name` must match the exact filename inside the upstream
@@ -328,7 +328,7 @@ after testing in-game settings on a local machine, use the hidden maintainer com
    ```bash
    go run ./cmd/doom engines cfg sync
    ```
-3. Verify no personal paths were introduced:
+3. Verify the change introduces zero personal paths:
    ```bash
    go run ./cmd/doom wads lint
    ```
@@ -360,7 +360,7 @@ The repository includes a `Makefile` for developer verification and local builds
 | `make lint` | `go vet && revive` | Performs static analysis via `go vet` and Revive |
 | `make docs-lint` | `doom wads lint` and `tw-lint` | Runs catalog and doc lint plus optional `tw-lint docs .` using `.tw-lint.yaml` |
 | `make format` | `gofmt -s -w .` | Simplifies and formats all Go source files |
-| `make format-check` | `gofmt -s -l .` | Verifies Go source files are formatted without modifying files |
+| `make format-check` | `gofmt -s -l .` | Verifies Go source formatting without modifying files |
 | `make tidy` | `go mod verify && go mod download` | Verifies module checksums and downloads Go dependencies |
 | `make tidy-check` | `go mod verify && go mod tidy && git diff` | Verifies `go.mod` and `go.sum` are tidy with zero diff |
 | `make check` | Full test and lint pipeline | Runs formatting, tidy, linters, tests, path audit, and optional `tw-lint` |
@@ -370,15 +370,17 @@ The repository includes a `Makefile` for developer verification and local builds
 ## Go code style and quality standards
 
 *   **Formatting**: Always format code using `gofmt -s -w .` (simplifying slice and composite literal syntax).
-*   **Maximum line length (120 columns)**: Enforce a strict 120-character maximum line length limit across the
-    repository via `.editorconfig` and Revive's `line-length-limit` rule in `revive.toml`. Long strings, command
-    invocations, and error messages must be wrapped cleanly.
+*   **Maximum line length (120 columns for code, 80 for comments)**: Enforce a strict 120-character line limit on Go
+    code via `.editorconfig` and Revive's `line-length-limit` rule in `revive.toml`, wrapping long strings, command
+    invocations, and error messages cleanly. Wrap Go doc and implementation comments at 80 columns so they render
+    cleanly in `go doc` and side-by-side pull request diffs.
 *   **Receiver naming**: Use short (1 to 2 letters), mnemonic receiver names consistently across methods on a type.
     Never use `this` or `self`.
 *   **Avoid identifier shadowing**: Never shadow Go built-in identifiers (such as `min`, `max`, `len`, `cap`, or
     `new`). Use descriptive identifiers such as `maxVal`, `count`, or `limit`.
-*   **Documentation comments**: All exported packages, types, interfaces, constants, and functions must have
-    comprehensive Go doc comments starting with the symbol name and adhering to standard Go and `revive` conventions.
+*   **Documentation comments**: Start all exported package, type, interface, constant, and function doc comments with
+    the symbol name in complete sentences, stating contracts and error behavior while explaining "why" in inline
+    comments.
 *   **Package boundaries and file-size discipline**: Keep player-facing runtime packages strictly separated from
     maintainer-only `internal/repolint`, use singular domain package names (`portcfg`, `wadfmt`, `fsutil`), and share
     binary WAD lump primitives via `internal/wadfmt`. Split `.go` and `*_test.go` files before they exceed roughly

@@ -11,7 +11,8 @@ import (
 	"strings"
 )
 
-// MaxLumps caps the number of directory entries accepted when parsing a WAD header.
+// MaxLumps caps the number of directory entries accepted when parsing a WAD
+// header.
 const MaxLumps = 65536
 
 // Header describes the 12-byte IWAD or PWAD file header.
@@ -34,15 +35,17 @@ type Lump struct {
 	Data []byte
 }
 
-// SectionPayload binds a single streamed payload reader to one or more 8-character
-// lump names that share the same byte offset and size in a synthesized PWAD.
+// SectionPayload binds a single streamed payload reader to one or more
+// 8-character lump names that share the same byte offset and size in a
+// synthesized PWAD.
 type SectionPayload struct {
 	Reader io.Reader
 	Size   uint32
 	Names  []string
 }
 
-// ReadDirectory validates the 12-byte WAD header and parses all 16-byte directory entries.
+// ReadDirectory validates the 12-byte WAD header and parses all 16-byte
+// directory entries.
 func ReadDirectory(r io.ReaderAt, dataLen int64) (Header, []DirEntry, error) {
 	if r == nil || dataLen < 12 {
 		return Header{}, nil, errors.New("file too small to be a WAD")
@@ -88,8 +91,9 @@ func ReadDirectory(r io.ReaderAt, dataLen int64) (Header, []DirEntry, error) {
 	}, entries, nil
 }
 
-// ExtractLump extracts the raw payload of the first non-empty lump matching lumpName
-// (case-insensitive, up to maxBytes) from an io.ReaderAt without reading the whole WAD.
+// ExtractLump extracts the raw payload of the first non-empty lump matching
+// lumpName (case-insensitive, up to maxBytes) from an io.ReaderAt without
+// reading the whole WAD.
 func ExtractLump(r io.ReaderAt, dataLen int64, lumpName string, maxBytes int64) ([]byte, bool) {
 	_, entries, err := ReadDirectory(r, dataLen)
 	if err != nil {
@@ -115,9 +119,10 @@ func ExtractLump(r io.ReaderAt, dataLen int64, lumpName string, maxBytes int64) 
 	return nil, false
 }
 
-// NewStreamingPWADReader constructs a streaming io.Reader producing a valid PWAD
-// from ordered payload sections without buffering lump payloads in memory.
-// Multiple lump names in a single SectionPayload share the same offset and size.
+// NewStreamingPWADReader constructs a streaming io.Reader producing a valid
+// PWAD from ordered payload sections without buffering lump payloads in memory.
+// Multiple lump names in a single SectionPayload share the same offset and
+// size.
 func NewStreamingPWADReader(payloads []SectionPayload) (io.Reader, int, error) {
 	if len(payloads) == 0 {
 		return nil, 0, errors.New("no lumps provided for PWAD")
@@ -131,7 +136,8 @@ func NewStreamingPWADReader(payloads []SectionPayload) (io.Reader, int, error) {
 
 	var dirEntries []rawDirEntry
 	readers := make([]io.Reader, 0, len(payloads)+2)
-	// Placeholder slot 0 for header once directory offset and entry count are known.
+	// Placeholder slot 0 for header once directory offset and entry count are
+	// known.
 	readers = append(readers, nil)
 
 	curOffset := int64(12)

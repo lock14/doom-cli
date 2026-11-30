@@ -144,7 +144,8 @@ func TestMergeUserDir_IdempotentOnAlreadyMergedCatalog(t *testing.T) {
 		t.Errorf("expected idempotent eng.DefaultArgs=[-complevel 21], got %v", eng.DefaultArgs)
 	}
 
-	// Resetting overrides and calling MergeUserDir(alreadyMerged, userDir) must restore curated defaults
+	// Resetting overrides and calling MergeUserDir(alreadyMerged, userDir) must
+	// restore curated defaults
 	if _, _, err := ResetPresetOverride(userDir, reMerged, "doom-ii"); err != nil {
 		t.Fatalf("ResetPresetOverride: %v", err)
 	}
@@ -169,7 +170,8 @@ func TestMergeUserDir_IdempotentOnAlreadyMergedCatalog(t *testing.T) {
 			engReset.DefaultArgs, engReset.Overridden)
 	}
 
-	// Single-file catalog path must be rejected on store writes with a clear error
+	// Single-file catalog path must be rejected on store writes with a clear
+	// error
 	singleFile := filepath.Join(userDir, "custom.json")
 	if err := os.WriteFile(singleFile, []byte(`{}`), 0o644); err != nil {
 		t.Fatal(err)
@@ -312,7 +314,8 @@ func TestCuratedNewPresetsTaxonomyAndPrimaryURL(t *testing.T) {
 		t.Errorf("override taxonomy fields not applied: %+v", base)
 	}
 
-	// Verify MyHouse.pk3 points to Veddge's April 2025 UZDoom-compatible sources rather than the 2023 build.
+	// Verify MyHouse.pk3 points to Veddge's April 2025 UZDoom-compatible
+	// sources rather than the 2023 build.
 	mh, err := cat.FindExact("my house")
 	if err != nil {
 		t.Fatalf("cat.FindExact(\"my house\") failed: %v", err)

@@ -23,7 +23,8 @@ var (
 	protonAppIDs   = []string{"2280", "3286930"}
 )
 
-// ParseVDFPaths parses folder path values from a VDF reader without checking filesystem existence.
+// ParseVDFPaths parses folder path values from a VDF reader without checking
+// filesystem existence.
 func ParseVDFPaths(r io.Reader) []string {
 	var paths []string
 	scanner := bufio.NewScanner(r)
@@ -39,7 +40,8 @@ func ParseVDFPaths(r io.Reader) []string {
 	return paths
 }
 
-// ParseLibraryFolders extracts secondary library folder paths from Steam's libraryfolders.vdf.
+// ParseLibraryFolders extracts secondary library folder paths from Steam's
+// libraryfolders.vdf.
 func ParseLibraryFolders(vdfPath string) []string {
 	f, err := os.Open(vdfPath)
 	if err != nil {
@@ -309,9 +311,10 @@ func resolveSteamCommonDirs(steamRoots []string) []string {
 	return normalizeExistingDirs(resolved)
 }
 
-// ExpandSearchRoots normalizes explicit search roots, expands any Steam libraryfolders.vdf
-// references, narrows Steam library roots to their steamapps/common directory when present,
-// and prunes nested child directories already covered by a parent root.
+// ExpandSearchRoots normalizes explicit search roots, expands any Steam
+// libraryfolders.vdf references, narrows Steam library roots to their
+// steamapps/common directory when present, and prunes nested child directories
+// already covered by a parent root.
 func ExpandSearchRoots(roots []string) []string {
 	var candidates []string
 	for _, r := range normalizeExistingDirs(roots) {
@@ -333,9 +336,10 @@ func ExpandSearchRoots(roots []string) []string {
 	return pruneNestedDirs(normalizeExistingDirs(candidates))
 }
 
-// GetSearchRoots returns platform-specific potential game directory roots, narrowing
-// Steam installations and secondary VDF libraries to their steamapps/common directories
-// and pruning nested child directories already covered by a parent root.
+// GetSearchRoots returns platform-specific potential game directory roots,
+// narrowing Steam installations and secondary VDF libraries to their
+// steamapps/common directories and pruning nested child directories already
+// covered by a parent root.
 func GetSearchRoots() []string {
 	home, _ := os.UserHomeDir()
 	var regFn func(args ...string) []string

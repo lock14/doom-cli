@@ -1,4 +1,5 @@
-// Package tui provides terminal styling, theming, and interactive launcher views.
+// Package tui provides terminal styling, theming, and interactive launcher
+// views.
 package tui
 
 import (
@@ -7,7 +8,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// ClassicTheme is the standard semantic ANSI-16 theme tailored for classic Doom.
+// ClassicTheme is the standard semantic ANSI-16 theme tailored for classic
+// Doom.
 var ClassicTheme = Theme{
 	Name:           "classic",
 	Description:    "Classic Doom Semantic ANSI (Adaptive)",
@@ -63,7 +65,8 @@ var BloodTheme = Theme{
 	Muted:          lipgloss.Color("#9E7B7E"),
 }
 
-// ToxicTheme is a radioactive Nukage Green and Hazard Amber theme inspired by Phobos techbases.
+// ToxicTheme is a radioactive Nukage Green and Hazard Amber theme inspired by
+// Phobos techbases.
 var ToxicTheme = Theme{
 	Name:           "toxic",
 	Description:    "Radioactive Nukage Green and Hazard Amber",
@@ -91,7 +94,8 @@ var ToxicTheme = Theme{
 	Muted:          lipgloss.Color("#6B9080"),
 }
 
-// InfernoTheme is a volcanic molten magma and charred basalt theme inspired by Episode 3 and Plutonia.
+// InfernoTheme is a volcanic molten magma and charred basalt theme inspired by
+// Episode 3 and Plutonia.
 var InfernoTheme = Theme{
 	Name:           "inferno",
 	Description:    "Volcanic Molten Magma and Charred Basalt",
@@ -119,7 +123,8 @@ var InfernoTheme = Theme{
 	Muted:          lipgloss.Color("#A8725E"),
 }
 
-// FrostTheme is a soothing glacial ice and midnight navy theme inspired by Cocytus and Nordic palettes.
+// FrostTheme is a soothing glacial ice and midnight navy theme inspired by
+// Cocytus and Nordic palettes.
 var FrostTheme = Theme{
 	Name:           "frost",
 	Description:    "Glacial Cyan and Midnight Polar Navy",
@@ -147,7 +152,8 @@ var FrostTheme = Theme{
 	Muted:          lipgloss.Color("#7589A3"),
 }
 
-// PlasmaTheme is an electric cyan and neon magenta theme inspired by Plasma Rifle coils.
+// PlasmaTheme is an electric cyan and neon magenta theme inspired by Plasma
+// Rifle coils.
 var PlasmaTheme = Theme{
 	Name:           "plasma",
 	Description:    "Plasma Rifle Coils and Electric Neon",
@@ -175,7 +181,8 @@ var PlasmaTheme = Theme{
 	Muted:          lipgloss.Color("#8882A3"),
 }
 
-// HereticTheme is a dark fantasy amethyst and emerald theme inspired by Raven Software titles.
+// HereticTheme is a dark fantasy amethyst and emerald theme inspired by Raven
+// Software titles.
 var HereticTheme = Theme{
 	Name:           "heretic",
 	Description:    "Raven Dark Fantasy Amethyst and Emerald",
@@ -203,7 +210,8 @@ var HereticTheme = Theme{
 	Muted:          lipgloss.Color("#7888B8"),
 }
 
-// AmberTheme is a warm monochrome amber CRT theme inspired by vintage DEC VT220 monitors.
+// AmberTheme is a warm monochrome amber CRT theme inspired by vintage DEC VT220
+// monitors.
 var AmberTheme = Theme{
 	Name:           "amber",
 	Description:    "Vintage Warm Amber Phosphor CRT",
@@ -231,7 +239,8 @@ var AmberTheme = Theme{
 	Muted:          lipgloss.Color("#A67300"),
 }
 
-// SigilTheme is an occult velvet maroon and pentagram red theme inspired by Romero's Sigil episodes.
+// SigilTheme is an occult velvet maroon and pentagram red theme inspired by
+// Romero's Sigil episodes.
 var SigilTheme = Theme{
 	Name:           "sigil",
 	Description:    "Romero Occult Velvet Maroon and Pentagram Red",
@@ -307,7 +316,8 @@ func GetBuiltinTheme(name string) (Theme, bool) {
 	return t, ok
 }
 
-// ListBuiltinThemes returns an ordered list of all 10 canonical built-in themes.
+// ListBuiltinThemes returns an ordered list of all 10 canonical built-in
+// themes.
 func ListBuiltinThemes() []Theme {
 	order := []string{
 		"classic", "blood", "toxic", "inferno", "frost",

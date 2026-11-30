@@ -240,7 +240,8 @@ func TestRenderBrandPill_NerdFonts(t *testing.T) {
 
 func TestMonochromeThemeContrast(t *testing.T) {
 	origProfile := lipgloss.ColorProfile()
-	// 2 corresponds to termenv.ANSI (16-color profile) so SGR sequences are emitted.
+	// 2 corresponds to termenv.ANSI (16-color profile) so SGR sequences are
+	// emitted.
 	lipgloss.SetColorProfile(2)
 	defer lipgloss.SetColorProfile(origProfile)
 
@@ -255,7 +256,8 @@ func TestMonochromeThemeContrast(t *testing.T) {
 		t.Errorf("expected BrandBg and StatsBg to differ in MonochromeTheme for visual contrast")
 	}
 
-	// Verify StatusMissing uses base-16 code 7 and reverse video for high prominence
+	// Verify StatusMissing uses base-16 code 7 and reverse video for high
+	// prominence
 	if fmt.Sprint(MonochromeTheme.StatusMissing) != "7" {
 		t.Errorf("expected MonochromeTheme.StatusMissing to be '7', got %v", MonochromeTheme.StatusMissing)
 	}
