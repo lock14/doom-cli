@@ -101,22 +101,43 @@ func repoRootDir(t *testing.T) string {
 	return filepath.Join("..", "..")
 }
 
-func TestReadmeAndLLMsCLIParity(t *testing.T) {
+func readUserGuidesProse(t *testing.T, rootDir string) string {
+	t.Helper()
+	guideFiles := []string{
+		"README.md",
+		filepath.Join("docs", "launcher-guide.md"),
+		filepath.Join("docs", "customization.md"),
+	}
+	var combined strings.Builder
+	for _, rel := range guideFiles {
+		raw, err := os.ReadFile(filepath.Join(rootDir, rel))
+		if err != nil {
+			t.Fatalf("reading %s: %v", rel, err)
+		}
+		prose, _ := splitMarkdownProseAndTables(string(raw))
+		combined.WriteString(prose)
+		combined.WriteByte('\n')
+	}
+	return combined.String()
+}
+
+func TestUserDocsAndLLMsCLIParity(t *testing.T) {
 	t.Parallel()
 
 	rootDir := repoRootDir(t)
-	readmeRaw, err := os.ReadFile(filepath.Join(rootDir, "README.md"))
+	guidesProse := readUserGuidesProse(t, rootDir)
+
+	refRaw, err := os.ReadFile(filepath.Join(rootDir, "docs", "reference.md"))
 	if err != nil {
-		t.Fatalf("reading README.md: %v", err)
+		t.Fatalf("reading docs/reference.md: %v", err)
 	}
 	llmsRaw, err := os.ReadFile(filepath.Join(rootDir, "llms.txt"))
 	if err != nil {
 		t.Fatalf("reading llms.txt: %v", err)
 	}
 
-	readmeText := string(readmeRaw)
+	_, refTables := splitMarkdownProseAndTables(string(refRaw))
 	llmsText := string(llmsRaw)
-	readmeProse, readmeTables := splitMarkdownProseAndTables(readmeText)
 
 	rootCmd := newRootCmd()
 	rootCmd.InitDefaultCompletionCmd()
@@ -135,8 +156,8 @@ func TestReadmeAndLLMsCLIParity(t *testing.T) {
 
 		cmdPath := cmd.CommandPath()
 		checkedCmds++
-		if !containsCommandRef(readmeTables, cmdPath) {
-			t.Errorf("public command %q is missing from README.md reference tables", cmdPath)
+		if !containsCommandRef(refTables, cmdPath) {
+			t.Errorf("public command %q is missing from docs/reference.md tables", cmdPath)
 		}
 		if !containsCommandRef(llmsText, cmdPath) {
 			t.Errorf("public command %q is missing from llms.txt", cmdPath)
@@ -148,23 +169,23 @@ func TestReadmeAndLLMsCLIParity(t *testing.T) {
 			}
 			checkedFlags++
 			longFlag := "--" + f.Name
-			if !containsFlagToken(readmeProse, longFlag) {
-				t.Errorf("public flag %s (on %q) is missing from README.md prose", longFlag, cmdPath)
+			if !containsFlagToken(guidesProse, longFlag) {
+				t.Errorf("public flag %s (on %q) is missing from user guide prose", longFlag, cmdPath)
 			}
-			if !containsFlagToken(readmeTables, longFlag) {
-				t.Errorf("public flag %s (on %q) is missing from README.md reference tables", longFlag, cmdPath)
+			if !containsFlagToken(refTables, longFlag) {
+				t.Errorf("public flag %s (on %q) is missing from docs/reference.md tables", longFlag, cmdPath)
 			}
 			if !containsFlagToken(llmsText, longFlag) {
 				t.Errorf("public flag %s (on %q) is missing from llms.txt", longFlag, cmdPath)
 			}
 			if f.Shorthand != "" {
 				shortFlag := "-" + f.Shorthand
-				if !containsFlagToken(readmeProse, shortFlag) {
-					t.Errorf("public shorthand flag %s (on %q) is missing from README.md prose", shortFlag, cmdPath)
+				if !containsFlagToken(guidesProse, shortFlag) {
+					t.Errorf("public shorthand flag %s (on %q) is missing from user guide prose", shortFlag, cmdPath)
 				}
-				if !containsFlagToken(readmeTables, shortFlag) {
+				if !containsFlagToken(refTables, shortFlag) {
 					t.Errorf(
-						"public shorthand flag %s (on %q) is missing from README.md reference tables",
+						"public shorthand flag %s (on %q) is missing from docs/reference.md tables",
 						shortFlag,
 						cmdPath,
 					)
@@ -184,14 +205,18 @@ func TestReadmeAndLLMsCLIParity(t *testing.T) {
 	}
 }
 
-func TestReadmeExcludesHiddenMaintainerCommands(t *testing.T) {
+func TestUserDocsExcludeHiddenMaintainerCommands(t *testing.T) {
 	t.Parallel()
 
-	readmeRaw, err := os.ReadFile(filepath.Join(repoRootDir(t), "README.md"))
-	if err != nil {
-		t.Fatalf("reading README.md: %v", err)
+	rootDir := repoRootDir(t)
+	userDocs := []string{"README.md"}
+	if matches, err := filepath.Glob(filepath.Join(rootDir, "docs", "*.md")); err == nil {
+		for _, m := range matches {
+			if rel, relErr := filepath.Rel(rootDir, m); relErr == nil {
+				userDocs = append(userDocs, filepath.ToSlash(rel))
+			}
+		}
 	}
-	readmeText := string(readmeRaw)
 
 	rootCmd := newRootCmd()
 	hiddenCount := 0
@@ -201,8 +226,14 @@ func TestReadmeExcludesHiddenMaintainerCommands(t *testing.T) {
 		}
 		hiddenCount++
 		cmdPath := cmd.CommandPath()
-		if strings.Contains(readmeText, cmdPath) {
-			t.Errorf("hidden maintainer command %q must not appear in player-only README.md", cmdPath)
+		for _, relDoc := range userDocs {
+			raw, err := os.ReadFile(filepath.Join(rootDir, filepath.FromSlash(relDoc)))
+			if err != nil {
+				t.Fatalf("reading %s: %v", relDoc, err)
+			}
+			if strings.Contains(string(raw), cmdPath) {
+				t.Errorf("hidden maintainer command %q must not appear in player-only %s", cmdPath, relDoc)
+			}
 		}
 	})
 
@@ -211,13 +242,15 @@ func TestReadmeExcludesHiddenMaintainerCommands(t *testing.T) {
 	}
 }
 
-func TestReadmeConfigKeysAndThemesParity(t *testing.T) {
+func TestUserDocsConfigKeysAndThemesParity(t *testing.T) {
 	t.Parallel()
 
 	rootDir := repoRootDir(t)
-	readmeRaw, err := os.ReadFile(filepath.Join(rootDir, "README.md"))
+	guidesProse := readUserGuidesProse(t, rootDir)
+
+	refRaw, err := os.ReadFile(filepath.Join(rootDir, "docs", "reference.md"))
 	if err != nil {
-		t.Fatalf("reading README.md: %v", err)
+		t.Fatalf("reading docs/reference.md: %v", err)
 	}
 	llmsRaw, err := os.ReadFile(filepath.Join(rootDir, "llms.txt"))
 	if err != nil {
@@ -228,7 +261,7 @@ func TestReadmeConfigKeysAndThemesParity(t *testing.T) {
 		t.Fatalf("reading .agents/rules/monospace-tui.md: %v", err)
 	}
 
-	readmeProse, readmeTables := splitMarkdownProseAndTables(string(readmeRaw))
+	_, refTables := splitMarkdownProseAndTables(string(refRaw))
 	llmsText := string(llmsRaw)
 	tuiRulesText := string(tuiRulesRaw)
 
@@ -245,11 +278,11 @@ func TestReadmeConfigKeysAndThemesParity(t *testing.T) {
 		}
 		keyCount++
 		backticked := "`" + key + "`"
-		if !strings.Contains(readmeProse, backticked) {
-			t.Errorf("config.json key %s is missing from README.md prose", backticked)
+		if !strings.Contains(guidesProse, backticked) {
+			t.Errorf("config.json key %s is missing from user guide prose", backticked)
 		}
-		if !strings.Contains(readmeTables, backticked) {
-			t.Errorf("config.json key %s is missing from README.md reference tables", backticked)
+		if !strings.Contains(refTables, backticked) {
+			t.Errorf("config.json key %s is missing from docs/reference.md tables", backticked)
 		}
 		if !strings.Contains(llmsText, backticked) {
 			t.Errorf("config.json key %s is missing from llms.txt", backticked)
@@ -265,8 +298,8 @@ func TestReadmeConfigKeysAndThemesParity(t *testing.T) {
 	}
 	for _, th := range themes {
 		backticked := "`" + th.Name + "`"
-		if !strings.Contains(readmeTables, backticked) {
-			t.Errorf("built-in theme %s is missing from README.md built-in themes table", backticked)
+		if !strings.Contains(refTables, backticked) {
+			t.Errorf("built-in theme %s is missing from docs/reference.md built-in themes table", backticked)
 		}
 		if !strings.Contains(tuiRulesText, backticked) {
 			t.Errorf("built-in theme %s is missing from .agents/rules/monospace-tui.md", backticked)

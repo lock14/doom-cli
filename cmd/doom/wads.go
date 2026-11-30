@@ -187,7 +187,7 @@ func newWadsCmd() *cobra.Command {
 		&fetchFrom,
 		"from",
 		nil,
-		"Custom game or Steam/GOG directories to scan for commercial IWADs",
+		"Custom game, Steam, or GOG directories to scan for commercial IWADs",
 	)
 	fetchCmd.Flags().StringSliceVar(
 		&fetchGames,
@@ -271,7 +271,7 @@ func newWadsCmd() *cobra.Command {
 		&scanFrom,
 		"from",
 		nil,
-		"Custom game or Steam/GOG directories to scan instead of default locations",
+		"Custom game, Steam, or GOG directories to scan instead of default locations",
 	)
 	scanCmd.Flags().StringSliceVar(
 		&scanGames,
@@ -529,7 +529,7 @@ func newWadsCmd() *cobra.Command {
 
 	lintCmd := &cobra.Command{
 		Use:   "lint [root]",
-		Short: "Validate curated and user catalog entities, schema invariants, and README parity",
+		Short: "Validate curated and user catalog entities, schema invariants, and documentation parity",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			root := ""
@@ -557,7 +557,7 @@ func newWadsCmd() *cobra.Command {
 
 	buildCmd := &cobra.Command{
 		Use:    "build [root]",
-		Short:  "Synchronize catalog/*.json into README.md",
+		Short:  "Synchronize catalog/*.json into docs/reference.md",
 		Hidden: true,
 		Args:   cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -565,10 +565,10 @@ func newWadsCmd() *cobra.Command {
 			if len(args) > 0 {
 				root = args[0]
 			}
-			if err := repolint.SyncReadme(root); err != nil {
+			if err := repolint.SyncReferenceDoc(root); err != nil {
 				return err
 			}
-			fmt.Fprintln(cmdOut(cmd), "✓ Successfully synchronized README.md with catalog/*.json")
+			fmt.Fprintln(cmdOut(cmd), "✓ Successfully synchronized docs/reference.md with catalog/*.json")
 			return nil
 		},
 	}

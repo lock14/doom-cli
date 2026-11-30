@@ -314,8 +314,9 @@ func DiscoverAndExtractContext(
 			fmt.Fprintf(
 				out,
 				"No Steam or GOG directories found on this system "+
-					"(%d existing file(s) already installed).\n",
+					"(%d existing %s already installed).\n",
 				existingCount,
+				fileNoun(existingCount),
 			)
 		} else {
 			fmt.Fprintf(out, "No Steam or GOG directories found on this system.\n")

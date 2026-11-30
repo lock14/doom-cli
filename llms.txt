@@ -53,9 +53,9 @@ doom wads
 - `doom wads set <name>`: Configures per-WAD overrides in `catalog.d/override.preset.<id>.json`.
 - `doom wads reset <name>`: Clears persistent launch overrides for a WAD.
 - `doom wads remove <name>`: Removes a custom preset from the user catalog.
-- `doom wads lint [root]`: Validates curated and user entity files, schema invariants, and `README.md` parity.
+- `doom wads lint [root]`: Validates curated and user entity files, schema invariants, and documentation parity.
 - `doom wads build [root]`: Hidden maintainer command that synchronizes curated `catalog/*.json` preset table into
-  `README.md`.
+  `docs/reference.md`.
 - `doom engines`: Opens the interactive TUI engine manager on TTY terminals (or lists engines on non-TTY stdout).
 - `doom engines list`: Lists all configured engines (built-in and custom) and checks binary paths.
 - `doom engines install [engine|all]`: Downloads portable engine binaries (`uzdoom`, `dsda-doom`, or custom recipes),
@@ -103,6 +103,8 @@ Settings resolve in two-tier precedence order (`config.json` takes precedence ov
 
 - `embed.go`: Single root `embed.FS` embedding `catalog/*.json`, `configs/dsda-doom/dsda-doom.cfg`,
   `configs/uzdoom/autoexec.cfg`, and `skills/doom-cli/SKILL.md`.
+- `docs/`: End-user How-to guides (`launcher-guide.md`, `customization.md`) and unified lookup tables with the
+  generated curated preset catalog (`reference.md`).
 - `catalog/`: Per-entity curated JSON files (`engine.<id>.json`, `preset.<id>.json`).
 - `configs/`: Curated source port configuration templates (`configs/dsda-doom/dsda-doom.cfg` and
   `configs/uzdoom/autoexec.cfg`) with runtime placeholder tokens.
@@ -132,8 +134,8 @@ Settings resolve in two-tier precedence order (`config.json` takes precedence ov
 - `internal/portcfg/`: Two-layer embedded source port configuration template rendering with `<ConfigDir>/portcfg/` user
   overlays (`render.go`), portable user override capture and reset (`overlay.go`), atomic backup deployment
   (`deploy.go`), and LCS diffing plus maintainer reverse synchronization stripping user overlays (`sync.go`).
-- `internal/repolint/`: Maintainer catalog schema and invariant linter, documentation linter, and `README.md` preset
-  table synchronizer (`lint_catalog.go`, `lint_docs.go`, `readme.go`).
+- `internal/repolint/`: Maintainer catalog schema and invariant linter, documentation linter, and `docs/reference.md`
+  preset table synchronizer (`lint_catalog.go`, `lint_docs.go`, `reference.go`).
 - `internal/steam/`: Multi-library `libraryfolders.vdf`, Windows Registry, `steamapps/common`, Proton `compatdata`,
   Flatpak, CrossOver, Whisky, and nested-root pruned storefront discovery (`vdf.go`), pre-walk readiness checks,
   symlink-safe traversal, and catalog-driven extraction prioritizing `rerelease/` candidates over `base/`

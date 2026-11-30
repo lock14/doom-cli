@@ -1,5 +1,5 @@
 // Package repolint validates curated and user catalog entities, repository
-// documentation invariants, and README.md preset table synchronization.
+// documentation invariants, and docs/reference.md preset table synchronization.
 package repolint
 
 import (
@@ -33,7 +33,7 @@ func HasErrors(diags []catalog.Diagnostic) bool {
 
 // LintCatalog validates curated entities (from <rootDir>/catalog if present,
 // otherwise embedded), optional user entities in userDir, template files, and
-// README.md table synchronization when <rootDir>/README.md exists.
+// docs/reference.md table synchronization when <rootDir>/docs/reference.md exists.
 func LintCatalog(rootDir, userDir string) ([]catalog.Diagnostic, error) {
 	var diags []catalog.Diagnostic
 	addErr := func(where, format string, a ...any) {
@@ -406,17 +406,17 @@ func LintCatalog(rootDir, userDir string) ([]catalog.Diagnostic, error) {
 			}
 		}
 
-		readmePath := filepath.Join(rootDir, "README.md")
-		if readmeBytes, err := os.ReadFile(readmePath); err == nil && !HasErrors(curatedDiags) {
+		refPath := filepath.Join(rootDir, "docs", "reference.md")
+		if refBytes, err := os.ReadFile(refPath); err == nil && !HasErrors(curatedDiags) {
 			curatedCat := catalog.Build(curatedEnts, nil)
-			wantTable := GenerateReadmeTable(curatedCat)
-			matches := readmeTableRegex.FindStringSubmatch(string(readmeBytes))
+			wantTable := GeneratePresetTable(curatedCat)
+			matches := presetTableRegex.FindStringSubmatch(string(refBytes))
 			if len(matches) < 3 {
-				addErr(filepath.ToSlash(readmePath), "could not locate '## Preconfigured presets' markdown table")
+				addErr(filepath.ToSlash(refPath), "could not locate '## Preconfigured presets' markdown table")
 			} else if strings.TrimSpace(matches[2]) != strings.TrimSpace(wantTable) {
 				addErr(
-					filepath.ToSlash(readmePath),
-					"README.md preset table is out of sync with catalog/; run 'doom wads build'",
+					filepath.ToSlash(refPath),
+					"docs/reference.md preset table is out of sync with catalog/; run 'doom wads build'",
 				)
 			}
 		}

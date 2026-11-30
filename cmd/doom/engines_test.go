@@ -185,7 +185,7 @@ func TestEnginesCommands(t *testing.T) {
 	if err := enginesCmd.Execute(); err != nil {
 		t.Fatalf("engines cfg save dsda-doom failed: %v", err)
 	}
-	if !strings.Contains(cfgOut.String(), "Saved 1 DSDA-Doom override key(s)") {
+	if !strings.Contains(cfgOut.String(), "Saved 1 DSDA-Doom override key ->") {
 		t.Errorf("unexpected engines cfg save output:\n%s", cfgOut.String())
 	}
 

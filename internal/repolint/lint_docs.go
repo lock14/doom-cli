@@ -65,8 +65,9 @@ func discoverDocFiles(rootDir string) []string {
 		"llms.txt",
 		filepath.Join(".github", "PULL_REQUEST_TEMPLATE.md"),
 	}
-	var agentDocs []string
+	var discovered []string
 	for _, pattern := range []string{
+		filepath.Join(rootDir, "docs", "*.md"),
 		filepath.Join(rootDir, ".agents", "rules", "*.md"),
 		filepath.Join(rootDir, ".agents", "skills", "*", "SKILL.md"),
 		filepath.Join(rootDir, "skills", "*", "SKILL.md"),
@@ -77,12 +78,12 @@ func discoverDocFiles(rootDir string) []string {
 		}
 		for _, m := range matches {
 			if rel, relErr := filepath.Rel(rootDir, m); relErr == nil {
-				agentDocs = append(agentDocs, rel)
+				discovered = append(discovered, rel)
 			}
 		}
 	}
-	sort.Strings(agentDocs)
-	return append(docFiles, agentDocs...)
+	sort.Strings(discovered)
+	return append(docFiles, discovered...)
 }
 
 func lintDocumentation(rootDir string, addErr func(where, format string, a ...any)) {
@@ -132,6 +133,7 @@ func lintDocumentation(rootDir string, addErr func(where, format string, a ...an
 		lines := strings.Split(text, "\n")
 		slashRel := filepath.ToSlash(relDoc)
 		isAgentDoc := strings.HasPrefix(slashRel, ".agents/") || strings.HasPrefix(slashRel, "skills/")
+		isDocsPage := strings.HasPrefix(slashRel, "docs/")
 		if relDoc == "AGENTS.md" {
 			trimmedText := strings.TrimRight(text, "\r\n")
 			lineCount := 0
@@ -184,8 +186,9 @@ func lintDocumentation(rootDir string, addErr func(where, format string, a ...an
 					fenceStartLine = lineNum
 					fenceBuf.Reset()
 				} else {
-					if fenceLang == "json" &&
-						(relDoc == "README.md" || relDoc == "CONTRIBUTING.md" || relDoc == "AGENTS.md" || isAgentDoc) {
+					isStructuredDoc := relDoc == "README.md" || isDocsPage ||
+						relDoc == "CONTRIBUTING.md" || relDoc == "AGENTS.md" || isAgentDoc
+					if fenceLang == "json" && isStructuredDoc {
 						if !json.Valid([]byte(fenceBuf.String())) {
 							addErr(where, "invalid JSON code block starting at line %d", fenceStartLine)
 						}
@@ -205,7 +208,7 @@ func lintDocumentation(rootDir string, addErr func(where, format string, a ...an
 				addErr(where, "contains horizontal rule divider '---' at line %d", lineNum)
 			}
 
-			if relDoc == "README.md" || relDoc == "CONTRIBUTING.md" {
+			if relDoc == "README.md" || isDocsPage || relDoc == "CONTRIBUTING.md" {
 				if match := boldTableCellRegex.FindString(trimmed); match != "" {
 					addErr(
 						where,
@@ -244,7 +247,8 @@ func lintDocumentation(rootDir string, addErr func(where, format string, a ...an
 			}
 		}
 
-		if relDoc == "README.md" || relDoc == "CONTRIBUTING.md" || relDoc == "AGENTS.md" || isAgentDoc {
+		if relDoc == "README.md" || isDocsPage || relDoc == "CONTRIBUTING.md" ||
+			relDoc == "AGENTS.md" || isAgentDoc {
 			inFrontmatter = false
 			inFence = false
 			docDir := filepath.Dir(docPath)

@@ -11,13 +11,13 @@ import (
 	"github.com/lock14/doom-cli/internal/fsutil"
 )
 
-var readmeTableRegex = regexp.MustCompile(
-	`(?i)(## Preconfigured presets\n\n[\s\S]+?\n\n)(\|[\s\S]+?)(\n\n(?:---|## ))`,
+var presetTableRegex = regexp.MustCompile(
+	`(?i)(## Preconfigured presets\n\n[\s\S]+?\n\n)(\|(?:[^\n]*\n)*\|[^\n]*)(\n\n(?:---|## )|\n*$)`,
 )
 
-// GenerateReadmeTable constructs the markdown table for README.md using each
-// preset's resolved engine display name, genre, difficulty, quality, and primary link from the catalog.
-func GenerateReadmeTable(cat *catalog.Catalog) string {
+// GeneratePresetTable constructs the curated preset markdown table for docs/reference.md
+// using each preset's resolved engine display name, genre, difficulty, quality, and primary link.
+func GeneratePresetTable(cat *catalog.Catalog) string {
 	lines := []string{
 		"| Megawad or expansion | Engine | Genre | Difficulty | Quality | Compatibility and details |",
 		"| :--- | :--- | :--- | :--- | :--- | :--- |",
@@ -45,8 +45,8 @@ func GenerateReadmeTable(cat *catalog.Catalog) string {
 	return strings.Join(lines, "\n")
 }
 
-// SyncReadme compiles on-disk catalog/*.json in rootDir into the README.md preset table.
-func SyncReadme(rootDir string) error {
+// SyncReferenceDoc compiles on-disk catalog/*.json in rootDir into the docs/reference.md preset table.
+func SyncReferenceDoc(rootDir string) error {
 	if strings.TrimSpace(rootDir) == "" {
 		rootDir = "."
 	}
@@ -56,23 +56,23 @@ func SyncReadme(rootDir string) error {
 		return fmt.Errorf("loading curated catalog from %s: %w", catalogDir, err)
 	}
 
-	readmeFile := filepath.Join(rootDir, "README.md")
-	content, err := os.ReadFile(readmeFile)
+	refFile := filepath.Join(rootDir, "docs", "reference.md")
+	content, err := os.ReadFile(refFile)
 	if err != nil {
 		return err
 	}
 
 	text := string(content)
-	loc := readmeTableRegex.FindStringSubmatchIndex(text)
+	loc := presetTableRegex.FindStringSubmatchIndex(text)
 	if loc == nil {
-		return fmt.Errorf("could not locate '## Preconfigured presets' table in %s", readmeFile)
+		return fmt.Errorf("could not locate '## Preconfigured presets' table in %s", refFile)
 	}
 
-	table := GenerateReadmeTable(cat)
+	table := GeneratePresetTable(cat)
 	updated := text[:loc[4]] + table + text[loc[5]:]
-	_, err = fsutil.WriteFileAtomic(readmeFile, []byte(updated), 0o644)
+	_, err = fsutil.WriteFileAtomic(refFile, []byte(updated), 0o644)
 	if err == nil {
-		fsutil.RemoveBackups(readmeFile)
+		fsutil.RemoveBackups(refFile)
 	}
 	return err
 }
