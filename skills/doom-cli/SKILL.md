@@ -20,14 +20,15 @@ SHA-256 verified community megawads and manage custom presets and overrides.
 *   **Avoid blocking game windows**: Bare `doom` and `doom <wad>` launch a graphical SDL or Vulkan game window that
     blocks until the player quits. Always pass `--dry-run` (`doom <wad> --dry-run`) or run `doom wads show <name>` when
     verifying setups or previewing flags, and omit `--dry-run` only when the user explicitly asks to launch and play.
-*   **Avoid interactive TUI views**: Bare `doom wads` opens a full-screen Bubble Tea TUI on a TTY or waits on `stdin` in
-    a numbered menu on non-TTY streams, and bare `doom engines` and `doom config` open TUI editors when attached to a
-    PTY. Always call explicit non-interactive subcommands: `doom wads list [--all]`, `doom wads show <name>`,
-    `doom engines list`, `doom engines cfg diff`, `doom config show`, or `doom config get [key]`.
+*   **Avoid interactive TUI views**: Bare `doom wads`, `doom engines`, and `doom config` open TUI views when attached
+    to a PTY and print plain text summaries on non-TTY streams. Prefer explicit non-interactive subcommands with
+    `--json` where available: `doom wads list [--all] [--json]`, `doom wads show <name> [--json]`,
+    `doom engines list [--json]`, `doom engines cfg diff [--exit-code]`, `doom config show [--json]`, or
+    `doom config get [key]`.
 *   **Mutate through CLI subcommands**: Never hand-edit `config.json` or `<config-dir>/catalog.d/*.json` unless
     repairing a quarantined file. Use `doom config set` plus the `add`, `set`, `reset`, and `remove` subcommands under
     `doom wads` and `doom engines`. Using CLI subcommands enforces `kebab-case` validation, tri-state override merging,
-    and atomic `.bak.<timestamp>` backups. Run `doom wads lint` after any manual edit.
+    and atomic `.bak.<timestamp>` backups. Run `doom wads lint` after any manual edit to `catalog.d/`.
 
 ## Setup, discovery, and preset management
 
@@ -125,4 +126,5 @@ doom sunlust --dry-run
     variable; never invent `DOOM_*` directory variables or global `--config` flags.
 *   **Common fixes**: Resolve missing commercial IWADs with `doom wads scan`, `doom wads scan --from <dir>`, or
     `doom config set wads-dir <path>`. Resolve missing engine binaries or silent FluidSynth MIDI with
-    `doom engines install`, and re-detect monitor resolution and refresh rate with `doom engines cfg install`.
+    `doom engines install` (pinned SHA-256-verified releases by default; pass `--latest` to opt into latest GitHub
+    Releases), and re-detect monitor resolution and refresh rate with `doom engines cfg install`.

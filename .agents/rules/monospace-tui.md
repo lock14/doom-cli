@@ -155,8 +155,7 @@ archetypes:
         Bind action shortcuts globally: `Ctrl+O` or `F4`, `Ctrl+G` or `F2`, `Ctrl+F`, and `Tab` or `Ctrl+R`. Also bind
         `F3` or `Ctrl+T`, `F1` or `Alt+?`, `Enter`, `Esc` (cancels active `Ctrl+F` fetch or quits), and `Ctrl+C`.
     *   **Launch Options** (`m.viewingLaunchOpts`): Gate `Ctrl+K`, `Ctrl+J`, `←`, `→`, `Space`, and `?` behind
-        `!isTextField`. That prevents text inputs (`-warp`, `-record`, `-playdemo`, `-timedemo`, `-loadgame`, and
-        `Extra Args`) from swallowing editing keys.
+        `!isTextField`. That prevents text inputs (`-warp` and `Extra Args`) from swallowing editing keys.
     *   **Configuration Manager** (`m.viewingConfigMgr`): Bind upward focus keys (`↑`, `Ctrl+P`, `Ctrl+K`, `Shift+Tab`)
         unconditionally across selector and action rows. Bind downward focus keys (`↓`, `Ctrl+N`, `Ctrl+J`, `Tab`) the
         same way. Bind `Ctrl+S` and `Ctrl+R` across Tab 2 engine overrides and Tab 3 personal port-config overrides.
@@ -254,8 +253,9 @@ archetypes:
 *   **Reason**: Keeps fuzzy filtering, form editing, and scrolling responsive without frame stutter on large
     multi-directory WAD collections.
 
-### [P4] non-TTY and basic terminal numbered menu fallback
+### [P4] non-TTY fallback to plain text list output
 
-*   **Project rule**: When standard input or output is non-interactive or the fallback menu triggers, `RunNumberedMenu`
-    in `internal/tui/menu.go` provides a numbered selection prompt with graceful `EOF` and interrupt handling.
-*   **Reason**: Ensures `doom wads` remains usable in basic terminals, serial consoles, and non-fullscreen environments.
+*   **Project rule**: When standard input or output is non-interactive, `doom wads`, `doom engines`, and `doom config`
+    fall back to their plain text list/show commands (`wads list`, `engines list`, `config show`) matching Unix
+    piping conventions.
+*   **Reason**: Keeps scripted and piped invocations non-blocking and consistent across all three interactive pillars.

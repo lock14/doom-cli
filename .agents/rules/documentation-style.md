@@ -20,7 +20,7 @@ Follow these contracts when editing player and contributor Markdown (`README.md`
     upstream spec exclusions (`.agents/skills/mono-tui-design/references/**`), and verbatim quote prefixes centralized
     in `.tw-lint.yaml` rather than duplicating linter rules in prose.
 *   **Verification commands**: Run `make docs-lint` and `make check` before finishing. `make docs-lint` executes
-    `go run ./cmd/doom wads lint` and runs `tw-lint docs .` when `tw-lint` is available on `PATH` or via `TW_LINT`.
+    `go run ./cmd/doom-dev lint .` and runs `tw-lint docs .` when `tw-lint` is available on `PATH` or via `TW_LINT`.
     Validate commit messages with `tw-lint commit` and pull requests with `tw-lint pr` when `tw-lint` is available.
 
 ## Standalone baseline for contributors without the skill
@@ -54,7 +54,7 @@ enforced by `internal/repolint/lint_docs.go` and `.tw-lint.yaml`:
 ## Repository surface boundaries and domain parity
 
 *   **Progressive Diátaxis user docs** (`README.md` and `docs/`): Keep all player documentation free of hidden
-    maintainer commands (`doom wads build`, `doom engines cfg sync`), repository directory trees, and contributor
+    maintainer commands (`doom-dev`, `doom wads build`, `doom engines cfg sync`), repository directory trees, and contributor
     mechanics:
     *   [README.md](../../README.md): Concise player landing page and quick-start on-ramp (`<= 300` lines and `<= 25`
         rows per table via `tw-readme-onramp`).
@@ -74,6 +74,6 @@ enforced by `internal/repolint/lint_docs.go` and `.tw-lint.yaml`:
 *   **Synchronized surfaces and validated snippets**: Update all coupled docs in the same PR whenever presets, CLI
     commands, flags, settings, themes, or build targets change. Keep user docs (`README.md`, `docs/`,
     `skills/doom-cli/SKILL.md`) aligned with contributor and index files (`CONTRIBUTING.md`, `AGENTS.md`, `.agents/`,
-    and [llms.txt](../../llms.txt)). Regenerate the `docs/reference.md` preset table via `go run ./cmd/doom wads build`.
+    and [llms.txt](../../llms.txt)). Regenerate the `docs/reference.md` preset table via `go run ./cmd/doom-dev build .`.
     All `"kind"` JSON examples must decode via `catalog.DecodeEntity`, and the `docs/customization.md` custom theme
     example must decode via `tui.CustomThemeFile`.
