@@ -61,20 +61,33 @@ func extractDSDAUserDiff(baseText, liveText string) []string {
 	baseVals := make(map[string]string)
 	for _, line := range strings.Split(normalizeLineEndings(baseText), "\n") {
 		if k, v, ok := parseDSDACfgLine(line); ok {
-			baseVals[k] = v
+			baseVals[strings.ToLower(k)] = v
 		}
 	}
 
-	var diffLines []string
-	seen := make(map[string]bool)
+	// Track the final (last-wins) value per case-insensitive key, matching
+	// DSDA-Doom and parseDSDAOverlayMap.
+	var order []string
+	canonKey := make(map[string]string)
+	lastVal := make(map[string]string)
 	for _, line := range strings.Split(normalizeLineEndings(liveText), "\n") {
 		k, v, ok := parseDSDACfgLine(line)
-		if !ok || isMachineDSDASaveKey(k) || seen[k] {
+		if !ok || isMachineDSDASaveKey(k) {
 			continue
 		}
-		if baseVal, exists := baseVals[k]; !exists || baseVal != v {
-			diffLines = append(diffLines, formatDSDACfgLine(k, v))
-			seen[k] = true
+		lk := strings.ToLower(k)
+		if _, exists := lastVal[lk]; !exists {
+			order = append(order, lk)
+			canonKey[lk] = k
+		}
+		lastVal[lk] = v
+	}
+
+	var diffLines []string
+	for _, lk := range order {
+		v := lastVal[lk]
+		if baseVal, exists := baseVals[lk]; !exists || baseVal != v {
+			diffLines = append(diffLines, formatDSDACfgLine(canonKey[lk], v))
 		}
 	}
 	return diffLines
@@ -173,6 +186,8 @@ func SaveUserConfigs(paths *config.Paths, target string, out io.Writer) error {
 				if rmErr := os.Remove(ovAutoPath); rmErr == nil {
 					fsutil.RemoveBackups(ovAutoPath)
 					fmt.Fprintf(out, "ℹ Cleared %s (live autoexec.cfg matches curated defaults)\n", ovAutoPath)
+				} else if !os.IsNotExist(rmErr) {
+					return rmErr
 				} else {
 					fmt.Fprintf(out, "ℹ UZDoom autoexec.cfg matches curated defaults (0 overrides to save)\n")
 				}
@@ -214,6 +229,8 @@ func SaveUserConfigs(paths *config.Paths, target string, out io.Writer) error {
 				if rmErr := os.Remove(ovDSDAPath); rmErr == nil {
 					fsutil.RemoveBackups(ovDSDAPath)
 					fmt.Fprintf(out, "ℹ Cleared %s (live dsda-doom.cfg matches curated defaults)\n", ovDSDAPath)
+				} else if !os.IsNotExist(rmErr) {
+					return rmErr
 				} else {
 					fmt.Fprintf(out, "ℹ DSDA-Doom dsda-doom.cfg matches curated defaults (0 overrides to save)\n")
 				}

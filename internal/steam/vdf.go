@@ -13,7 +13,11 @@ import (
 	"time"
 )
 
-const regProbeTimeout = 1500 * time.Millisecond
+const (
+	regProbeTimeout = 1500 * time.Millisecond
+	maxVDFBytes     = 4 << 20
+	maxVDFPaths     = 256
+)
 
 var (
 	vdfPathRegex   = regexp.MustCompile(`^\s*"path"\s*"([^"]+)"`)
@@ -43,6 +47,10 @@ func ParseVDFPaths(r io.Reader) []string {
 // ParseLibraryFolders extracts secondary library folder paths from Steam's
 // libraryfolders.vdf.
 func ParseLibraryFolders(vdfPath string) []string {
+	fi, err := os.Stat(vdfPath)
+	if err != nil || !fi.Mode().IsRegular() {
+		return nil
+	}
 	f, err := os.Open(vdfPath)
 	if err != nil {
 		return nil
@@ -50,7 +58,10 @@ func ParseLibraryFolders(vdfPath string) []string {
 	defer f.Close()
 
 	var paths []string
-	for _, p := range ParseVDFPaths(f) {
+	for _, p := range ParseVDFPaths(io.LimitReader(f, maxVDFBytes)) {
+		if len(paths) >= maxVDFPaths {
+			break
+		}
 		if fi, err := os.Stat(p); err == nil && fi.IsDir() {
 			paths = append(paths, p)
 		}
@@ -78,7 +89,14 @@ func parseWindowsRegPaths(out string) []string {
 func queryWindowsRegPaths(args ...string) []string {
 	ctx, cancel := context.WithTimeout(context.Background(), regProbeTimeout)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "reg", args...).Output()
+	regBin := "reg"
+	if sysRoot := strings.TrimSpace(os.Getenv("SystemRoot")); sysRoot != "" {
+		cand := filepath.Join(sysRoot, "System32", "reg.exe")
+		if fi, err := os.Stat(cand); err == nil && !fi.IsDir() {
+			regBin = cand
+		}
+	}
+	out, err := exec.CommandContext(ctx, regBin, args...).Output()
 	if err != nil {
 		return nil
 	}
@@ -293,9 +311,13 @@ func steamCompatSavedGamesDirs(root string) []string {
 
 func resolveSteamCommonDirs(steamRoots []string) []string {
 	var allLibs []string
+	vdfLibs := make(map[string]bool)
 	for _, r := range normalizeExistingDirs(steamRoots) {
 		allLibs = append(allLibs, r)
-		allLibs = append(allLibs, steamVDFCandidates(r)...)
+		for _, v := range steamVDFCandidates(r) {
+			vdfLibs[dedupDirKey(filepath.Clean(v))] = true
+			allLibs = append(allLibs, v)
+		}
 	}
 
 	var resolved []string
@@ -303,7 +325,7 @@ func resolveSteamCommonDirs(steamRoots []string) []string {
 		commons, hasSteamApps := steamCommonDirs(lib)
 		if len(commons) > 0 {
 			resolved = append(resolved, commons...)
-		} else if !hasSteamApps {
+		} else if !hasSteamApps && !vdfLibs[dedupDirKey(filepath.Clean(lib))] {
 			resolved = append(resolved, lib)
 		}
 		resolved = append(resolved, steamCompatSavedGamesDirs(lib)...)
@@ -312,9 +334,9 @@ func resolveSteamCommonDirs(steamRoots []string) []string {
 }
 
 // ExpandSearchRoots normalizes explicit search roots, expands any Steam
-// libraryfolders.vdf references, narrows Steam library roots to their
-// steamapps/common directory when present, and prunes nested child directories
-// already covered by a parent root.
+// libraryfolders.vdf references (narrowing VDF-referenced libraries strictly to
+// steamapps/common so untrusted VDF entries cannot escape to /), and prunes
+// nested child directories already covered by a parent root.
 func ExpandSearchRoots(roots []string) []string {
 	var candidates []string
 	for _, r := range normalizeExistingDirs(roots) {
@@ -325,10 +347,8 @@ func ExpandSearchRoots(roots []string) []string {
 		}
 		candidates = append(candidates, steamCompatSavedGamesDirs(r)...)
 		for _, lib := range normalizeExistingDirs(steamVDFCandidates(r)) {
-			if commons, hasSteamApps := steamCommonDirs(lib); len(commons) > 0 {
+			if commons, _ := steamCommonDirs(lib); len(commons) > 0 {
 				candidates = append(candidates, commons...)
-			} else if !hasSteamApps {
-				candidates = append(candidates, lib)
 			}
 			candidates = append(candidates, steamCompatSavedGamesDirs(lib)...)
 		}
@@ -362,7 +382,7 @@ func GetSearchRoots() []string {
 }
 
 func dedupDirKey(clean string) string {
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
 		return strings.ToLower(clean)
 	}
 	return clean
@@ -374,24 +394,22 @@ func isStrictSubdir(child, parent string) bool {
 	if dedupDirKey(cClean) == dedupDirKey(pClean) {
 		return false
 	}
-	sep := string(filepath.Separator)
-	pPrefix := pClean
-	if !strings.HasSuffix(pPrefix, sep) {
-		pPrefix += sep
-	}
-	if strings.HasPrefix(cClean, pPrefix) {
+	rel, err := filepath.Rel(pClean, cClean)
+	if err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return true
 	}
-	pLower := strings.ToLower(pPrefix)
-	if !strings.HasPrefix(strings.ToLower(cClean), pLower) ||
-		len(cClean) <= len(pPrefix) ||
-		cClean[len(pPrefix)-1] != filepath.Separator {
+	relLower, err := filepath.Rel(strings.ToLower(pClean), strings.ToLower(cClean))
+	if err != nil || relLower == "." || relLower == ".." ||
+		strings.HasPrefix(relLower, ".."+string(filepath.Separator)) {
 		return false
 	}
-	candParent := filepath.Clean(cClean[:len(pPrefix)])
-	fiCand, err1 := os.Stat(candParent)
-	fiParent, err2 := os.Stat(pClean)
-	return err1 == nil && err2 == nil && os.SameFile(fiCand, fiParent)
+	// Verify case-insensitive match refers to the same directory inode.
+	if fiChild, err1 := os.Stat(cClean); err1 == nil {
+		if fiParent, err2 := os.Stat(pClean); err2 == nil && os.SameFile(fiChild, fiParent) {
+			return false
+		}
+	}
+	return true
 }
 
 func pruneNestedDirs(dirs []string) []string {

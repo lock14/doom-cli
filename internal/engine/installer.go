@@ -21,6 +21,16 @@ import (
 	"github.com/lock14/doom-cli/internal/fsutil"
 )
 
+// MaxArchiveExtractBytes caps total bytes extracted from a single engine
+// archive (2 GiB).
+const MaxArchiveExtractBytes int64 = 2 << 30
+
+// MaxArchiveEntries caps the number of files extracted from a single engine
+// archive.
+const MaxArchiveEntries = 4096
+
+var reGitHubRepo = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
+
 // Installer manages downloading and deploying Doom source ports from
 // declarative recipes.
 type Installer struct {
@@ -32,6 +42,7 @@ type Installer struct {
 	GOOS    string
 	GOARCH  string
 	Force   bool
+	Latest  bool
 	Ctx     context.Context
 }
 
@@ -105,10 +116,11 @@ func SelectAsset(recipe catalog.PlatformRecipe, assets []GitHubAsset) (string, s
 		}
 		for _, asset := range assets {
 			name := asset.Name
+			lowerName := strings.ToLower(name)
 			if re.MatchString(name) &&
-				!strings.HasSuffix(name, ".zsync") &&
-				!strings.HasSuffix(name, ".asc") &&
-				!strings.HasSuffix(name, ".sig") {
+				!strings.HasSuffix(lowerName, ".zsync") &&
+				!strings.HasSuffix(lowerName, ".asc") &&
+				!strings.HasSuffix(lowerName, ".sig") {
 				digest := strings.TrimSpace(asset.Digest)
 				digest = strings.TrimPrefix(strings.ToLower(digest), "sha256:")
 				return asset.BrowserDownloadURL, digest, true
@@ -119,10 +131,29 @@ func SelectAsset(recipe catalog.PlatformRecipe, assets []GitHubAsset) (string, s
 }
 
 func (ins *Installer) resolveRecipeAsset(repo string, recipe catalog.PlatformRecipe) (string, string, error) {
+	hasPinned := recipe.Pinned != nil && strings.TrimSpace(recipe.Pinned.URL) != ""
+	if !ins.Latest && hasPinned {
+		pinURL := strings.TrimSpace(recipe.Pinned.URL)
+		if err := fsutil.ValidateDownloadURL(pinURL); err != nil {
+			return "", "", fmt.Errorf("invalid pinned release URL for %s: %w", repo, err)
+		}
+		pinSum := strings.TrimSpace(recipe.Pinned.SHA256)
+		if err := catalog.ValidateSHA256(pinSum); err != nil {
+			return "", "", fmt.Errorf("invalid pinned sha256 for %s: %w", repo, err)
+		}
+		return pinURL, pinSum, nil
+	}
+
 	var apiURL string
 	if strings.HasPrefix(repo, "http://") || strings.HasPrefix(repo, "https://") {
+		if err := fsutil.ValidateDownloadURL(repo); err != nil {
+			return "", "", err
+		}
 		apiURL = repo
 	} else if repo != "" {
+		if !reGitHubRepo.MatchString(repo) {
+			return "", "", fmt.Errorf("invalid GitHub repository %q (expected owner/repo)", repo)
+		}
 		base := strings.TrimRight(ins.APIBase, "/")
 		if base == "" {
 			base = "https://api.github.com"
@@ -131,47 +162,65 @@ func (ins *Installer) resolveRecipeAsset(repo string, recipe catalog.PlatformRec
 	}
 
 	if apiURL != "" && len(recipe.Assets) > 0 {
-		req, err := http.NewRequestWithContext(ins.ctx(), http.MethodGet, apiURL, nil)
+		apiCtx, cancel := context.WithTimeout(ins.ctx(), 30*time.Second)
+		req, err := http.NewRequestWithContext(apiCtx, http.MethodGet, apiURL, nil)
 		if err == nil {
 			req.Header.Set("User-Agent", fsutil.UserAgent)
-			client := ins.Client
-			if client == nil {
-				client = &http.Client{Timeout: 30 * time.Second}
-			}
+			req.Header.Set("Accept", "application/vnd.github+json")
+			client := fsutil.WrapSafeRedirect(ins.Client)
 			resp, doErr := client.Do(req)
 			if doErr == nil {
 				defer resp.Body.Close()
 				if resp.StatusCode == http.StatusOK {
 					var release GitHubRelease
 					if decErr := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&release); decErr == nil {
-						if url, digest, ok := SelectAsset(recipe, release.Assets); ok {
-							return url, digest, nil
+						if dlURL, digest, ok := SelectAsset(recipe, release.Assets); ok {
+							cancel()
+							if err := fsutil.ValidateDownloadURL(dlURL); err != nil {
+								fmt.Fprintf(ins.Out, "  Warning: live release URL rejected for %s: %v\n", repo, err)
+							} else if digest == "" || catalog.ValidateSHA256(digest) != nil {
+								fmt.Fprintf(
+									ins.Out,
+									"  Warning: live release asset for %s is missing a valid sha256 digest\n",
+									repo,
+								)
+							} else {
+								return dlURL, digest, nil
+							}
 						}
 					}
+				} else {
+					_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+					fmt.Fprintf(ins.Out, "  Warning: release lookup for %s returned HTTP %d\n", repo, resp.StatusCode)
 				}
 			}
 		}
+		cancel()
 	}
 
 	if err := ins.ctx().Err(); err != nil {
 		return "", "", err
 	}
 
-	if recipe.Pinned != nil && strings.TrimSpace(recipe.Pinned.URL) != "" {
+	if hasPinned {
+		pinURL := strings.TrimSpace(recipe.Pinned.URL)
+		if err := fsutil.ValidateDownloadURL(pinURL); err != nil {
+			return "", "", fmt.Errorf("invalid pinned release URL for %s: %w", repo, err)
+		}
 		ver := recipe.Pinned.Version
 		if ver == "" {
-			ver = recipe.Pinned.URL
+			ver = pinURL
 		}
 		fmt.Fprintf(
 			ins.Out,
-			"  Warning: live release lookup unavailable for %s; using pinned release %s\n",
+			"  Warning: live release lookup unavailable or unverified for %s; using pinned release %s\n",
 			repo,
 			ver,
 		)
-		return recipe.Pinned.URL, strings.TrimSpace(recipe.Pinned.SHA256), nil
+		return pinURL, strings.TrimSpace(recipe.Pinned.SHA256), nil
 	}
 
-	return "", "", fmt.Errorf("no matching release asset found for %s", repo)
+	return "", "", fmt.Errorf("no verified release asset found for %s (missing valid sha256 digest)", repo)
 }
 
 // DownloadFileVerified downloads a file from url to targetPath and checks
@@ -372,9 +421,13 @@ func (ins *Installer) extractZipBinary(zipPath, targetName, dest string) error {
 		return fmt.Errorf("illegal binary target: %s", targetName)
 	}
 
-	if err := extractZipEntry(binMatch, ins.BinDir, cleanDest, 0o755); err != nil {
+	var totalBytes int64
+	entryCount := 1
+	written, err := extractZipEntry(binMatch, ins.BinDir, cleanDest, 0o755)
+	if err != nil {
 		return err
 	}
+	totalBytes += written
 	_ = os.Chmod(cleanDest, 0o755)
 
 	// Also extract companion files such as .wad, .pk3, shared libraries, and
@@ -382,6 +435,9 @@ func (ins *Installer) extractZipBinary(zipPath, targetName, dest string) error {
 	binSlash := zipEntrySlashName(binMatch)
 	binParent := path.Dir(binSlash)
 	for _, zf := range zr.File {
+		if err := ins.ctx().Err(); err != nil {
+			return err
+		}
 		if zf.FileInfo().IsDir() || isZipSymlink(zf) || zf == binMatch {
 			continue
 		}
@@ -399,12 +455,21 @@ func (ins *Installer) extractZipBinary(zipPath, targetName, dest string) error {
 		if !isCompanionFile(base) {
 			continue
 		}
+		entryCount++
+		if entryCount > MaxArchiveEntries {
+			return fmt.Errorf("archive exceeds maximum entry count (%d)", MaxArchiveEntries)
+		}
 		companionDest, joinErr := fsutil.SafeJoin(ins.BinDir, relSlash)
 		if joinErr != nil {
 			continue
 		}
-		if err := extractZipEntry(zf, ins.BinDir, companionDest, 0o644); err != nil {
+		w, err := extractZipEntry(zf, ins.BinDir, companionDest, 0o644)
+		if err != nil {
 			return fmt.Errorf("extracting companion file %s: %w", zf.Name, err)
+		}
+		totalBytes += w
+		if totalBytes > MaxArchiveExtractBytes {
+			return fmt.Errorf("archive exceeds maximum extracted size (%d bytes)", MaxArchiveExtractBytes)
 		}
 	}
 
@@ -428,25 +493,24 @@ func isCompanionFile(name string) bool {
 	return companionExtensions[ext]
 }
 
-func extractZipEntry(zf *zip.File, destDir, destPath string, perm os.FileMode) error {
-	cleanDir := filepath.Clean(destDir)
-	cleanDest := filepath.Clean(destPath)
-	prefix := cleanDir
-	if !strings.HasSuffix(prefix, string(filepath.Separator)) {
-		prefix += string(filepath.Separator)
+func extractZipEntry(zf *zip.File, destDir, destPath string, perm os.FileMode) (int64, error) {
+	rel, err := filepath.Rel(filepath.Clean(destDir), filepath.Clean(destPath))
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return 0, fmt.Errorf("illegal file path in archive: %s", zf.Name)
 	}
-	if cleanDest == cleanDir || !strings.HasPrefix(cleanDest, prefix) {
-		return fmt.Errorf("illegal file path in archive: %s", zf.Name)
+	cleanDest, err := fsutil.SafeJoin(destDir, filepath.ToSlash(rel))
+	if err != nil {
+		return 0, fmt.Errorf("illegal file path in archive: %s", zf.Name)
 	}
 
 	rc, err := zf.Open()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer rc.Close()
 
-	_, _, err = fsutil.WriteLimitedReaderAtomic(cleanDest, rc, fsutil.MaxExtractFileBytes, perm)
-	return err
+	written, _, err := fsutil.WriteLimitedReaderAtomic(cleanDest, rc, fsutil.MaxExtractFileBytes, perm)
+	return written, err
 }
 
 func copyBinaryFile(src, dst string) error {

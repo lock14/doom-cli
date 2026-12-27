@@ -783,3 +783,23 @@ func TestMacBundlesProtonCompatAndPruneNestedDirs(t *testing.T) {
 		t.Errorf("expected dosdevices/DOOM.WAD to be skipped")
 	}
 }
+
+func TestExpandSearchRoots_BlocksVDFRootEscape(t *testing.T) {
+	t.Parallel()
+	tmpDir := evalTempDir(t)
+	fromDir := filepath.Join(tmpDir, "untrusted-from")
+	steamApps := filepath.Join(fromDir, "steamapps")
+	if err := os.MkdirAll(steamApps, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	vdf := "\"libraryfolders\"\n{\n\t\"0\"\n\t{\n\t\t\"path\"\t\t\"/\"\n\t}\n}\n"
+	if err := os.WriteFile(filepath.Join(steamApps, "libraryfolders.vdf"), []byte(vdf), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	expanded := ExpandSearchRoots([]string{fromDir})
+	for _, r := range expanded {
+		if r == "/" {
+			t.Fatalf("ExpandSearchRoots allowed VDF root escape to '/': %v", expanded)
+		}
+	}
+}

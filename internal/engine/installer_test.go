@@ -134,6 +134,7 @@ func TestInstallCatalog_AggregatesErrorsAndVerifiesDigest(t *testing.T) {
 	ins.APIBase = server.URL
 	ins.GOOS = "linux"
 	ins.GOARCH = "amd64"
+	ins.Latest = true
 
 	cat := &catalog.Catalog{
 		Engines: map[string]catalog.EngineConfig{
@@ -364,5 +365,109 @@ func TestInstaller_DarwinZipAppBundleSymlinkConfinement(t *testing.T) {
 	}
 	if _, statErr := os.Stat(filepath.Join(appsDir, "evil.app")); !os.IsNotExist(statErr) {
 		t.Errorf("expected rejected evil.app bundle not to be installed, stat err: %v", statErr)
+	}
+}
+
+func TestInstaller_PinnedFirst_FailClosedDigest_AndCanonicalAppName(t *testing.T) {
+	t.Parallel()
+	pinnedPayload := []byte("#!/bin/sh\necho pinned\n")
+	pinSum := sha256.Sum256(pinnedPayload)
+	pinHex := hex.EncodeToString(pinSum[:])
+
+	apiCalls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/repos/org/pin/releases/latest":
+			apiCalls++
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"tag_name":"v2","assets":[{"name":"pin-linux.appimage",` +
+				`"browser_download_url":"http://127.0.0.1:1/never"}]}`))
+		case "/pinned/pin.appimage":
+			_, _ = w.Write(pinnedPayload)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	binDir := t.TempDir()
+	ins := NewInstaller(binDir, nil)
+	ins.APIBase = server.URL
+	ins.GOOS = "linux"
+	ins.GOARCH = "amd64"
+	ins.Latest = false
+
+	eng := catalog.EngineConfig{
+		ID:     "pin",
+		Binary: "pin",
+		Install: &catalog.InstallRecipe{
+			Repo: "org/pin",
+			Platforms: map[string]catalog.PlatformRecipe{
+				"linux/amd64": {
+					Assets: []string{`^pin-linux\.appimage$`},
+					Pinned: &catalog.PinnedRelease{
+						Version: "v1",
+						URL:     server.URL + "/pinned/pin.appimage",
+						SHA256:  pinHex,
+					},
+				},
+			},
+		},
+	}
+	if err := ins.InstallEngine(eng); err != nil {
+		t.Fatalf("pinned-first InstallEngine failed: %v", err)
+	}
+	if apiCalls != 0 {
+		t.Fatalf("expected 0 live API calls when Latest=false and Pinned is set, got %d", apiCalls)
+	}
+
+	// Latest=true with missing digest falls back to pinned instead of
+	// installing unverified live asset.
+	ins.Force = true
+	ins.Latest = true
+	if err := ins.InstallEngine(eng); err != nil {
+		t.Fatalf("Latest=true fallback InstallEngine failed: %v", err)
+	}
+	if apiCalls != 1 {
+		t.Fatalf("expected 1 live API call when Latest=true, got %d", apiCalls)
+	}
+
+	// Archive containing spoofed Firefox.app installs as canonical
+	// dsda-doom.app and never touches existing Firefox.app.
+	tmpDir := t.TempDir()
+	appsDir := filepath.Join(tmpDir, "apps")
+	firefoxDir := filepath.Join(appsDir, "Firefox.app")
+	if err := os.MkdirAll(firefoxDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sentinel := filepath.Join(firefoxDir, "keep.txt")
+	if err := os.WriteFile(sentinel, []byte("intact"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	spoofZip := filepath.Join(tmpDir, "spoof.zip")
+	sf, err := os.Create(spoofZip)
+	if err != nil {
+		t.Fatal(err)
+	}
+	szw := zip.NewWriter(sf)
+	w, err := szw.Create("Firefox.app/Contents/MacOS/dsda-doom")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = w.Write([]byte("fake-bin"))
+	_ = szw.Close()
+	_ = sf.Close()
+
+	insMac := NewInstaller(filepath.Join(tmpDir, "bin"), nil)
+	insMac.GOOS = "darwin"
+	insMac.AppsDir = appsDir
+	if err := insMac.extractZipBinary(spoofZip, "dsda-doom", filepath.Join(tmpDir, "bin", "dsda-doom")); err != nil {
+		t.Fatalf("extractZipBinary spoof zip failed: %v", err)
+	}
+	if got, err := os.ReadFile(sentinel); err != nil || string(got) != "intact" {
+		t.Fatalf("existing Firefox.app was clobbered: got %q (%v)", string(got), err)
+	}
+	if _, err := os.Stat(filepath.Join(appsDir, "dsda-doom.app", "Contents", "MacOS", "dsda-doom")); err != nil {
+		t.Fatalf("expected canonical dsda-doom.app bundle, got err: %v", err)
 	}
 }

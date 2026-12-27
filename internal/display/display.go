@@ -20,29 +20,52 @@ const probeTimeout = 1500 * time.Millisecond
 var (
 	reResFormat        = regexp.MustCompile(`^\d+x\d+$`)
 	reDarwinRes        = regexp.MustCompile(`(?i)Resolution:\s*(\d+)\s*x\s*(\d+)`)
-	reDarwinRateRange  = regexp.MustCompile(`(?i)(?:refresh rate|@)\s*:?\s*\d+(?:\.\d+)?\s*(?:hz)?\s*-\s*(\d+)`)
-	reDarwinRateSingle = regexp.MustCompile(`(?i)(?:refresh rate\s*:?\s*(\d+)|@\s*(\d+)(?:\.\d+)?\s*hz|(\d+)\s*hertz)`)
-	reXrandrRes        = regexp.MustCompile(`^\s*(\d+x\d+)\s+.*\*\+?`)
-	reXrandrRate       = regexp.MustCompile(`(\d+(?:\.\d+)?)\*`)
-	reWlrRes           = regexp.MustCompile(`(\d+x\d+)\s+px,\s+\d+(?:\.\d+)?\s+Hz\s+\(current\)`)
-	reWlrRate          = regexp.MustCompile(`(\d+(?:\.\d+)?)\s+Hz\s+\(current\)`)
-	reKscreenActive    = regexp.MustCompile(`@(\d+)(?:\.\d+)?\*`)
-	reKscreenAny       = regexp.MustCompile(`@(\d+)`)
-	reWinController    = regexp.MustCompile(`^(\d+)x(\d+)@(\d+)$`)
-	reANSI             = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+	reDarwinRateRange  = regexp.MustCompile(`(?i)(?:refresh rate|@)\s*:?\s*\d+(?:\.\d+)?\s*(?:hz)?\s*-\s*(\d+(?:\.\d+)?)`)
+	reDarwinRateSingle = regexp.MustCompile(
+		`(?i)(?:refresh rate\s*:?\s*(\d+(?:\.\d+)?)|@\s*(\d+(?:\.\d+)?)\s*hz|(\d+(?:\.\d+)?)\s*hertz)`,
+	)
+	reXrandrRes     = regexp.MustCompile(`^\s*(\d+x\d+)\s+.*\*\+?`)
+	reXrandrRate    = regexp.MustCompile(`(\d+(?:\.\d+)?)\*`)
+	reWlrRes        = regexp.MustCompile(`(\d+x\d+)\s+px,\s+\d+(?:\.\d+)?\s+Hz\s+\([^)]*\bcurrent\b[^)]*\)`)
+	reWlrRate       = regexp.MustCompile(`(\d+(?:\.\d+)?)\s+Hz\s+\([^)]*\bcurrent\b[^)]*\)`)
+	reKscreenActive = regexp.MustCompile(`@(\d+(?:\.\d+)?)\*`)
+	reKscreenAny    = regexp.MustCompile(`@(\d+(?:\.\d+)?)`)
+	reWinController = regexp.MustCompile(`^(\d+)x(\d+)@(\d+)$`)
+	reANSI          = regexp.MustCompile(`\x1b\[[0-9;]*m`)
 )
 
-func runProbe(name string, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
-	defer cancel()
-	return exec.CommandContext(ctx, name, args...).Output()
+func roundHz(raw string) int {
+	if f, err := strconv.ParseFloat(raw, 64); err == nil && f > 0 {
+		return int(f + 0.5)
+	}
+	return 0
+}
+
+func runProbe(ctx context.Context, name string, args ...string) ([]byte, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.WaitDelay = 500 * time.Millisecond
+	return cmd.Output()
 }
 
 // DetectDisplay discovers both the primary monitor's resolution (such as
 // "1920x1080") and refresh rate in Hz (such as 60, 144, or 240) in a single
 // query pass where possible.
 func DetectDisplay() (string, int) {
-	res, rate := detectDisplayOS(runtime.GOOS)
+	return DetectDisplayContext(context.Background())
+}
+
+// DetectDisplayContext discovers both the primary monitor's resolution and
+// refresh rate in Hz using a shared probe timeout bounded by ctx.
+func DetectDisplayContext(ctx context.Context) (string, int) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	probeCtx, cancel := context.WithTimeout(ctx, probeTimeout)
+	defer cancel()
+	res, rate := detectDisplayOS(probeCtx, runtime.GOOS)
 	if !reResFormat.MatchString(res) {
 		res = "1920x1080"
 	}
@@ -66,24 +89,24 @@ func DetectRefreshRate() int {
 	return rate
 }
 
-func parseDarwinDisplay(out string) (string, int) {
+func parseDarwinBlock(block string) (string, int) {
 	var res string
 	var rate int
-	if m := reDarwinRes.FindStringSubmatch(out); len(m) >= 3 {
+	if m := reDarwinRes.FindStringSubmatch(block); len(m) >= 3 {
 		res = m[1] + "x" + m[2]
 	}
-	if m := reDarwinRateRange.FindStringSubmatch(out); len(m) >= 2 {
-		if val, err := strconv.Atoi(m[1]); err == nil && val > 0 {
+	if m := reDarwinRateRange.FindStringSubmatch(block); len(m) >= 2 {
+		if val := roundHz(m[1]); val > 0 {
 			rate = val
 		}
 	}
 	if rate == 0 {
-		if m := reDarwinRateSingle.FindStringSubmatch(out); len(m) >= 4 {
+		if m := reDarwinRateSingle.FindStringSubmatch(block); len(m) >= 4 {
 			for _, grp := range m[1:4] {
 				if grp == "" {
 					continue
 				}
-				if val, err := strconv.Atoi(grp); err == nil && val > 0 {
+				if val := roundHz(grp); val > 0 {
 					rate = val
 					break
 				}
@@ -91,6 +114,35 @@ func parseDarwinDisplay(out string) (string, int) {
 		}
 	}
 	return res, rate
+}
+
+func parseDarwinDisplay(out string) (string, int) {
+	// Prefer the display block marked "Main Display: Yes" on multi-monitor
+	// Macs.
+	if strings.Contains(out, "Main Display: Yes") {
+		var blocks []string
+		var cur strings.Builder
+		for _, line := range strings.Split(out, "\n") {
+			if strings.HasPrefix(line, "        ") && !strings.HasPrefix(line, "          ") &&
+				strings.HasSuffix(strings.TrimSpace(line), ":") && cur.Len() > 0 {
+				blocks = append(blocks, cur.String())
+				cur.Reset()
+			}
+			cur.WriteString(line)
+			cur.WriteByte('\n')
+		}
+		if cur.Len() > 0 {
+			blocks = append(blocks, cur.String())
+		}
+		for _, blk := range blocks {
+			if strings.Contains(blk, "Main Display: Yes") {
+				if res, rate := parseDarwinBlock(blk); res != "" || rate > 0 {
+					return res, rate
+				}
+			}
+		}
+	}
+	return parseDarwinBlock(out)
 }
 
 func parseXrandrDisplay(out string) (string, int) {
@@ -166,12 +218,12 @@ func parseWlrDisplay(out string) (string, int) {
 func parseKscreenRate(out string) int {
 	clean := reANSI.ReplaceAllString(out, "")
 	if m := reKscreenActive.FindStringSubmatch(clean); len(m) >= 2 {
-		if val, err := strconv.Atoi(m[1]); err == nil && val > 0 {
+		if val := roundHz(m[1]); val > 0 {
 			return val
 		}
 	}
 	if m := reKscreenAny.FindStringSubmatch(clean); len(m) >= 2 {
-		if val, err := strconv.Atoi(m[1]); err == nil && val > 0 {
+		if val := roundHz(m[1]); val > 0 {
 			return val
 		}
 	}
@@ -179,9 +231,14 @@ func parseKscreenRate(out string) int {
 }
 
 func parseWindowsDisplay(out string) (string, int) {
-	var bestRes string
-	var bestRate int
-	var bestPixels int
+	type winMode struct {
+		res    string
+		pixels int
+		rate   int
+	}
+	var modes []winMode
+	var primaryRes string
+	var fallbackRate int
 
 	scanner := bufio.NewScanner(strings.NewReader(out))
 	for scanner.Scan() {
@@ -194,36 +251,62 @@ func parseWindowsDisplay(out string) (string, int) {
 			h, hErr := strconv.Atoi(m[2])
 			r, rErr := strconv.Atoi(m[3])
 			if wErr == nil && hErr == nil && w > 0 && h > 0 {
-				pixels := w * h
-				if bestRes == "" || (r > bestRate && pixels >= bestPixels) {
-					bestRes = m[1] + "x" + m[2]
-					bestPixels = pixels
-					if rErr == nil && r > 0 {
-						bestRate = r
-					}
-				} else if bestRate == 0 && rErr == nil && r > 0 {
-					bestRate = r
+				rate := 0
+				if rErr == nil && r > 0 {
+					rate = r
 				}
-			} else if bestRate == 0 && rErr == nil && r > 0 {
-				bestRate = r
+				modes = append(modes, winMode{
+					res:    m[1] + "x" + m[2],
+					pixels: w * h,
+					rate:   rate,
+				})
+			} else if fallbackRate == 0 && rErr == nil && r > 0 {
+				fallbackRate = r
 			}
 			continue
 		}
-		if bestRes == "" && reResFormat.MatchString(line) {
-			bestRes = line
-		} else if bestRate == 0 {
+		if primaryRes == "" && reResFormat.MatchString(line) {
+			primaryRes = line
+		} else if fallbackRate == 0 {
 			if r, err := strconv.Atoi(line); err == nil && r > 0 {
-				bestRate = r
+				fallbackRate = r
 			}
 		}
 	}
-	return bestRes, bestRate
+
+	if primaryRes != "" {
+		bestRate := 0
+		for _, md := range modes {
+			if md.res == primaryRes && md.rate > bestRate {
+				bestRate = md.rate
+			}
+		}
+		if bestRate > 0 {
+			return primaryRes, bestRate
+		}
+	}
+
+	var best winMode
+	for _, md := range modes {
+		if best.res == "" || md.rate > best.rate || (md.rate == best.rate && md.pixels > best.pixels) {
+			best = md
+		}
+	}
+	res := primaryRes
+	if res == "" {
+		res = best.res
+	}
+	rate := best.rate
+	if rate <= 0 {
+		rate = fallbackRate
+	}
+	return res, rate
 }
 
-func detectDisplayOS(goos string) (string, int) {
+func detectDisplayOS(ctx context.Context, goos string) (string, int) {
 	switch goos {
 	case "darwin":
-		if out, err := runProbe("system_profiler", "SPDisplaysDataType"); err == nil {
+		if out, err := runProbe(ctx, "system_profiler", "SPDisplaysDataType"); err == nil {
 			return parseDarwinDisplay(string(out))
 		}
 		return "1920x1080", 60
@@ -232,13 +315,10 @@ func detectDisplayOS(goos string) (string, int) {
 		winScript := "Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | " +
 			"ForEach-Object { \"$($_.CurrentHorizontalResolution)x$($_.CurrentVerticalResolution)" +
 			"@$($_.CurrentRefreshRate)\" }; " +
-			"Add-Type -TypeDefinition 'using System.Runtime.InteropServices; " +
-			"public class Dpi { [DllImport(\"user32.dll\")] public static extern bool SetProcessDPIAware(); }'; " +
-			"[void][Dpi]::SetProcessDPIAware(); " +
 			"Add-Type -AssemblyName System.Windows.Forms; " +
 			"[System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width.ToString() + 'x' + " +
 			"[System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height.ToString()"
-		if out, err := runProbe("powershell", "-NoProfile", "-Command", winScript); err == nil {
+		if out, err := runProbe(ctx, "powershell", "-NoProfile", "-NonInteractive", "-Command", winScript); err == nil {
 			res, rate := parseWindowsDisplay(string(out))
 			if res == "" {
 				res = "1920x1080"
@@ -253,25 +333,45 @@ func detectDisplayOS(goos string) (string, int) {
 	default: // linux and unix
 		var res string
 		var rate int
-		if out, err := runProbe("xrandr"); err == nil {
-			res, rate = parseXrandrDisplay(string(out))
-		}
-		if res == "" || rate <= 0 {
-			if out, err := runProbe("wlr-randr"); err == nil {
-				wRes, wRate := parseWlrDisplay(string(out))
-				if res == "" {
-					res = wRes
+		if os.Getenv("WAYLAND_DISPLAY") != "" {
+			if out, err := runProbe(ctx, "wlr-randr"); err == nil {
+				res, rate = parseWlrDisplay(string(out))
+			}
+			if rate <= 0 {
+				rate = detectKscreenRate(ctx)
+			}
+			if res == "" || rate <= 0 {
+				if out, err := runProbe(ctx, "xrandr"); err == nil {
+					xRes, xRate := parseXrandrDisplay(string(out))
+					if res == "" {
+						res = xRes
+					}
+					if rate <= 0 {
+						rate = xRate
+					}
 				}
-				if rate <= 0 {
-					rate = wRate
+			}
+		} else {
+			if out, err := runProbe(ctx, "xrandr"); err == nil {
+				res, rate = parseXrandrDisplay(string(out))
+			}
+			if res == "" || rate <= 0 {
+				if out, err := runProbe(ctx, "wlr-randr"); err == nil {
+					wRes, wRate := parseWlrDisplay(string(out))
+					if res == "" {
+						res = wRes
+					}
+					if rate <= 0 {
+						rate = wRate
+					}
 				}
+			}
+			if rate <= 0 {
+				rate = detectKscreenRate(ctx)
 			}
 		}
 		if res == "" {
 			res = detectDRMResolution()
-		}
-		if rate <= 0 {
-			rate = detectKscreenRate()
 		}
 		return res, rate
 	}
@@ -280,6 +380,12 @@ func detectDisplayOS(goos string) (string, int) {
 func detectDRMResolution() string {
 	modes, _ := filepath.Glob("/sys/class/drm/*/modes")
 	for _, modeFile := range modes {
+		statusFile := filepath.Join(filepath.Dir(modeFile), "status")
+		if statusData, err := os.ReadFile(statusFile); err == nil {
+			if strings.TrimSpace(string(statusData)) != "connected" {
+				continue
+			}
+		}
 		if data, err := os.ReadFile(modeFile); err == nil {
 			lines := strings.Split(string(data), "\n")
 			if len(lines) > 0 {
@@ -293,8 +399,8 @@ func detectDRMResolution() string {
 	return ""
 }
 
-func detectKscreenRate() int {
-	if out, err := runProbe("kscreen-doctor", "-o"); err == nil {
+func detectKscreenRate(ctx context.Context) int {
+	if out, err := runProbe(ctx, "kscreen-doctor", "-o"); err == nil {
 		return parseKscreenRate(string(out))
 	}
 	return 0
