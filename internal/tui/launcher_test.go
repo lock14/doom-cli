@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/lock14/doom-cli/internal/catalog"
 	"github.com/lock14/doom-cli/internal/config"
@@ -88,14 +88,14 @@ func TestModel_Navigation(t *testing.T) {
 	m := initialModel(cat, nil, ClassicTheme, false)
 
 	// Down key
-	newM, _ := m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	newM, _ := m.Update(keyCode(tea.KeyDown))
 	m = newM.(model)
 	if m.cursor != 1 {
 		t.Errorf("expected cursor 1 after Down, got %d", m.cursor)
 	}
 
 	// Enter key with missing required WADs stays in TUI and sets status message
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	newM, _ = m.Update(keyCode(tea.KeyEnter))
 	m = newM.(model)
 	if m.selected != nil {
 		t.Fatalf("expected nil selected when required WADs are missing, got: %v", m.selected)
@@ -109,7 +109,7 @@ func TestModel_Navigation(t *testing.T) {
 	// Viewer and sets status message
 	m.viewingReadme = true
 	m.statusMsg = ""
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	newM, _ = m.Update(keyCode(tea.KeyEnter))
 	m = newM.(model)
 	if m.viewingReadme || m.selected != nil || m.statusMsg != wantStatus {
 		t.Fatalf(
@@ -132,7 +132,7 @@ func TestModel_Navigation(t *testing.T) {
 	savedIWAD := m.filtered[m.cursor].IWAD
 	m.filtered[m.cursor].IWAD = ""
 	m.statusMsg = ""
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	newM, _ = m.Update(keyCode(tea.KeyEnter))
 	m = newM.(model)
 	if m.selected != nil || m.statusMsg != wantStatus {
 		t.Fatalf("expected empty IWAD preset to be blocked on Enter with status %q, got selected=%v statusMsg=%q",
@@ -141,7 +141,7 @@ func TestModel_Navigation(t *testing.T) {
 	m.filtered[m.cursor].IWAD = savedIWAD
 
 	// With valid IWAD and PWADs present, Enter selects the preset
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	newM, _ = m.Update(keyCode(tea.KeyEnter))
 	m = newM.(model)
 	if m.selected == nil || m.selected.Name != "Eviternity II" {
 		t.Fatalf("expected 'Eviternity II' selected when WADs present, got: %v", m.selected)
@@ -153,17 +153,17 @@ func TestModel_View_QuittingAndSelected(t *testing.T) {
 	m := initialModel(cat, nil, ClassicTheme, false)
 
 	m.quitting = true
-	if view := m.View(); !strings.Contains(view, "Cancelled.") {
+	if view := viewString(m); !strings.Contains(view, "Cancelled.") {
 		t.Errorf("expected 'Cancelled.', got %q", view)
 	}
 
 	m.selected = &cat.Presets[0]
-	if view := m.View(); !strings.Contains(view, "Launching Alien Vendetta") {
+	if view := viewString(m); !strings.Contains(view, "Launching Alien Vendetta") {
 		t.Errorf("expected 'Launching Alien Vendetta' when selected and quitting, got %q", view)
 	}
 
 	m.quitting = false
-	if view := m.View(); !strings.Contains(view, "Launching Alien Vendetta") {
+	if view := viewString(m); !strings.Contains(view, "Launching Alien Vendetta") {
 		t.Errorf("expected 'Launching Alien Vendetta', got %q", view)
 	}
 }
@@ -222,7 +222,7 @@ func TestModel_WithCustomTheme(t *testing.T) {
 		t.Fatalf("expected theme 'plasma', got %q", m.theme.Name)
 	}
 
-	view := m.View()
+	view := viewString(m)
 	if !strings.Contains(view, "Alien Vendetta") {
 		t.Errorf("expected view to contain Alien Vendetta with custom theme")
 	}
@@ -252,7 +252,7 @@ func TestModel_CustomPresetAndEngine(t *testing.T) {
 	}
 
 	m := initialModel(cat, nil, ClassicTheme, false)
-	view := m.View()
+	view := viewString(m)
 
 	if !strings.Contains(view, "[WOOF") {
 		t.Errorf("expected custom engine tag [WOOF] in view:\n%s", view)
@@ -278,12 +278,12 @@ func TestModel_PagingAndControlNavigation(t *testing.T) {
 	m = newM.(model)
 
 	// Ctrl+J moves down, Ctrl+K moves up
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlJ})
+	newM, _ = m.Update(keyCtrl('j'))
 	m = newM.(model)
 	if m.cursor != 1 {
 		t.Fatalf("expected cursor 1 after Ctrl+J, got %d", m.cursor)
 	}
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlK})
+	newM, _ = m.Update(keyCtrl('k'))
 	m = newM.(model)
 	if m.cursor != 0 {
 		t.Fatalf("expected cursor 0 after Ctrl+K, got %d", m.cursor)
@@ -295,28 +295,28 @@ func TestModel_PagingAndControlNavigation(t *testing.T) {
 	if halfStep < 1 {
 		halfStep = 1
 	}
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyPgDown})
+	newM, _ = m.Update(keyCode(tea.KeyPgDown))
 	m = newM.(model)
 	if m.cursor != geom.maxVisible {
 		t.Fatalf("expected cursor %d after PgDown, got %d", geom.maxVisible, m.cursor)
 	}
 
 	// Ctrl+D advances by half page (halfStep)
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlD})
+	newM, _ = m.Update(keyCtrl('d'))
 	m = newM.(model)
 	if m.cursor != geom.maxVisible+halfStep {
 		t.Fatalf("expected cursor %d after Ctrl+D, got %d", geom.maxVisible+halfStep, m.cursor)
 	}
 
 	// PgUp moves back by full page (geom.maxVisible)
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyPgUp})
+	newM, _ = m.Update(keyCode(tea.KeyPgUp))
 	m = newM.(model)
 	if m.cursor != halfStep {
 		t.Fatalf("expected cursor %d after PgUp, got %d", halfStep, m.cursor)
 	}
 
 	// Ctrl+U moves back by half page to 0
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlU})
+	newM, _ = m.Update(keyCtrl('u'))
 	m = newM.(model)
 	if m.cursor != 0 {
 		t.Fatalf("expected cursor 0 after Ctrl+U, got %d", m.cursor)
@@ -324,7 +324,7 @@ func TestModel_PagingAndControlNavigation(t *testing.T) {
 
 	// Printable 'q' and 'i' on empty filter feed into text input rather than
 	// quitting
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}})
+	newM, _ = m.Update(keyRune('q'))
 	m = newM.(model)
 	if m.quitting {
 		t.Fatal("expected 'q' not to quit launcher when filter is focused")
@@ -335,14 +335,13 @@ func TestModel_PagingAndControlNavigation(t *testing.T) {
 
 	// Home and End move the filter text input cursor without resetting preset
 	// list cursor
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'u', 'a', 'k', 'e'}})
-	m = newM.(model)
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyHome})
+	m = sendText(m, "uake")
+	newM, _ = m.Update(keyCode(tea.KeyHome))
 	m = newM.(model)
 	if m.input.Position() != 0 {
 		t.Fatalf("expected filter input cursor at 0 after Home, got %d", m.input.Position())
 	}
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnd})
+	newM, _ = m.Update(keyCode(tea.KeyEnd))
 	m = newM.(model)
 	if m.input.Position() != len(m.input.Value()) {
 		t.Fatalf("expected filter input cursor at %d after End, got %d", len(m.input.Value()), m.input.Position())
@@ -407,7 +406,7 @@ func TestModel_SearchTokens_CompatibilityAndReadiness(t *testing.T) {
 
 	// Switch to full Catalog view via F3 to search across installed and
 	// uninstalled presets
-	newM, _ := m.Update(tea.KeyMsg{Type: tea.KeyF3})
+	newM, _ := m.Update(keyCode(tea.KeyF3))
 	m = newM.(model)
 
 	// Filter by compatibility "MBF21"
@@ -441,7 +440,7 @@ func TestHandleFetchAssets_MissingRequiredAndEmptyRoots(t *testing.T) {
 
 	// 1. Empty wadRoots and nil paths
 	mEmpty := initialModel(cat, nil, ClassicTheme, false)
-	newM, _ := mEmpty.Update(tea.KeyMsg{Type: tea.KeyCtrlF})
+	newM, _ := mEmpty.Update(keyCtrl('f'))
 	mEmpty = newM.(model)
 	if !strings.HasPrefix(mEmpty.statusMsg, "✗") {
 		t.Errorf("expected error statusMsg when no WAD dir configured, got %q", mEmpty.statusMsg)
@@ -453,7 +452,7 @@ func TestHandleFetchAssets_MissingRequiredAndEmptyRoots(t *testing.T) {
 	emptySteam := t.TempDir()
 	mMiss := initialModel(cat, []string{emptyWads}, ClassicTheme, false)
 	mMiss.steamSearchRoots = []string{emptySteam}
-	newM, cmd := mMiss.Update(tea.KeyMsg{Type: tea.KeyCtrlF})
+	newM, cmd := mMiss.Update(keyCtrl('f'))
 	mMiss = newM.(model)
 	if !mMiss.fetching || cmd == nil {
 		t.Fatalf("expected async fetch in progress (fetching=%v, cmd=%v)", mMiss.fetching, cmd)
@@ -474,9 +473,9 @@ func TestHandleFetchAssets_MissingRequiredAndEmptyRoots(t *testing.T) {
 
 	// 3. Pressing Esc while fetching cancels fetch without quitting launcher
 	// and keeps fetching==true until the background goroutine finishes.
-	newM, fetchCmd := mMiss.Update(tea.KeyMsg{Type: tea.KeyCtrlF})
+	newM, fetchCmd := mMiss.Update(keyCtrl('f'))
 	mMiss = newM.(model)
-	newM, quitCmd := mMiss.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	newM, quitCmd := mMiss.Update(keyCode(tea.KeyEscape))
 	mMiss = newM.(model)
 	if mMiss.quitting || quitCmd != nil || !mMiss.fetchCancelling || !mMiss.fetching {
 		t.Errorf(
@@ -516,12 +515,12 @@ func TestInitialModeConfigAndEngines(t *testing.T) {
 		t.Fatalf("expected InitialModeConfig to open Config Manager on Tab 1, got viewing=%v cfgMgr=%v",
 			mCfg.viewingConfigMgr, mCfg.cfgMgr)
 	}
-	newM, cmd := mCfg.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	newM, cmd := mCfg.Update(keyCode(tea.KeyEscape))
 	mCfg = newM.(model)
 	if !mCfg.quitting || cmd == nil {
 		t.Errorf("expected Esc in InitialModeConfig to quit, got quitting=%v cmd=%v", mCfg.quitting, cmd)
 	}
-	if got := mCfg.View(); got != "" {
+	if got := mCfg.View().Content; got != "" {
 		t.Errorf("expected empty View() when quitting from InitialModeConfig, got %q", got)
 	}
 
@@ -539,12 +538,12 @@ func TestInitialModeConfigAndEngines(t *testing.T) {
 		t.Fatalf("expected InitialModeEngines to open Config Manager on Tab 2, got viewing=%v cfgMgr=%v",
 			mEng.viewingConfigMgr, mEng.cfgMgr)
 	}
-	newM, cmd = mEng.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	newM, cmd = mEng.Update(keyCode(tea.KeyEscape))
 	mEng = newM.(model)
 	if !mEng.quitting || cmd == nil {
 		t.Errorf("expected Esc in InitialModeEngines to quit, got quitting=%v cmd=%v", mEng.quitting, cmd)
 	}
-	if got := mEng.View(); got != "" {
+	if got := mEng.View().Content; got != "" {
 		t.Errorf("expected empty View() when quitting from InitialModeEngines, got %q", got)
 	}
 }
@@ -581,7 +580,7 @@ func TestModel_FilteringAndPreviewTaxonomyMetadata(t *testing.T) {
 	// and Link appear
 	m.updateFiltered("AUGER;ZENITH")
 	m.cursor = 0
-	view := m.View()
+	view := viewString(m)
 	for _, want := range []string{
 		"Genre:", "Cyberpunk Adventure",
 		"Difficulty:", "Moderate",
@@ -610,7 +609,7 @@ func TestModel_InstalledLibraryToggleAutoCatalogAndOptionalGamePreview(t *testin
 		t.Fatalf("expected 0-installed model to auto-open catalog (%d), got showAll=%v auto=%v len=%d",
 			len(cat.Presets), mZero.showAllPresets, mZero.autoCatalog, len(mZero.filtered))
 	}
-	if view := mZero.View(); !strings.Contains(view, "Catalog (37 • 0 ready)") {
+	if view := mZero.View().Content; !strings.Contains(view, "Catalog (37 • 0 ready)") {
 		t.Errorf("expected 'Catalog (37 • 0 ready)' title, got:\n%s", view)
 	}
 
@@ -625,12 +624,12 @@ func TestModel_InstalledLibraryToggleAutoCatalogAndOptionalGamePreview(t *testin
 	paths := isolatedConfigPaths(t)
 	mZero.paths = paths
 	mZero.appConfig = &config.AppConfig{}
-	newM, _ = mZero.Update(tea.KeyMsg{Type: tea.KeyCtrlG})
+	newM, _ = mZero.Update(keyCtrl('g'))
 	mZero = newM.(model)
 	mZero.cfgMgr.wadsDirInput.SetValue(populatedDir)
-	newM, _ = mZero.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	newM, _ = mZero.Update(keyCtrl('s'))
 	mZero = newM.(model)
-	newM, _ = mZero.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	newM, _ = mZero.Update(keyCode(tea.KeyEscape))
 	mZero = newM.(model)
 	if mZero.showAllPresets || len(mZero.filtered) != 2 {
 		t.Fatalf("expected transition to Installed mode with 2 presets after saving WADs Dir, got showAll=%v len=%d",
@@ -648,7 +647,7 @@ func TestModel_InstalledLibraryToggleAutoCatalogAndOptionalGamePreview(t *testin
 			mLib.showAllPresets, len(mLib.filtered), mLib.cursor)
 	}
 
-	hereticView := mLib.View()
+	hereticView := mLib.View().Content
 	if lines := strings.Split(hereticView, "\n"); len(lines) > 24 {
 		t.Errorf("Heretic preview at 80x24 produced %d lines, want <= 24", len(lines))
 	}
@@ -659,17 +658,17 @@ func TestModel_InstalledLibraryToggleAutoCatalogAndOptionalGamePreview(t *testin
 	}
 
 	// F3 switches to full Catalog mode; Ctrl+T switches back to Installed mode
-	newM, _ = mLib.Update(tea.KeyMsg{Type: tea.KeyF3})
+	newM, _ = mLib.Update(keyCode(tea.KeyF3))
 	mLib = newM.(model)
 	if !mLib.showAllPresets || len(mLib.filtered) != len(cat.Presets) {
 		t.Fatalf("expected F3 to show all %d presets, got showAll=%v len=%d",
 			len(cat.Presets), mLib.showAllPresets, len(mLib.filtered))
 	}
-	if !strings.Contains(mLib.View(), "Catalog (37 • F3: ready)") {
+	if !strings.Contains(mLib.View().Content, "Catalog (37 • F3: ready)") {
 		t.Errorf("expected 'Catalog (37 • F3: ready)' title in catalog mode")
 	}
 
-	newM, _ = mLib.Update(tea.KeyMsg{Type: tea.KeyCtrlT})
+	newM, _ = mLib.Update(keyCtrl('t'))
 	mLib = newM.(model)
 	if mLib.showAllPresets || len(mLib.filtered) != 2 {
 		t.Fatalf("expected Ctrl+T to return to 2 installed presets, got showAll=%v len=%d",

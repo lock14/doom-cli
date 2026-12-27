@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/lock14/doom-cli/internal/catalog"
 	"github.com/lock14/doom-cli/internal/config"
@@ -26,49 +26,48 @@ func TestModel_LaunchOptionsView_EphemeralAndPersistent(t *testing.T) {
 	m = newM.(model)
 
 	// Open Launch Options via Ctrl+O
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlO})
+	newM, _ = m.Update(keyCtrl('o'))
 	m = newM.(model)
 	if !m.viewingLaunchOpts || m.launchOpts == nil {
 		t.Fatal("expected viewingLaunchOpts == true after Ctrl+O")
 	}
 
 	// Verify 80x24 height budget
-	if lines := strings.Split(m.View(), "\n"); len(lines) > 24 {
+	if lines := strings.Split(viewString(m), "\n"); len(lines) > 24 {
 		t.Errorf("Launch Options View() at 80x24 produced %d lines, want <= 24", len(lines))
 	}
 
 	// Move to Skill field (cursor 1) and select Ultra-Violence (4 right
 	// presses)
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	newM, _ = m.Update(keyCode(tea.KeyDown))
 	m = newM.(model)
 	for i := 0; i < 4; i++ {
-		newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRight})
+		newM, _ = m.Update(keyCode(tea.KeyRight))
 		m = newM.(model)
 	}
 
 	// Move to Warp field (cursor 2) and type "15"
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	newM, _ = m.Update(keyCode(tea.KeyDown))
 	m = newM.(model)
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'1', '5'}})
-	m = newM.(model)
+	m = sendText(m, "15")
 
 	// Move to Pistol Start (cursor 3) and toggle via Space
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	newM, _ = m.Update(keyCode(tea.KeyDown))
 	m = newM.(model)
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeySpace})
+	newM, _ = m.Update(keyCode(tea.KeySpace))
 	m = newM.(model)
 
 	// Move to Optional WAD checkbox (focusIdx 9 for DOOM II's idkfa 2024.wad)
 	// and uncheck it
 	for m.launchOpts.focusIdx < 9 {
-		newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+		newM, _ = m.Update(keyCode(tea.KeyDown))
 		m = newM.(model)
 	}
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeySpace})
+	newM, _ = m.Update(keyCode(tea.KeySpace))
 	m = newM.(model)
 
 	// Save persistent override via Ctrl+S
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	newM, _ = m.Update(keyCtrl('s'))
 	m = newM.(model)
 	if !strings.Contains(m.launchOpts.statusMsg, "Saved override") {
 		t.Fatalf("expected Saved override status message, got %q", m.launchOpts.statusMsg)
@@ -84,7 +83,7 @@ func TestModel_LaunchOptionsView_EphemeralAndPersistent(t *testing.T) {
 	}
 
 	// Reset override via Ctrl+R
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlR})
+	newM, _ = m.Update(keyCtrl('r'))
 	m = newM.(model)
 	if !strings.Contains(m.launchOpts.statusMsg, "Reset") {
 		t.Fatalf("expected Reset status message, got %q", m.launchOpts.statusMsg)
@@ -95,7 +94,7 @@ func TestModel_LaunchOptionsView_EphemeralAndPersistent(t *testing.T) {
 
 	// Ephemeral launch via Enter when DOOM2.WAD is missing stays in TUI and
 	// returns to browser with error status
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	newM, _ = m.Update(keyCode(tea.KeyEnter))
 	m = newM.(model)
 	if m.quitting || m.selected != nil || m.viewingLaunchOpts {
 		t.Fatalf(
@@ -117,9 +116,9 @@ func TestModel_LaunchOptionsView_EphemeralAndPersistent(t *testing.T) {
 	}
 	m.dirIndex = catalog.NewDirIndex(wadsDir).WithCatalog(cat)
 
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlO})
+	newM, _ = m.Update(keyCtrl('o'))
 	m = newM.(model)
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	newM, _ = m.Update(keyCode(tea.KeyEnter))
 	m = newM.(model)
 	if !m.quitting || m.selected == nil {
 		t.Fatal("expected Enter in Launch Options with DOOM2.WAD present to select preset and quit")
@@ -127,7 +126,7 @@ func TestModel_LaunchOptionsView_EphemeralAndPersistent(t *testing.T) {
 	if !m.selected.EngineOverridden {
 		t.Error("expected selected.EngineOverridden == true from Launch Options")
 	}
-	if gotView := m.View(); gotView != "Launching Doom II...\n" {
+	if gotView := viewString(m); gotView != "Launching Doom II...\n" {
 		t.Errorf("View() after Launch Options Enter = %q, want %q", gotView, "Launching Doom II...\n")
 	}
 }
@@ -160,7 +159,7 @@ func TestLaunchOptions_PreExistingOverride_IdempotentSaveAndReset(t *testing.T) 
 
 	// Open Launch Options via Ctrl+O and verify set.args="-skill 3" loaded into
 	// skillIdx
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlO})
+	newM, _ = m.Update(keyCtrl('o'))
 	m = newM.(model)
 	if m.launchOpts.skillIdx != 3 {
 		t.Errorf("expected skillIdx=3 from set.args, got %d", m.launchOpts.skillIdx)
@@ -168,16 +167,16 @@ func TestLaunchOptions_PreExistingOverride_IdempotentSaveAndReset(t *testing.T) 
 
 	// Open Contextual Help from Launch Options via F1 and verify Launch Options
 	// is first
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyF1})
+	newM, _ = m.Update(keyCode(tea.KeyF1))
 	m = newM.(model)
 	if !strings.Contains(m.helpViewport.View(), "Launch Options & Preset Config (Ctrl+O / F4) — Active View") {
 		t.Errorf("expected Launch Options active view heading in F1 help:\n%s", m.helpViewport.View())
 	}
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	newM, _ = m.Update(keyCode(tea.KeyEscape))
 	m = newM.(model)
 
 	// Save via Ctrl+S and verify args are not duplicated in m.catalog
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	newM, _ = m.Update(keyCtrl('s'))
 	m = newM.(model)
 	pSaved, err := m.catalog.FindExact("doom-ii")
 	if err != nil {
@@ -188,7 +187,7 @@ func TestLaunchOptions_PreExistingOverride_IdempotentSaveAndReset(t *testing.T) 
 	}
 
 	// Reset via Ctrl+R and verify curated defaults are restored in m.catalog
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlR})
+	newM, _ = m.Update(keyCtrl('r'))
 	m = newM.(model)
 	pReset, err := m.catalog.FindExact("doom-ii")
 	if err != nil {
@@ -217,7 +216,7 @@ func TestLaunchOptions_BoomFieldSkipping_SetArgs_And_SurgicalConfigSave(t *testi
 	m.detectedRes = "1920x1080"
 	m.detectedRate = 60
 
-	newM, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlO})
+	newM, _ := m.Update(keyCtrl('o'))
 	m = newM.(model)
 	// Pre-populate soloNet/complevelIdx to verify synthesizeAppendArgs
 	// suppresses Boom flags on UZDoom
@@ -229,22 +228,22 @@ func TestLaunchOptions_BoomFieldSkipping_SetArgs_And_SurgicalConfigSave(t *testi
 	// Step down from Respawn (index 6) and verify Solo-Net (7) and Complevel
 	// (8) are skipped
 	m.launchOpts.focusIdx = launchFieldRespawn
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	newM, _ = m.Update(keyCode(tea.KeyDown))
 	m = newM.(model)
 	if m.launchOpts.focusIdx == launchFieldSoloNet || m.launchOpts.focusIdx == launchFieldComplevel {
 		t.Errorf("expected Down on UZDoom to skip Boom-only fields, landed on %d", m.launchOpts.focusIdx)
 	}
 	// Verify '?' on non-text field opens Contextual Help
 	m.launchOpts.focusIdx = launchFieldEngine
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'?'}})
+	newM, _ = m.Update(keyRune('?'))
 	m = newM.(model)
 	if !m.viewingHelp || m.helpMode != helpModeLaunchOptions {
 		t.Errorf("expected '?' on non-text field to open helpModeLaunchOptions, got %v/%d",
 			m.viewingHelp, m.helpMode)
 	}
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'?'}})
+	newM, _ = m.Update(keyRune('?'))
 	m = newM.(model)
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	newM, _ = m.Update(keyCode(tea.KeyEscape))
 	m = newM.(model)
 
 	// 2. Preset with curated complevel ("sigil" has complevel 3) displays
@@ -258,12 +257,12 @@ func TestLaunchOptions_BoomFieldSkipping_SetArgs_And_SurgicalConfigSave(t *testi
 	}
 	mSigil := initialModel(cat, []string{paths.WadsDir}, ClassicTheme, false, "sigil")
 	mSigil.customCatalogDir = paths.CatalogDir
-	newM, _ = mSigil.Update(tea.KeyMsg{Type: tea.KeyCtrlO})
+	newM, _ = mSigil.Update(keyCtrl('o'))
 	mSigil = newM.(model)
-	if !strings.Contains(mSigil.View(), "Default (3: Ult. Doom)") {
-		t.Errorf("expected sigil Launch Options to display 'Default (3: Ult. Doom)', got:\n%s", mSigil.View())
+	if !strings.Contains(mSigil.View().Content, "Default (3: Ult. Doom)") {
+		t.Errorf("expected sigil Launch Options to display 'Default (3: Ult. Doom)', got:\n%s", mSigil.View().Content)
 	}
-	newM, _ = mSigil.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	newM, _ = mSigil.Update(keyCtrl('s'))
 	mSigil = newM.(model)
 
 	_, savedOv, err := catalog.LoadPresetBaseAndOverride(paths.CatalogDir, "sigil")
@@ -281,12 +280,12 @@ func TestLaunchOptions_BoomFieldSkipping_SetArgs_And_SurgicalConfigSave(t *testi
 
 	// 3. Config Manager Tab 1 surgical save keeps default theme/nerd_fonts
 	// sources untouched, and Tab 2 warns before discarding unsaved engine edits
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlG})
+	newM, _ = m.Update(keyCtrl('g'))
 	m = newM.(model)
 	m.cfgMgr.focusIdx = cliFieldBinDir
 	customBin := filepath.Join(paths.ConfigDir, "custom-bin")
 	m.cfgMgr.binDirInput.SetValue(customBin)
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	newM, _ = m.Update(keyCtrl('s'))
 	m = newM.(model)
 	if m.themeSource != "default" || m.nerdFontsSource != "default" {
 		t.Errorf("expected untouched theme/nerdFonts sources to stay 'default', got %q / %q",
@@ -300,17 +299,17 @@ func TestLaunchOptions_BoomFieldSkipping_SetArgs_And_SurgicalConfigSave(t *testi
 
 	// Tab 2 unsaved switch guard (move off text input before sending ']')
 	m.cfgMgr.focusIdx = cliFieldTheme
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{']'}})
+	newM, _ = m.Update(keyRune(']'))
 	m = newM.(model)
 	m.cfgMgr.engBadgeInput.SetValue("CUST")
 	m.cfgMgr.focusIdx = engFieldSelect
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRight})
+	newM, _ = m.Update(keyCode(tea.KeyRight))
 	m = newM.(model)
 	if m.cfgMgr.engineIdx != 0 || !strings.Contains(m.cfgMgr.statusMsg, "Unsaved") {
 		t.Errorf("expected first Right press with dirty Tab 2 to warn without switching, got idx=%d msg=%q",
 			m.cfgMgr.engineIdx, m.cfgMgr.statusMsg)
 	}
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRight})
+	newM, _ = m.Update(keyCode(tea.KeyRight))
 	m = newM.(model)
 	if m.cfgMgr.engineIdx == 0 {
 		t.Errorf("expected second Right press to confirm discard and switch engine")
@@ -337,35 +336,35 @@ func TestLaunchOptions_DefaultDisabledOptionalFile_ToggleSaveAndReset(t *testing
 	newM, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 28})
 	m = newM.(model)
 
-	if !strings.Contains(m.View(), "[Disabled]") {
-		t.Errorf("expected Preset Details to show [Disabled] for default-off optional file:\n%s", m.View())
+	if !strings.Contains(viewString(m), "[Disabled]") {
+		t.Errorf("expected Preset Details to show [Disabled] for default-off optional file:\n%s", viewString(m))
 	}
 
 	// Open Launch Options via Ctrl+O; optional file checkbox should start
 	// unchecked ([ ])
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlO})
+	newM, _ = m.Update(keyCtrl('o'))
 	m = newM.(model)
 	if len(m.launchOpts.optionalFiles) != 1 || m.launchOpts.optionalFiles[0].enabled {
 		t.Fatalf("expected nostalgia optional file to default to enabled=false, got %+v", m.launchOpts.optionalFiles)
 	}
-	if strings.Contains(m.View(), "idkfa 2024.wad\n") {
-		t.Errorf("expected Command Preview to omit disabled idkfa 2024.wad:\n%s", m.View())
+	if strings.Contains(viewString(m), "idkfa 2024.wad\n") {
+		t.Errorf("expected Command Preview to omit disabled idkfa 2024.wad:\n%s", viewString(m))
 	}
 
 	// Focus Optional File checkbox and toggle ON via Space
 	m.launchOpts.focusIdx = launchFieldOptBase
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeySpace})
+	newM, _ = m.Update(keyCode(tea.KeySpace))
 	m = newM.(model)
 	if !m.launchOpts.optionalFiles[0].enabled {
 		t.Fatal("expected Space to enable default-off optional file")
 	}
-	if !strings.Contains(m.View(), "[X] idkfa 2024.wad (Optional)") {
-		t.Errorf("expected checked optional file in Launch Options view:\n%s", m.View())
+	if !strings.Contains(viewString(m), "[X] idkfa 2024.wad (Optional)") {
+		t.Errorf("expected checked optional file in Launch Options view:\n%s", viewString(m))
 	}
 
 	// Save via Ctrl+S and verify include-files is persisted without
 	// exclude-files
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	newM, _ = m.Update(keyCtrl('s'))
 	m = newM.(model)
 	_, ov, err := catalog.LoadPresetBaseAndOverride(userDir, "nostalgia")
 	if err != nil || ov == nil {
@@ -376,7 +375,7 @@ func TestLaunchOptions_DefaultDisabledOptionalFile_ToggleSaveAndReset(t *testing
 	}
 
 	// Reset via Ctrl+R and verify checkbox returns to unchecked ([ ])
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlR})
+	newM, _ = m.Update(keyCtrl('r'))
 	m = newM.(model)
 	if m.launchOpts.optionalFiles[0].enabled {
 		t.Error("expected Ctrl+R to reset default-disabled optional file back to enabled=false")

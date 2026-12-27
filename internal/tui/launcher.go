@@ -12,9 +12,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	"github.com/charmbracelet/bubbles/viewport"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textinput"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/sahilm/fuzzy"
 	"golang.org/x/term"
 
@@ -287,6 +288,13 @@ func (m *model) reloadCatalogAndIndex() {
 	m.rebuildIndexAndTargets()
 }
 
+func setPlaceholderStyle(ti *textinput.Model, style lipgloss.Style) {
+	st := ti.Styles()
+	st.Focused.Placeholder = style
+	st.Blurred.Placeholder = style
+	ti.SetStyles(st)
+}
+
 func initialModel(
 	cat *catalog.Catalog,
 	wadRoots []string,
@@ -311,10 +319,10 @@ func initialModel(
 	ti := textinput.New()
 	ti.Prompt = ""
 	ti.Placeholder = "Type to search presets..."
-	ti.PlaceholderStyle = styles.Placeholder
+	setPlaceholderStyle(&ti, styles.Placeholder)
 	ti.Focus()
 	ti.CharLimit = 100
-	ti.Width = calculateSearchWidth(w)
+	ti.SetWidth(calculateSearchWidth(w))
 
 	m := model{
 		theme:       theme,
@@ -352,7 +360,7 @@ func (m *model) openHelp(mode int) {
 	m.input.Blur()
 	_, vpWidth, vpHeight := calculateReadmeDimensions(m.width, m.height)
 	m.helpMode = mode
-	m.helpViewport = viewport.New(vpWidth, vpHeight)
+	m.helpViewport = viewport.New(viewport.WithWidth(vpWidth), viewport.WithHeight(vpHeight))
 	m.helpViewport.SetContent(m.buildHelpContent(mode))
 	m.viewingHelp = true
 }
@@ -516,15 +524,15 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case tea.WindowSizeMsg:
 			m.width = msg.Width
 			m.height = msg.Height
-			m.input.Width = calculateSearchWidth(m.width)
+			m.input.SetWidth(calculateSearchWidth(m.width))
 			_, vpWidth, vpHeight := calculateReadmeDimensions(m.width, m.height)
-			m.helpViewport.Width = vpWidth
-			m.helpViewport.Height = vpHeight
+			m.helpViewport.SetWidth(vpWidth)
+			m.helpViewport.SetHeight(vpHeight)
 			if m.helpViewport.PastBottom() {
 				m.helpViewport.GotoBottom()
 			}
 			return m, nil
-		case tea.KeyMsg:
+		case tea.KeyPressMsg:
 			switch msg.String() {
 			case "ctrl+c":
 				if m.fetchCancel != nil {
@@ -561,16 +569,16 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case tea.WindowSizeMsg:
 			m.width = msg.Width
 			m.height = msg.Height
-			m.input.Width = calculateSearchWidth(m.width)
+			m.input.SetWidth(calculateSearchWidth(m.width))
 			_, vpWidth, vpHeight := calculateReadmeDimensions(m.width, m.height)
-			m.viewport.Width = vpWidth
-			m.viewport.Height = vpHeight
+			m.viewport.SetWidth(vpWidth)
+			m.viewport.SetHeight(vpHeight)
 			if m.viewport.PastBottom() {
 				m.viewport.GotoBottom()
 			}
 			return m, nil
 
-		case tea.KeyMsg:
+		case tea.KeyPressMsg:
 			switch msg.String() {
 			case "ctrl+c":
 				if m.fetchCancel != nil {
@@ -618,9 +626,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-		m.input.Width = calculateSearchWidth(m.width)
+		m.input.SetWidth(calculateSearchWidth(m.width))
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "ctrl+c":
 			if m.fetchCancel != nil {
@@ -714,7 +722,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.viewingReadme = true
 					m.readmeTitle = fmt.Sprintf("README: %s (%s)", cur.Name, filepath.Base(txtPath))
 					_, vpWidth, vpHeight := calculateReadmeDimensions(m.width, m.height)
-					m.viewport = viewport.New(vpWidth, vpHeight)
+					m.viewport = viewport.New(viewport.WithWidth(vpWidth), viewport.WithHeight(vpHeight))
 					m.viewport.SetContent(content)
 					return m, nil
 				}
@@ -852,7 +860,13 @@ func (m *model) applyOptions(opts LauncherOptions) {
 	}
 }
 
-func (m model) View() string {
+func (m model) View() tea.View {
+	v := tea.NewView(m.renderView())
+	v.AltScreen = true
+	return v
+}
+
+func (m model) renderView() string {
 	if m.selected != nil {
 		return fmt.Sprintf("Launching %s...\n", m.selected.Name)
 	}
@@ -906,7 +920,7 @@ func RunInteractiveLauncherWithOptions(
 	m := initialModel(cat, wadRoots, theme, nerdFonts)
 	m.applyOptions(opts)
 
-	p := tea.NewProgram(m, tea.WithAltScreen(), tea.WithContext(ctx))
+	p := tea.NewProgram(m, tea.WithContext(ctx))
 	finalModel, err := p.Run()
 	if err != nil {
 		return nil, err

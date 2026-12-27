@@ -3,14 +3,13 @@ package tui
 import (
 	"encoding/json"
 	"fmt"
+	"image/color"
 	"math"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/charmbracelet/lipgloss"
 )
 
 func TestGetBuiltinTheme(t *testing.T) {
@@ -239,11 +238,8 @@ func TestRenderBrandPill_NerdFonts(t *testing.T) {
 }
 
 func TestMonochromeThemeContrast(t *testing.T) {
-	origProfile := lipgloss.ColorProfile()
 	// 2 corresponds to termenv.ANSI (16-color profile) so SGR sequences are
 	// emitted.
-	lipgloss.SetColorProfile(2)
-	defer lipgloss.SetColorProfile(origProfile)
 
 	styles := CompileStyles(MonochromeTheme)
 	brandPill := styles.RenderBrandPill(false)
@@ -304,6 +300,11 @@ func TestMonochromeThemeContrast(t *testing.T) {
 	}
 }
 
+func colorToHex(c color.Color) string {
+	r, g, b, _ := c.RGBA()
+	return fmt.Sprintf("#%02X%02X%02X", r>>8, g>>8, b>>8)
+}
+
 func relativeLuminance(hex string) float64 {
 	h := strings.TrimPrefix(hex, "#")
 	r, _ := strconv.ParseUint(h[0:2], 16, 8)
@@ -339,13 +340,13 @@ func TestBuiltinThemesWCAGContrast(t *testing.T) {
 		t.Run(th.Name, func(t *testing.T) {
 			t.Parallel()
 			normalTokens := map[string]string{
-				"TitleInactive": fmt.Sprint(th.TitleInactive),
-				"Label":         fmt.Sprint(th.Label),
-				"KeyDesc":       fmt.Sprint(th.KeyDesc),
-				"TagDSDA":       fmt.Sprint(th.TagDSDA),
-				"TagUZDoom":     fmt.Sprint(th.TagUZDoom),
-				"StatusReady":   fmt.Sprint(th.StatusReady),
-				"Muted":         fmt.Sprint(th.Muted),
+				"TitleInactive": colorToHex(th.TitleInactive),
+				"Label":         colorToHex(th.Label),
+				"KeyDesc":       colorToHex(th.KeyDesc),
+				"TagDSDA":       colorToHex(th.TagDSDA),
+				"TagUZDoom":     colorToHex(th.TagUZDoom),
+				"StatusReady":   colorToHex(th.StatusReady),
+				"Muted":         colorToHex(th.Muted),
 			}
 			for field, hex := range normalTokens {
 				if r := wcagContrastRatio(hex, refCanvas); r < 4.5 {
@@ -353,25 +354,27 @@ func TestBuiltinThemesWCAGContrast(t *testing.T) {
 				}
 			}
 			boldTokens := map[string]string{
-				"Prompt":        fmt.Sprint(th.Prompt),
-				"CursorBar":     fmt.Sprint(th.CursorBar),
-				"CursorText":    fmt.Sprint(th.CursorText),
-				"TitleActive":   fmt.Sprint(th.TitleActive),
-				"Keycap":        fmt.Sprint(th.Keycap),
-				"StatusMissing": fmt.Sprint(th.StatusMissing),
+				"Prompt":        colorToHex(th.Prompt),
+				"CursorBar":     colorToHex(th.CursorBar),
+				"CursorText":    colorToHex(th.CursorText),
+				"TitleActive":   colorToHex(th.TitleActive),
+				"Keycap":        colorToHex(th.Keycap),
+				"StatusMissing": colorToHex(th.StatusMissing),
 			}
 			for field, hex := range boldTokens {
 				if r := wcagContrastRatio(hex, refCanvas); r < 3.0 {
 					t.Errorf("%s.%s (%s vs %s) contrast = %.2f:1, want >= 3.0:1", th.Name, field, hex, refCanvas, r)
 				}
 			}
-			if r := wcagContrastRatio(fmt.Sprint(th.BrandText), fmt.Sprint(th.BrandBg)); r < 3.0 {
-				t.Errorf("%s.BrandText (%v vs %v) contrast = %.2f:1, want >= 3.0:1",
-					th.Name, th.BrandText, th.BrandBg, r)
+			brandTextHex, brandBgHex := colorToHex(th.BrandText), colorToHex(th.BrandBg)
+			if r := wcagContrastRatio(brandTextHex, brandBgHex); r < 3.0 {
+				t.Errorf("%s.BrandText (%s vs %s) contrast = %.2f:1, want >= 3.0:1",
+					th.Name, brandTextHex, brandBgHex, r)
 			}
-			if r := wcagContrastRatio(fmt.Sprint(th.StatsText), fmt.Sprint(th.StatsBg)); r < 3.0 {
-				t.Errorf("%s.StatsText (%v vs %v) contrast = %.2f:1, want >= 3.0:1",
-					th.Name, th.StatsText, th.StatsBg, r)
+			statsTextHex, statsBgHex := colorToHex(th.StatsText), colorToHex(th.StatsBg)
+			if r := wcagContrastRatio(statsTextHex, statsBgHex); r < 3.0 {
+				t.Errorf("%s.StatsText (%s vs %s) contrast = %.2f:1, want >= 3.0:1",
+					th.Name, statsTextHex, statsBgHex, r)
 			}
 		})
 	}

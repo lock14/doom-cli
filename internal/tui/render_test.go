@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/lock14/doom-cli/internal/catalog"
 )
@@ -140,9 +140,6 @@ func TestTruncateANSI(t *testing.T) {
 }
 
 func TestModel_80x24_AllCuratedPresetsShowIWADAndFiles(t *testing.T) {
-	origProfile := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(3)
-	defer lipgloss.SetColorProfile(origProfile)
 
 	cat, err := catalog.LoadCurated()
 	if err != nil {
@@ -187,7 +184,7 @@ func TestModel_80x24_AllCuratedPresetsShowIWADAndFiles(t *testing.T) {
 
 	for idx, p := range m.filtered {
 		m.cursor = idx
-		view := m.View()
+		view := viewString(m)
 		if !strings.Contains(view, "IWAD:") || !strings.Contains(view, p.IWAD) {
 			t.Errorf("preset %q at 80x24 missing IWAD %q in view:\n%s", p.Name, p.IWAD, view)
 		}
@@ -250,9 +247,6 @@ func TestRenderBoxWithTitle_WideCharactersAndEngineBadge(t *testing.T) {
 }
 
 func TestModel_80x24_CustomPresetLongFilenamesAndManyFiles(t *testing.T) {
-	origProfile := lipgloss.ColorProfile()
-	lipgloss.SetColorProfile(3)
-	defer lipgloss.SetColorProfile(origProfile)
 
 	tmpDir := t.TempDir()
 	longFirst := "very_long_custom_megawad_episode_one_final_v2.wad"
@@ -310,7 +304,7 @@ func TestModel_80x24_CustomPresetLongFilenamesAndManyFiles(t *testing.T) {
 
 	// 1. Verify long filenames in column 1 do not push column 2 or status
 	// badges off-screen at 80x24
-	viewLong := m.View()
+	viewLong := stripANSI(viewString(m))
 	for _, want := range []string{
 		"IWAD:",
 		"Files:",
@@ -328,7 +322,7 @@ func TestModel_80x24_CustomPresetLongFilenamesAndManyFiles(t *testing.T) {
 	// 2. Verify >10 files + README at 80x24 displays (+N more files) and
 	// preserves [✓ Readme]
 	m.cursor = 1
-	viewMany := m.View()
+	viewMany := viewString(m)
 	for _, want := range []string{
 		"IWAD:",
 		"Files:",

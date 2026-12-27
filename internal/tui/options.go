@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/lock14/doom-cli/internal/catalog"
 	"github.com/lock14/doom-cli/internal/engine"
@@ -115,16 +115,16 @@ func (m *model) openLaunchOptions() tea.Cmd {
 	warpInput := textinput.New()
 	warpInput.Prompt = ""
 	warpInput.Placeholder = "01 or 1 1"
-	warpInput.PlaceholderStyle = m.styles.Placeholder
+	setPlaceholderStyle(&warpInput, m.styles.Placeholder)
 	warpInput.CharLimit = 16
-	warpInput.Width = 20
+	warpInput.SetWidth(20)
 
 	extraInput := textinput.New()
 	extraInput.Prompt = ""
 	extraInput.Placeholder = "Additional flags..."
-	extraInput.PlaceholderStyle = m.styles.Placeholder
+	setPlaceholderStyle(&extraInput, m.styles.Placeholder)
 	extraInput.CharLimit = 120
-	extraInput.Width = 40
+	extraInput.SetWidth(40)
 
 	state := &launchOptionsState{
 		presetID:      base.ID,
@@ -202,10 +202,10 @@ func (m model) updateLaunchOptions(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-		m.input.Width = calculateSearchWidth(m.width)
+		m.input.SetWidth(calculateSearchWidth(m.width))
 		return m, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		isTextField := s.focusIdx == launchFieldWarp || s.focusIdx == s.extraFieldIdx()
 		switch msg.String() {
 		case "ctrl+c":
@@ -286,7 +286,7 @@ func (m model) updateLaunchOptions(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 
-		case " ":
+		case "space", " ":
 			if !isTextField {
 				s.adjustField(1)
 				return m, nil

@@ -4,15 +4,12 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 func TestModel_View_Layouts(t *testing.T) {
-	origProfile := lipgloss.ColorProfile()
 	// 3 corresponds to termenv.Ascii (uncolored profile).
-	lipgloss.SetColorProfile(3)
-	defer lipgloss.SetColorProfile(origProfile)
 
 	cat := mockCatalog()
 
@@ -80,7 +77,7 @@ func TestModel_View_Layouts(t *testing.T) {
 			newM, _ := m.Update(tea.WindowSizeMsg{Width: tt.width, Height: tt.height})
 			m = newM.(model)
 
-			view := m.View()
+			view := viewString(m)
 			for _, term := range tt.expectTerms {
 				if !strings.Contains(view, term) {
 					t.Errorf("expected view to contain %q, view was:\n%s", term, view)
@@ -103,7 +100,7 @@ func TestModel_View_Layouts(t *testing.T) {
 				if w > tt.width {
 					t.Errorf("line %d width %d exceeds terminal width %d: %q", lineIdx, w, tt.width, line)
 				}
-				trimmed := strings.TrimRight(line, " ")
+				trimmed := strings.TrimRight(stripANSI(line), " ")
 				if strings.Contains(line, "╭") {
 					borderLineCount++
 					if !strings.HasSuffix(trimmed, "╮") {
@@ -137,9 +134,9 @@ func TestModel_View_Layouts(t *testing.T) {
 			}
 
 			// Move cursor down to UZDoom preset
-			newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+			newM, _ = m.Update(keyCode(tea.KeyDown))
 			m = newM.(model)
-			viewUZDoom := m.View()
+			viewUZDoom := viewString(m)
 
 			if !strings.Contains(viewUZDoom, "[UZDoom]") {
 				t.Errorf("expected view to contain [UZDoom], view was:\n%s", viewUZDoom)
@@ -292,7 +289,7 @@ func TestModel_View_24RowHeightBudget(t *testing.T) {
 			newM, _ := m.Update(tea.WindowSizeMsg{Width: tt.width, Height: 24})
 			m = newM.(model)
 
-			lines := strings.Split(m.View(), "\n")
+			lines := strings.Split(viewString(m), "\n")
 			if len(lines) > 24 {
 				t.Errorf("%s View() produced %d lines, want <= 24", tt.name, len(lines))
 			}

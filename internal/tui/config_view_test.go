@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/lock14/doom-cli/internal/catalog"
 	"github.com/lock14/doom-cli/internal/config"
@@ -41,34 +41,34 @@ func TestModel_ConfigManagerView_TabsSaveAndRevert(t *testing.T) {
 	m = newM.(model)
 
 	// Open Config Manager via Ctrl+G
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlG})
+	newM, _ = m.Update(keyCtrl('g'))
 	m = newM.(model)
 	if !m.viewingConfigMgr || m.cfgMgr == nil {
 		t.Fatal("expected viewingConfigMgr == true after Ctrl+G")
 	}
 
 	// Verify 80x24 height budget on Tab 1
-	if lines := strings.Split(m.View(), "\n"); len(lines) > 24 {
+	if lines := strings.Split(viewString(m), "\n"); len(lines) > 24 {
 		t.Errorf("Config Manager Tab 1 at 80x24 produced %d lines, want <= 24", len(lines))
 	}
 
 	// Cycle Theme on Tab 1 (live preview) and toggle Nerd Fonts, then press Esc
 	// to verify revert
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRight})
+	newM, _ = m.Update(keyCode(tea.KeyRight))
 	m = newM.(model)
 	if m.theme.Name == "classic" {
 		t.Errorf("expected live theme preview to change from classic, got %q", m.theme.Name)
 	}
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	newM, _ = m.Update(keyCode(tea.KeyDown))
 	m = newM.(model)
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeySpace})
+	newM, _ = m.Update(keyCode(tea.KeySpace))
 	m = newM.(model)
 	if !m.nerdFonts {
 		t.Error("expected live Nerd Fonts preview to toggle to true")
 	}
 
 	// Esc reverts unsaved live previews
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	newM, _ = m.Update(keyCode(tea.KeyEscape))
 	m = newM.(model)
 	if m.viewingConfigMgr {
 		t.Fatal("expected viewingConfigMgr == false after Esc")
@@ -79,12 +79,12 @@ func TestModel_ConfigManagerView_TabsSaveAndRevert(t *testing.T) {
 	}
 
 	// Re-open Config Manager, change Theme, and press Ctrl+S to persist
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlG})
+	newM, _ = m.Update(keyCtrl('g'))
 	m = newM.(model)
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRight})
+	newM, _ = m.Update(keyCode(tea.KeyRight))
 	m = newM.(model)
 	savedTheme := m.theme.Name
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	newM, _ = m.Update(keyCtrl('s'))
 	m = newM.(model)
 
 	loadedCfg, err := config.LoadConfig(paths)
@@ -93,29 +93,29 @@ func TestModel_ConfigManagerView_TabsSaveAndRevert(t *testing.T) {
 	}
 
 	// Switch to Tab 2 (Engine Overrides) via ']'
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{']'}})
+	newM, _ = m.Update(keyRune(']'))
 	m = newM.(model)
 	if m.cfgMgr.activeTab != configTabEngines {
 		t.Fatalf("expected activeTab == configTabEngines, got %d", m.cfgMgr.activeTab)
 	}
-	if lines := strings.Split(m.View(), "\n"); len(lines) > 24 {
+	if lines := strings.Split(viewString(m), "\n"); len(lines) > 24 {
 		t.Errorf("Config Manager Tab 2 at 80x24 produced %d lines, want <= 24", len(lines))
 	}
 
 	// Switch to Tab 3 (Port Configs) via '3'
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'3'}})
+	newM, _ = m.Update(keyRune('3'))
 	m = newM.(model)
 	if m.cfgMgr.activeTab != configTabPorts {
 		t.Fatalf("expected activeTab == configTabPorts, got %d", m.cfgMgr.activeTab)
 	}
-	if lines := strings.Split(m.View(), "\n"); len(lines) > 24 {
+	if lines := strings.Split(viewString(m), "\n"); len(lines) > 24 {
 		t.Errorf("Config Manager Tab 3 at 80x24 produced %d lines, want <= 24", len(lines))
 	}
 
 	// Trigger < Deploy Configs > on Tab 3 (Right arrow then Enter)
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRight})
+	newM, _ = m.Update(keyCode(tea.KeyRight))
 	m = newM.(model)
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	newM, _ = m.Update(keyCode(tea.KeyEnter))
 	m = newM.(model)
 	if m.cfgMgr.uzdoomStatus != "[✓ In Sync]" || m.cfgMgr.dsdaStatus != "[✓ In Sync]" {
 		t.Errorf("expected both port configs In Sync after deploy, got uzdoom=%q dsda=%q",
@@ -141,13 +141,13 @@ func TestModel_ConfigManagerView_TabsSaveAndRevert(t *testing.T) {
 	if m.cfgMgr.dsdaStatus != "[● Modified]" {
 		t.Errorf("expected dsdaStatus=[● Modified] before Ctrl+S, got %q", m.cfgMgr.dsdaStatus)
 	}
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	newM, _ = m.Update(keyCtrl('s'))
 	m = newM.(model)
 	if m.cfgMgr.dsdaStatus != "[✓ In Sync]" || !strings.Contains(m.cfgMgr.portOverlaySummary, "DSDA: 1") {
 		t.Errorf("expected In Sync and DSDA: 1 after Ctrl+S on Tab 3, got status=%q summary=%q",
 			m.cfgMgr.dsdaStatus, m.cfgMgr.portOverlaySummary)
 	}
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlR})
+	newM, _ = m.Update(keyCtrl('r'))
 	m = newM.(model)
 	if m.cfgMgr.portOverlaySummary != "(none)" || m.cfgMgr.dsdaStatus != "[● Modified]" {
 		t.Errorf("expected overlay cleared and dsdaStatus=[● Modified] after Ctrl+R, got summary=%q status=%q",
@@ -200,17 +200,17 @@ func TestConfigManager_DigitInputAndFlagPreservationAndEngineAppendArgs(t *testi
 	m = newM.(model)
 
 	// Verify preview pane renders overridden engine DisplayName ("Custom DSDA")
-	if view := m.View(); !strings.Contains(view, "Custom DSDA") {
+	if view := viewString(m); !strings.Contains(view, "Custom DSDA") {
 		t.Errorf("expected launcher preview pane to display overridden engine name 'Custom DSDA', got:\n%s", view)
 	}
 
 	// Open Config Manager via Ctrl+G
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlG})
+	newM, _ = m.Update(keyCtrl('g'))
 	m = newM.(model)
 
 	// Save Tab 1 without modifying WADs Dir; config.json's WadsDir must remain
 	// '/saved/in/config'
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	newM, _ = m.Update(keyCtrl('s'))
 	m = newM.(model)
 	if m.appConfig.WadsDir != "/saved/in/config" {
 		t.Errorf("expected unmodified WadsDir in config.json to remain '/saved/in/config', got %q",
@@ -220,11 +220,10 @@ func TestConfigManager_DigitInputAndFlagPreservationAndEngineAppendArgs(t *testi
 	// Focus Extra WADs Dirs (field 3) and type '1', '2', '3' as the first
 	// characters
 	for m.cfgMgr.focusIdx < cliFieldExtraWadsDirs {
-		newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+		newM, _ = m.Update(keyCode(tea.KeyDown))
 		m = newM.(model)
 	}
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'1', '2', '3'}})
-	m = newM.(model)
+	m = sendText(m, "123")
 	if m.cfgMgr.activeTab != configTabCLI {
 		t.Fatalf("typing digits into focused text input switched tabs to %d", m.cfgMgr.activeTab)
 	}
@@ -234,11 +233,11 @@ func TestConfigManager_DigitInputAndFlagPreservationAndEngineAppendArgs(t *testi
 
 	// Save Tab 1, close Config Manager via Esc, and reopen via Ctrl+G; updated
 	// provenance must persist on model
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	newM, _ = m.Update(keyCtrl('s'))
 	m = newM.(model)
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	newM, _ = m.Update(keyCode(tea.KeyEscape))
 	m = newM.(model)
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlG})
+	newM, _ = m.Update(keyCtrl('g'))
 	m = newM.(model)
 	if m.cfgMgr.extraDirsSource != "config" {
 		t.Errorf("expected extraDirsSource='config' after saving and reopening Config Manager, got %q",
@@ -247,9 +246,9 @@ func TestConfigManager_DigitInputAndFlagPreservationAndEngineAppendArgs(t *testi
 
 	// Switch to Tab 2 via ']' and press Ctrl+S; DefaultArgs must not duplicate
 	// append_args
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{']'}})
+	newM, _ = m.Update(keyRune(']'))
 	m = newM.(model)
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	newM, _ = m.Update(keyCtrl('s'))
 	m = newM.(model)
 	eng, ok := m.catalog.FindEngine("dsda-doom")
 	if !ok {
@@ -260,7 +259,7 @@ func TestConfigManager_DigitInputAndFlagPreservationAndEngineAppendArgs(t *testi
 	}
 
 	// Reset engine override via Ctrl+R and verify DefaultArgs is empty
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlR})
+	newM, _ = m.Update(keyCtrl('r'))
 	m = newM.(model)
 	engReset, _ := m.catalog.FindEngine("dsda-doom")
 	if len(engReset.DefaultArgs) != 0 || engReset.Overridden {
@@ -291,12 +290,12 @@ func TestConfigManager_CtrlJKAndDiffHelpAndWidth90Footer(t *testing.T) {
 	if m.cfgMgr.focusIdx != 0 {
 		t.Fatalf("expected initial focusIdx=0, got %d", m.cfgMgr.focusIdx)
 	}
-	newM, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlJ})
+	newM, _ := m.Update(keyCtrl('j'))
 	m = newM.(model)
 	if m.cfgMgr.focusIdx != 1 {
 		t.Errorf("expected ctrl+j to advance focusIdx to 1, got %d", m.cfgMgr.focusIdx)
 	}
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlK})
+	newM, _ = m.Update(keyCtrl('k'))
 	m = newM.(model)
 	if m.cfgMgr.focusIdx != 0 {
 		t.Errorf("expected ctrl+k to move focusIdx back to 0, got %d", m.cfgMgr.focusIdx)
@@ -305,12 +304,12 @@ func TestConfigManager_CtrlJKAndDiffHelpAndWidth90Footer(t *testing.T) {
 	// Open diff view on Tab 3 and verify F1 opens contextual help
 	m.cfgMgr.activeTab = configTabPorts
 	m.cfgMgr.focusIdx = 0
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	newM, _ = m.Update(keyCode(tea.KeyEnter))
 	m = newM.(model)
 	if !m.cfgMgr.viewingDiff {
 		t.Fatalf("expected viewingDiff=true")
 	}
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyF1})
+	newM, _ = m.Update(keyCode(tea.KeyF1))
 	m = newM.(model)
 	if !m.viewingHelp || m.helpMode != helpModeConfigManager {
 		t.Errorf("expected F1 in diff view to open helpModeConfigManager, got viewingHelp=%v helpMode=%d",
@@ -331,7 +330,7 @@ func TestConfigManager_BracketsInTextInputAndAsyncDisplay(t *testing.T) {
 	m.cfgMgr.syncFocus()
 
 	for _, r := range []rune{'[', ']'} {
-		newM, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		newM, _ := m.Update(keyRune(r))
 		m = newM.(model)
 		if m.cfgMgr.activeTab != configTabCLI {
 			t.Fatalf("typing %q in text field switched tab to %d", string(r), m.cfgMgr.activeTab)

@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/viewport"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/lock14/doom-cli/internal/catalog"
 	"github.com/lock14/doom-cli/internal/config"
@@ -28,7 +28,7 @@ func (m *model) adjustConfigField(delta int) {
 				s.themeIdx = (s.themeIdx + delta + len(s.themes)) % len(s.themes)
 				m.theme = s.themes[s.themeIdx]
 				m.styles = CompileStyles(m.theme)
-				m.input.PlaceholderStyle = m.styles.Placeholder
+				setPlaceholderStyle(&m.input, m.styles.Placeholder)
 				s.applyStyles(m.styles)
 			}
 		case cliFieldNerdFonts:
@@ -74,7 +74,7 @@ func (m *model) activatePortConfigAction() {
 			return
 		}
 		_, vpWidth, vpHeight := calculateReadmeDimensions(m.width, m.height)
-		s.diffViewport = viewport.New(vpWidth, vpHeight)
+		s.diffViewport = viewport.New(viewport.WithWidth(vpWidth), viewport.WithHeight(vpHeight))
 		s.diffViewport.SetContent(buf.String())
 		s.viewingDiff = true
 	case portFieldDeploy:

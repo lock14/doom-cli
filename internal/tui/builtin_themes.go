@@ -5,7 +5,7 @@ package tui
 import (
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 )
 
 // ClassicTheme is the standard semantic ANSI-16 theme tailored for classic

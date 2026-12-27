@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	"github.com/charmbracelet/bubbles/viewport"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/textinput"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/lock14/doom-cli/internal/catalog"
 	"github.com/lock14/doom-cli/internal/config"
@@ -110,24 +110,24 @@ type configManagerState struct {
 }
 
 func (s *configManagerState) applyStyles(styles ThemeStyles) {
-	s.wadsDirInput.PlaceholderStyle = styles.Placeholder
-	s.extraDirsInput.PlaceholderStyle = styles.Placeholder
-	s.binDirInput.PlaceholderStyle = styles.Placeholder
-	s.sfDirInput.PlaceholderStyle = styles.Placeholder
-	s.engBinaryInput.PlaceholderStyle = styles.Placeholder
-	s.engDefaultInput.PlaceholderStyle = styles.Placeholder
-	s.engPrefixInput.PlaceholderStyle = styles.Placeholder
-	s.engBadgeInput.PlaceholderStyle = styles.Placeholder
-	s.engDisplayInput.PlaceholderStyle = styles.Placeholder
+	setPlaceholderStyle(&s.wadsDirInput, styles.Placeholder)
+	setPlaceholderStyle(&s.extraDirsInput, styles.Placeholder)
+	setPlaceholderStyle(&s.binDirInput, styles.Placeholder)
+	setPlaceholderStyle(&s.sfDirInput, styles.Placeholder)
+	setPlaceholderStyle(&s.engBinaryInput, styles.Placeholder)
+	setPlaceholderStyle(&s.engDefaultInput, styles.Placeholder)
+	setPlaceholderStyle(&s.engPrefixInput, styles.Placeholder)
+	setPlaceholderStyle(&s.engBadgeInput, styles.Placeholder)
+	setPlaceholderStyle(&s.engDisplayInput, styles.Placeholder)
 }
 
 func newConfigTextInput(val, placeholder string, styles ThemeStyles) textinput.Model {
 	ti := textinput.New()
 	ti.Prompt = ""
 	ti.Placeholder = placeholder
-	ti.PlaceholderStyle = styles.Placeholder
+	setPlaceholderStyle(&ti, styles.Placeholder)
 	ti.CharLimit = 256
-	ti.Width = 44
+	ti.SetWidth(44)
 	ti.SetValue(val)
 	return ti
 }
@@ -436,15 +436,15 @@ func (m model) updateConfigManager(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case tea.WindowSizeMsg:
 			m.width = msg.Width
 			m.height = msg.Height
-			m.input.Width = calculateSearchWidth(m.width)
+			m.input.SetWidth(calculateSearchWidth(m.width))
 			_, vpWidth, vpHeight := calculateReadmeDimensions(m.width, m.height)
-			s.diffViewport.Width = vpWidth
-			s.diffViewport.Height = vpHeight
+			s.diffViewport.SetWidth(vpWidth)
+			s.diffViewport.SetHeight(vpHeight)
 			if s.diffViewport.PastBottom() {
 				s.diffViewport.GotoBottom()
 			}
 			return m, nil
-		case tea.KeyMsg:
+		case tea.KeyPressMsg:
 			switch msg.String() {
 			case "ctrl+c":
 				if m.fetchCancel != nil {
@@ -475,10 +475,10 @@ func (m model) updateConfigManager(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-		m.input.Width = calculateSearchWidth(m.width)
+		m.input.SetWidth(calculateSearchWidth(m.width))
 		return m, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		isText := s.isTextFieldFocused()
 		keyStr := msg.String()
 
@@ -493,7 +493,7 @@ func (m model) updateConfigManager(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "esc":
 			m.theme = s.savedTheme
 			m.styles = CompileStyles(s.savedTheme)
-			m.input.PlaceholderStyle = m.styles.Placeholder
+			setPlaceholderStyle(&m.input, m.styles.Placeholder)
 			m.nerdFonts = s.savedNerdFonts
 			m.viewingConfigMgr = false
 			m.cfgMgr = nil
@@ -568,7 +568,7 @@ func (m model) updateConfigManager(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 
-		case " ":
+		case "space", " ":
 			if !isText {
 				if s.activeTab == configTabPorts {
 					m.activatePortConfigAction()
