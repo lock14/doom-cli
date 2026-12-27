@@ -47,6 +47,7 @@ const InitialModeEngines = 2
 // LauncherOptions holds optional runtime context for
 // RunInteractiveLauncherWithOptions.
 type LauncherOptions struct {
+	Ctx              context.Context
 	Paths            *config.Paths
 	AppConfig        *config.AppConfig
 	CatalogDir       string
@@ -62,6 +63,7 @@ type LauncherOptions struct {
 }
 
 type model struct {
+	ctx              context.Context
 	theme            Theme
 	styles           ThemeStyles
 	nerdFonts        bool
@@ -100,6 +102,7 @@ type model struct {
 	statusMsg        string
 	lastFetchOutput  string
 	fetching         bool
+	fetchCancelling  bool
 	fetchCancel      context.CancelFunc
 	fetchID          uint64
 	detectedRes      string
@@ -216,7 +219,7 @@ func (m model) resolveReadme(p catalog.Preset) (string, bool) {
 	return "", false
 }
 
-func (m *model) rebuildIndexAndTargets() {
+func (m *model) refreshVisiblePresets() {
 	if m.catalog == nil {
 		m.catalog = &catalog.Catalog{}
 	}
@@ -225,7 +228,6 @@ func (m *model) rebuildIndexAndTargets() {
 		currentID = m.filtered[m.cursor].ID
 	}
 
-	m.dirIndex = catalog.NewDirIndex(m.effectiveWadRoots()...).WithCatalog(m.catalog)
 	libPresets, hidden := m.catalog.LibraryPresets(m.dirIndex)
 	m.installedCount = len(libPresets)
 	if !m.explicitAllSet && !m.showAllPresets && len(libPresets) == 0 && len(m.catalog.Presets) > 0 {
@@ -267,6 +269,14 @@ func (m *model) rebuildIndexAndTargets() {
 			m.cursor = 0
 		}
 	}
+}
+
+func (m *model) rebuildIndexAndTargets() {
+	if m.catalog == nil {
+		m.catalog = &catalog.Catalog{}
+	}
+	m.dirIndex = catalog.NewDirIndex(m.effectiveWadRoots()...).WithCatalog(m.catalog)
+	m.refreshVisiblePresets()
 }
 
 func (m *model) reloadCatalogAndIndex() {
@@ -457,6 +467,7 @@ func (m *model) applyFetchComplete(msg fetchCompleteMsg) {
 		return
 	}
 	m.fetching = false
+	m.fetchCancelling = false
 	m.fetchCancel = nil
 	m.rebuildIndexAndTargets()
 	m.lastFetchOutput = msg.output
@@ -487,6 +498,16 @@ func (m model) Init() tea.Cmd {
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if doneMsg, ok := msg.(fetchCompleteMsg); ok {
 		m.applyFetchComplete(doneMsg)
+		return m, nil
+	}
+	if dispMsg, ok := msg.(displayDetectedMsg); ok {
+		m.detectedRes = dispMsg.res
+		m.detectedRate = dispMsg.rate
+		if m.cfgMgr != nil {
+			m.cfgMgr.detectedRes = dispMsg.res
+			m.cfgMgr.detectedRate = dispMsg.rate
+			m.cfgMgr.refreshPortConfigStatus(m.paths)
+		}
 		return m, nil
 	}
 
@@ -577,6 +598,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 						m.statusMsg = fmt.Sprintf("✗ Missing required files for %s (press Ctrl+F to fetch)", cur.Name)
 						return m, m.input.Focus()
 					}
+					if m.fetchCancel != nil {
+						m.fetchCancel()
+					}
 					m.selected = &cur
 					return m, tea.Quit
 				}
@@ -611,9 +635,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.fetchCancel()
 					m.fetchCancel = nil
 				}
-				m.fetching = false
-				m.fetchID++
-				m.statusMsg = "✗ Fetch cancelled"
+				m.fetchCancelling = true
+				m.statusMsg = "Cancelling fetch..."
 				return m, nil
 			}
 			m.quitting = true
@@ -624,15 +647,24 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 
 		case "ctrl+o", "f4":
+			if m.fetching {
+				return m, nil
+			}
 			return m, m.openLaunchOptions()
 
 		case "ctrl+g", "f2":
+			if m.fetching {
+				return m, nil
+			}
 			return m, m.openConfigManager()
 
 		case "ctrl+f":
 			return m, m.handleFetchAssets()
 
 		case "f3", "ctrl+t":
+			if m.fetching {
+				return m, nil
+			}
 			totalPresets := 0
 			if m.catalog != nil {
 				totalPresets = len(m.catalog.Presets)
@@ -644,7 +676,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.explicitAllSet = true
 			m.autoCatalog = false
 			m.showAllPresets = !m.showAllPresets
-			m.rebuildIndexAndTargets()
+			m.refreshVisiblePresets()
 			if m.showAllPresets {
 				m.statusMsg = "Showing full catalog (Ctrl+F to fetch)"
 			} else {
@@ -653,6 +685,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 
 		case "enter":
+			if m.fetching {
+				return m, nil
+			}
 			if len(m.filtered) > 0 && m.cursor >= 0 && m.cursor < len(m.filtered) {
 				cur := m.filtered[m.cursor]
 				if !m.isPresetReady(cur) {
@@ -664,19 +699,24 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 
 		case "tab", "ctrl+r":
+			if m.fetching {
+				return m, nil
+			}
 			if len(m.filtered) > 0 && m.cursor >= 0 && m.cursor < len(m.filtered) {
 				cur := m.filtered[m.cursor]
 				if txtPath, ok := m.resolveReadme(cur); ok {
 					content, err := catalog.ReadReadme(txtPath)
-					if err == nil {
-						m.input.Blur()
-						m.viewingReadme = true
-						m.readmeTitle = fmt.Sprintf("README: %s (%s)", cur.Name, filepath.Base(txtPath))
-						_, vpWidth, vpHeight := calculateReadmeDimensions(m.width, m.height)
-						m.viewport = viewport.New(vpWidth, vpHeight)
-						m.viewport.SetContent(content)
+					if err != nil {
+						m.statusMsg = fmt.Sprintf("✗ README read failed: %v", err)
 						return m, nil
 					}
+					m.input.Blur()
+					m.viewingReadme = true
+					m.readmeTitle = fmt.Sprintf("README: %s (%s)", cur.Name, filepath.Base(txtPath))
+					_, vpWidth, vpHeight := calculateReadmeDimensions(m.width, m.height)
+					m.viewport = viewport.New(vpWidth, vpHeight)
+					m.viewport.SetContent(content)
+					return m, nil
 				}
 			}
 			return m, nil
@@ -775,6 +815,7 @@ func (m *model) updateFiltered(query string) {
 }
 
 func (m *model) applyOptions(opts LauncherOptions) {
+	m.ctx = opts.Ctx
 	m.paths = opts.Paths
 	m.appConfig = opts.AppConfig
 	m.customCatalogDir = opts.CatalogDir
@@ -855,23 +896,17 @@ func RunInteractiveLauncherWithOptions(
 	opts LauncherOptions,
 ) (*catalog.Preset, error) {
 	if !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
-		if opts.InitialMode != InitialModeWads {
-			return nil, nil
-		}
-		menuCat := cat
-		if !opts.ShowAllPresets && cat != nil {
-			dirIdx := catalog.NewDirIndex(wadRoots...).WithCatalog(cat)
-			if libCat, _ := cat.FilterLibrary(dirIdx); libCat != nil && len(libCat.Presets) > 0 {
-				menuCat = libCat
-			}
-		}
-		return RunNumberedMenu(menuCat, os.Stdin, os.Stdout)
+		return nil, nil
 	}
 
+	ctx := opts.Ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	m := initialModel(cat, wadRoots, theme, nerdFonts)
 	m.applyOptions(opts)
 
-	p := tea.NewProgram(m, tea.WithAltScreen())
+	p := tea.NewProgram(m, tea.WithAltScreen(), tea.WithContext(ctx))
 	finalModel, err := p.Run()
 	if err != nil {
 		return nil, err

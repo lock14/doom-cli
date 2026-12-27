@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -267,12 +266,6 @@ func TestModel_CustomPresetAndEngine(t *testing.T) {
 	if !strings.Contains(view, "-skill 4") {
 		t.Errorf("expected launch args in preview:\n%s", view)
 	}
-
-	var menuOut bytes.Buffer
-	_, _ = RunNumberedMenu(cat, strings.NewReader("q\n"), &menuOut)
-	if !strings.Contains(menuOut.String(), "[Woof!]") {
-		t.Errorf("expected numbered menu to use custom engine DisplayName [Woof!], got:\n%s", menuOut.String())
-	}
 }
 
 func TestModel_PagingAndControlNavigation(t *testing.T) {
@@ -480,16 +473,28 @@ func TestHandleFetchAssets_MissingRequiredAndEmptyRoots(t *testing.T) {
 	}
 
 	// 3. Pressing Esc while fetching cancels fetch without quitting launcher
-	newM, _ = mMiss.Update(tea.KeyMsg{Type: tea.KeyCtrlF})
+	// and keeps fetching==true until the background goroutine finishes.
+	newM, fetchCmd := mMiss.Update(tea.KeyMsg{Type: tea.KeyCtrlF})
 	mMiss = newM.(model)
 	newM, quitCmd := mMiss.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	mMiss = newM.(model)
-	if mMiss.quitting || quitCmd != nil || mMiss.fetching {
-		t.Errorf("expected Esc during fetch to cancel without quitting, got quitting=%v fetching=%v",
-			mMiss.quitting, mMiss.fetching)
+	if mMiss.quitting || quitCmd != nil || !mMiss.fetchCancelling || !mMiss.fetching {
+		t.Errorf(
+			"expected Esc during fetch to mark cancelling without quitting, "+
+				"got quitting=%v fetching=%v cancelling=%v",
+			mMiss.quitting, mMiss.fetching, mMiss.fetchCancelling,
+		)
+	}
+	if !strings.Contains(mMiss.statusMsg, "Cancelling") {
+		t.Errorf("expected cancelling statusMsg, got %q", mMiss.statusMsg)
+	}
+	newM, _ = mMiss.Update(fetchCmd())
+	mMiss = newM.(model)
+	if mMiss.fetching || mMiss.fetchCancelling {
+		t.Errorf("expected fetchCompleteMsg to clear fetching/cancelling flags")
 	}
 	if !strings.Contains(mMiss.statusMsg, "cancelled") {
-		t.Errorf("expected cancelled statusMsg, got %q", mMiss.statusMsg)
+		t.Errorf("expected cancelled statusMsg after completion, got %q", mMiss.statusMsg)
 	}
 }
 

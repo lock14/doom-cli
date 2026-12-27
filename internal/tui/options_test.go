@@ -298,7 +298,8 @@ func TestLaunchOptions_BoomFieldSkipping_SetArgs_And_SurgicalConfigSave(t *testi
 			loadedCfg, err)
 	}
 
-	// Tab 2 unsaved switch guard
+	// Tab 2 unsaved switch guard (move off text input before sending ']')
+	m.cfgMgr.focusIdx = cliFieldTheme
 	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{']'}})
 	m = newM.(model)
 	m.cfgMgr.engBadgeInput.SetValue("CUST")
@@ -379,5 +380,42 @@ func TestLaunchOptions_DefaultDisabledOptionalFile_ToggleSaveAndReset(t *testing
 	m = newM.(model)
 	if m.launchOpts.optionalFiles[0].enabled {
 		t.Error("expected Ctrl+R to reset default-disabled optional file back to enabled=false")
+	}
+}
+
+func TestLaunchOptions_PreservesUnknownAndNoneComplevelAndSolonet(t *testing.T) {
+	t.Parallel()
+	userDir := t.TempDir()
+	// Pre-populate an override with valid non-standard complevel 7 and
+	// -solonet in set.engine-args.
+	ovJSON := `{"schema-version":1,"kind":"override","target":{"kind":"preset","id":"sunlust"},` +
+		`"set":{"complevel":7,"engine-args":{"dsda-doom":["-solonet","-fast"]}}}`
+	if err := os.WriteFile(
+		filepath.Join(userDir, "override.preset.sunlust.json"), []byte(ovJSON), 0o644,
+	); err != nil {
+		t.Fatal(err)
+	}
+	cat, err := catalog.LoadLayered(userDir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := initialModel(cat, nil, ClassicTheme, false, "Sunlust")
+	m.customCatalogDir = userDir
+	m.openLaunchOptions()
+	if !m.launchOpts.soloNet || !m.launchOpts.soloNetFromSet {
+		t.Fatalf("expected soloNet and soloNetFromSet loaded from set.engine-args")
+	}
+	if got := m.launchOpts.complevelDisplayLabel(); got != "7" {
+		t.Fatalf("expected complevel 7 preserved in selector, got %q", got)
+	}
+	// Saving without changing complevel preserves 7 and does not duplicate
+	// -solonet in append-engine-args.
+	m.saveLaunchOptionsOverride()
+	_, ov, err := catalog.LoadPresetBaseAndOverride(userDir, "sunlust")
+	if err != nil || ov == nil || ov.Set == nil || ov.Set.Complevel == nil || *ov.Set.Complevel != 7 {
+		t.Fatalf("expected complevel 7 preserved after save, got ov=%+v err=%v", ov, err)
+	}
+	if len(ov.AppendEngineArgs["dsda-doom"]) != 0 {
+		t.Fatalf("expected no duplicated -solonet in append-engine-args, got %v", ov.AppendEngineArgs)
 	}
 }
