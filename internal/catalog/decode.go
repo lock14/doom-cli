@@ -2,11 +2,16 @@ package catalog
 
 import (
 	"bytes"
+	"fmt"
+	"io"
 	"os"
 	"unicode/utf8"
 
 	"golang.org/x/text/encoding/charmap"
 )
+
+// MaxReadmeBytes caps the size of README text files loaded into memory (2 MiB).
+const MaxReadmeBytes int64 = 2 << 20
 
 // DecodeText converts raw text bytes (such as idgames .txt and README files)
 // into valid UTF-8, normalizing line endings and automatically detecting DOS
@@ -62,9 +67,25 @@ func DecodeText(raw []byte) string {
 // ReadReadme reads and decodes an accompanying documentation file, converting
 // CP437 or Windows-1252 to UTF-8 and normalizing carriage returns.
 func ReadReadme(path string) (string, error) {
-	raw, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if err != nil {
 		return "", err
+	}
+	defer f.Close()
+
+	fi, err := f.Stat()
+	if err != nil {
+		return "", err
+	}
+	if !fi.Mode().IsRegular() {
+		return "", fmt.Errorf("readme %q is not a regular file", path)
+	}
+	raw, err := io.ReadAll(io.LimitReader(f, MaxReadmeBytes+1))
+	if err != nil {
+		return "", err
+	}
+	if int64(len(raw)) > MaxReadmeBytes {
+		return "", fmt.Errorf("readme %q exceeds maximum size (%d bytes)", path, MaxReadmeBytes)
 	}
 	return DecodeText(raw), nil
 }

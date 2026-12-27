@@ -76,6 +76,14 @@ func AddEngine(userDir string, curated *Catalog, eng EngineConfig) (string, erro
 				eng.ID, existing.ID, existing.ID,
 			)
 		}
+		if disp := strings.TrimSpace(eng.DisplayName); disp != "" {
+			if existing, ok := curated.FindEngine(disp); ok && existing.Layer == LayerCurated {
+				return "", fmt.Errorf(
+					"engine display-name %q collides with curated engine %q",
+					disp, existing.ID,
+				)
+			}
+		}
 	}
 	for _, al := range eng.Aliases {
 		cleanAl := strings.ToLower(strings.TrimSpace(al))
@@ -160,8 +168,16 @@ func ConfigEngine(userDir string, layered *Catalog, key string, opts EngineOverr
 		},
 	}
 
-	if existingRaw, readErr := os.ReadFile(overridePath); readErr == nil {
-		if existingEnt, decErr := DecodeEntity(existingRaw); decErr == nil && existingEnt.Override != nil {
+	if existingRaw, readErr := os.ReadFile(overridePath); readErr != nil {
+		if !os.IsNotExist(readErr) {
+			return "", fmt.Errorf("reading %s: %w", overridePath, readErr)
+		}
+	} else {
+		existingEnt, decErr := DecodeEntity(existingRaw)
+		if decErr != nil {
+			return "", fmt.Errorf("corrupt override file %s: %w", overridePath, decErr)
+		}
+		if existingEnt.Override != nil {
 			ov = *existingEnt.Override
 			ov.SchemaVersion = SchemaVersion
 			ov.Kind = KindOverride
@@ -329,14 +345,20 @@ func AddPreset(userDir string, curated, layered *Catalog, p Preset) (string, err
 	}
 
 	targetPath := filepath.Join(userDir, fmt.Sprintf("preset.%s.json", p.ID))
-	if existingRaw, err := os.ReadFile(targetPath); err == nil {
-		if existingEnt, decErr := DecodeEntity(existingRaw); decErr == nil && existingEnt.Preset != nil {
-			if !strings.EqualFold(existingEnt.Preset.Name, p.Name) {
-				return "", fmt.Errorf(
-					"id %q is already used by user preset %q; pass --id <slug> to disambiguate",
-					p.ID, existingEnt.Preset.Name,
-				)
-			}
+	if existingRaw, err := os.ReadFile(targetPath); err != nil {
+		if !os.IsNotExist(err) {
+			return "", fmt.Errorf("reading %s: %w", targetPath, err)
+		}
+	} else {
+		existingEnt, decErr := DecodeEntity(existingRaw)
+		if decErr != nil {
+			return "", fmt.Errorf("corrupt preset file %s: %w", targetPath, decErr)
+		}
+		if existingEnt.Preset != nil && !strings.EqualFold(existingEnt.Preset.Name, p.Name) {
+			return "", fmt.Errorf(
+				"id %q is already used by user preset %q; pass --id <slug> to disambiguate",
+				p.ID, existingEnt.Preset.Name,
+			)
 		}
 	}
 
@@ -346,10 +368,8 @@ func AddPreset(userDir string, curated, layered *Catalog, p Preset) (string, err
 	if _, err := fsutil.CleanRel(strings.TrimSpace(p.IWAD)); err != nil {
 		return "", fmt.Errorf("invalid iwad path %q: %w", p.IWAD, err)
 	}
-	for _, f := range p.Files {
-		if _, err := fsutil.CleanRel(strings.TrimSpace(f.Name)); err != nil {
-			return "", fmt.Errorf("invalid file path %q: %w", f.Name, err)
-		}
+	if err := validateFileSpecs(p.Files); err != nil {
+		return "", err
 	}
 	if strings.TrimSpace(p.Engine) == "" {
 		p.Engine = "dsda-doom"
@@ -491,10 +511,8 @@ func ConfigPreset(userDir string, layered *Catalog, key string, req OverridePatc
 		}
 	}
 	if req.AppendFiles != nil {
-		for _, f := range *req.AppendFiles {
-			if _, err := fsutil.CleanRel(strings.TrimSpace(f.Name)); err != nil {
-				return "", nil, fmt.Errorf("invalid file path %q: %w", f.Name, err)
-			}
+		if err := validateFileSpecs(*req.AppendFiles); err != nil {
+			return "", nil, err
 		}
 	}
 
@@ -538,8 +556,16 @@ func ConfigPreset(userDir string, layered *Catalog, key string, req OverridePatc
 		},
 	}
 
-	if existingRaw, readErr := os.ReadFile(overridePath); readErr == nil {
-		if existingEnt, decErr := DecodeEntity(existingRaw); decErr == nil && existingEnt.Override != nil {
+	if existingRaw, readErr := os.ReadFile(overridePath); readErr != nil {
+		if !os.IsNotExist(readErr) {
+			return "", nil, fmt.Errorf("reading %s: %w", overridePath, readErr)
+		}
+	} else {
+		existingEnt, decErr := DecodeEntity(existingRaw)
+		if decErr != nil {
+			return "", nil, fmt.Errorf("corrupt override file %s: %w", overridePath, decErr)
+		}
+		if existingEnt.Override != nil {
 			ov = *existingEnt.Override
 			ov.SchemaVersion = SchemaVersion
 			ov.Kind = KindOverride
@@ -583,11 +609,15 @@ func ConfigPreset(userDir string, layered *Catalog, key string, req OverridePatc
 		mergedMap := make(map[string][]string)
 		if ov.Set.EngineArgs != nil {
 			for k, v := range *ov.Set.EngineArgs {
-				mergedMap[k] = append([]string(nil), v...)
+				cp := make([]string, len(v))
+				copy(cp, v)
+				mergedMap[k] = cp
 			}
 		}
 		for k, v := range resolvedSetEngArgs {
-			mergedMap[k] = append([]string(nil), v...)
+			cp := make([]string, len(v))
+			copy(cp, v)
+			mergedMap[k] = cp
 			if len(ov.AppendEngineArgs) > 0 {
 				delete(ov.AppendEngineArgs, k)
 			}
@@ -620,7 +650,8 @@ func ConfigPreset(userDir string, layered *Catalog, key string, req OverridePatc
 		if ov.Set == nil {
 			ov.Set = &OverrideSet{}
 		}
-		s := append([]string(nil), (*req.SetArgs)...)
+		s := make([]string, len(*req.SetArgs))
+		copy(s, *req.SetArgs)
 		ov.Set.Args = &s
 		ov.AppendArgs = nil
 	} else if req.AppendArgs != nil {

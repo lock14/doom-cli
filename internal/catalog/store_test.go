@@ -398,3 +398,71 @@ func TestConfigPreset_ExcludeFilesAndBaseAndOverride(t *testing.T) {
 			pSunlustCleared.ArgsForEngine("uzdoom"))
 	}
 }
+
+func TestStore_TriStateSetArgs_CorruptOverride_And_DisplayNameCollision(t *testing.T) {
+	t.Parallel()
+	userDir := t.TempDir()
+	curated, err := LoadCurated()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. DisplayName colliding with curated engine ID or alias is blocked.
+	if _, err := AddEngine(userDir, curated, EngineConfig{
+		ID:          "aaa-custom",
+		DisplayName: "dsda",
+		Binary:      "aaa",
+		ArgsStyle:   "boom",
+	}); err == nil {
+		t.Fatal("expected AddEngine to reject DisplayName colliding with curated alias 'dsda'")
+	}
+
+	// 2. Tri-state SetArgs: &[]string{} persists "args": [] (not null) and
+	// clears inherited args on reload.
+	basePreset := Preset{
+		ID:     "custom-args",
+		Name:   "Custom Args",
+		Engine: "dsda-doom",
+		IWAD:   "DOOM2.WAD",
+		Args:   []string{"-skill", "4"},
+	}
+	if _, err := AddPreset(userDir, curated, curated, basePreset); err != nil {
+		t.Fatalf("AddPreset: %v", err)
+	}
+	layered, err := LoadLayered(userDir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	emptyArgs := []string{}
+	ovPath, _, err := ConfigPreset(userDir, layered, "custom-args", OverridePatchRequest{
+		SetArgs: &emptyArgs,
+	})
+	if err != nil {
+		t.Fatalf("ConfigPreset(SetArgs: empty): %v", err)
+	}
+	rawOv, err := os.ReadFile(ovPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(rawOv), `"args": []`) {
+		t.Fatalf("expected JSON \"args\": [], got:\n%s", string(rawOv))
+	}
+	reloaded, err := LoadLayered(userDir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := reloaded.Find("custom-args"); p == nil || len(p.Args) != 0 {
+		t.Fatalf("expected cleared Args after reload, got %+v", p)
+	}
+
+	// 3. Corrupt existing override file causes ConfigPreset to fail instead of
+	// silently overwriting it.
+	if err := os.WriteFile(ovPath, []byte("{corrupt"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := ConfigPreset(userDir, reloaded, "custom-args", OverridePatchRequest{
+		SetArgs: &emptyArgs,
+	}); err == nil || !strings.Contains(err.Error(), "corrupt override file") {
+		t.Fatalf("expected corrupt override error, got %v", err)
+	}
+}
