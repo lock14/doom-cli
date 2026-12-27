@@ -18,9 +18,11 @@ import (
 const probeTimeout = 1500 * time.Millisecond
 
 var (
-	reResFormat        = regexp.MustCompile(`^\d+x\d+$`)
-	reDarwinRes        = regexp.MustCompile(`(?i)Resolution:\s*(\d+)\s*x\s*(\d+)`)
-	reDarwinRateRange  = regexp.MustCompile(`(?i)(?:refresh rate|@)\s*:?\s*\d+(?:\.\d+)?\s*(?:hz)?\s*-\s*(\d+(?:\.\d+)?)`)
+	reResFormat       = regexp.MustCompile(`^\d+x\d+$`)
+	reDarwinRes       = regexp.MustCompile(`(?i)Resolution:\s*(\d+)\s*x\s*(\d+)`)
+	reDarwinRateRange = regexp.MustCompile(
+		`(?i)(?:refresh rate|@)\s*:?\s*\d+(?:\.\d+)?\s*(?:hz)?\s*-\s*(\d+(?:\.\d+)?)`,
+	)
 	reDarwinRateSingle = regexp.MustCompile(
 		`(?i)(?:refresh rate\s*:?\s*(\d+(?:\.\d+)?)|@\s*(\d+(?:\.\d+)?)\s*hz|(\d+(?:\.\d+)?)\s*hertz)`,
 	)

@@ -327,7 +327,9 @@ func extractRootZipEntry(appRoot *os.Root, zf *zip.File, cleanRel string, perm o
 	}
 	if written > fsutil.MaxExtractFileBytes {
 		_ = appRoot.Remove(cleanRel)
-		return written, fmt.Errorf("archive entry %q exceeds maximum size (%d bytes)", zf.Name, fsutil.MaxExtractFileBytes)
+		return written, fmt.Errorf(
+			"archive entry %q exceeds maximum size (%d bytes)", zf.Name, fsutil.MaxExtractFileBytes,
+		)
 	}
 	return written, closeErr
 }

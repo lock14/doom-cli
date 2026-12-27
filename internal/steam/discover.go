@@ -413,16 +413,19 @@ func DiscoverAndExtractContext(
 			if err := ctx.Err(); err != nil {
 				return foundCount, err
 			}
-			if _, _, err := fsutil.CopyFileLimitedContext(ctx, src, destFile, fsutil.MaxExtractFileBytes, 0o644); err == nil {
+			_, _, err := fsutil.CopyFileLimitedContext(
+				ctx, src, destFile, fsutil.MaxExtractFileBytes, 0o644,
+			)
+			if err == nil {
 				fmt.Fprintf(out, "✓ Found & Installed: %s\n    Source: %s\n", destName, src)
 				foundCount++
 				installedTargets[destLower] = true
 				break
-			} else if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-				return foundCount, err
-			} else {
-				fmt.Fprintf(out, "  Warning: skipped %s (%v)\n", src, err)
 			}
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				return foundCount, err
+			}
+			fmt.Fprintf(out, "  Warning: skipped %s (%v)\n", src, err)
 		}
 	}
 

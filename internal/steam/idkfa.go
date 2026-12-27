@@ -136,7 +136,8 @@ func SynthesizeIDKFAWAD(srcExtrasPath, dstPath string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	if _, _, err := fsutil.WriteLimitedReaderAtomic(dstPath, pwadReader, fsutil.MaxExtractFileBytes, 0o644); err != nil {
+	_, _, err = fsutil.WriteLimitedReaderAtomic(dstPath, pwadReader, fsutil.MaxExtractFileBytes, 0o644)
+	if err != nil {
 		return 0, err
 	}
 	return lumpCount, nil

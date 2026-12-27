@@ -12,7 +12,8 @@ import (
 )
 
 var presetTableRegex = regexp.MustCompile(
-	`(?i)(## Preconfigured presets\r?\n\r?\n[\s\S]+?\r?\n\r?\n)(\|(?:[^\n]*\n)*\|[^\n]*)(\r?\n\r?\n(?:---|## )|\r?\n*$)`,
+	`(?i)(## Preconfigured presets\r?\n\r?\n[\s\S]+?\r?\n\r?\n)` +
+		`(\|(?:[^\n]*\n)*\|[^\n]*)(\r?\n\r?\n(?:---|## )|\r?\n*$)`,
 )
 
 func escapeTableCell(s string) string {

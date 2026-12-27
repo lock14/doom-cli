@@ -494,12 +494,21 @@ func isCompanionFile(name string) bool {
 }
 
 func extractZipEntry(zf *zip.File, destDir, destPath string, perm os.FileMode) (int64, error) {
-	rel, err := filepath.Rel(filepath.Clean(destDir), filepath.Clean(destPath))
-	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+	absDir, err := filepath.Abs(destDir)
+	if err != nil {
+		return 0, fmt.Errorf("resolving destination dir %q: %w", destDir, err)
+	}
+	absDest, err := filepath.Abs(destPath)
+	if err != nil {
 		return 0, fmt.Errorf("illegal file path in archive: %s", zf.Name)
 	}
-	cleanDest, err := fsutil.SafeJoin(destDir, filepath.ToSlash(rel))
-	if err != nil {
+	cleanDir := filepath.Clean(absDir)
+	cleanDest := filepath.Clean(absDest)
+	prefix := cleanDir
+	if !strings.HasSuffix(prefix, string(filepath.Separator)) {
+		prefix += string(filepath.Separator)
+	}
+	if cleanDest == cleanDir || !strings.HasPrefix(cleanDest, prefix) {
 		return 0, fmt.Errorf("illegal file path in archive: %s", zf.Name)
 	}
 

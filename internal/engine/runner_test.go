@@ -274,9 +274,12 @@ func TestFormatLaunchPreview(t *testing.T) {
 	}
 
 	preview := FormatLaunchPreview(p, nil, idx, []string{"-fast"})
+	iwadPath := filepath.Join(wadsDir, "DOOM2.WAD")
+	avWadPath := filepath.Join(wadsDir, "av.wad")
+	avDehPath := filepath.Join(wadsDir, "av.deh")
 	wantParts := []string{
-		"dsda-doom -iwad " + filepath.Join(wadsDir, "DOOM2.WAD"),
-		"-file " + filepath.Join(wadsDir, "av.wad") + " -deh " + filepath.Join(wadsDir, "av.deh"),
+		"dsda-doom -iwad " + ShellQuote(iwadPath),
+		"-file " + ShellQuote(avWadPath) + " -deh " + ShellQuote(avDehPath),
 		"-complevel 2 -skill 4 -fast",
 	}
 	for _, want := range wantParts {
@@ -292,7 +295,7 @@ func TestFormatLaunchPreview(t *testing.T) {
 	_ = os.WriteFile(idkfaPath, []byte("music"), 0o644)
 	idxWithOptional := catalog.NewDirIndex(wadsDir)
 	previewWithOptional := FormatLaunchPreview(p, nil, idxWithOptional, []string{"-fast"})
-	wantWithOptional := "-file " + filepath.Join(wadsDir, "av.wad") + " " + ShellQuote(idkfaPath)
+	wantWithOptional := "-file " + ShellQuote(avWadPath) + " " + ShellQuote(idkfaPath)
 	if !strings.Contains(previewWithOptional, wantWithOptional) {
 		t.Errorf(
 			"FormatLaunchPreview with present optional file = %q, missing %q",
@@ -323,8 +326,9 @@ func TestFormatLaunchPreview(t *testing.T) {
 		},
 	}
 	previewMulti := FormatLaunchPreview(pMulti, nil, idxMulti, nil)
-	wantMulti := "-file " + filepath.Join(wadsDir, "av.wad") + " " + ShellQuote(idkfaPath) +
-		" -deh " + filepath.Join(wadsDir, "av.deh") + " " + filepath.Join(wadsDir, "patch2.bex")
+	patch2Path := filepath.Join(wadsDir, "patch2.bex")
+	wantMulti := "-file " + ShellQuote(avWadPath) + " " + ShellQuote(idkfaPath) +
+		" -deh " + ShellQuote(avDehPath) + " " + ShellQuote(patch2Path)
 	if !strings.Contains(previewMulti, wantMulti) {
 		t.Errorf("FormatLaunchPreview(multi deh/bex + mixed optional) = %q, want %q", previewMulti, wantMulti)
 	}
