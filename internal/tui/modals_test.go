@@ -6,17 +6,14 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/lock14/doom-cli/internal/catalog"
 )
 
 func TestModel_ReadmeViewer(t *testing.T) {
-	origProfile := lipgloss.ColorProfile()
 	// 3 corresponds to termenv.Ascii (uncolored profile).
-	lipgloss.SetColorProfile(3)
-	defer lipgloss.SetColorProfile(origProfile)
 
 	tmpDir := t.TempDir()
 	txtPath := filepath.Join(tmpDir, "av.txt")
@@ -31,7 +28,7 @@ func TestModel_ReadmeViewer(t *testing.T) {
 	m := initialModel(cat, []string{tmpDir}, ClassicTheme, false)
 
 	// In initial view, readme tag and Author/Released should appear in preview
-	viewInitial := m.View()
+	viewInitial := stripANSI(viewString(m))
 	if !strings.Contains(viewInitial, "Anders Johnsen") {
 		t.Errorf("expected view to contain Author, got:\n%s", viewInitial)
 	}
@@ -43,13 +40,13 @@ func TestModel_ReadmeViewer(t *testing.T) {
 	}
 
 	// Pressing tab opens the readme
-	newM, _ := m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	newM, _ := m.Update(keyCode(tea.KeyTab))
 	m = newM.(model)
 	if !m.viewingReadme {
 		t.Fatalf("expected viewingReadme to be true after tab")
 	}
 
-	viewReadme := m.View()
+	viewReadme := viewString(m)
 	if !strings.Contains(viewReadme, "README: Alien Vendetta") {
 		t.Errorf("expected view to contain README header, got:\n%s", viewReadme)
 	}
@@ -76,7 +73,7 @@ func TestModel_ReadmeViewer(t *testing.T) {
 	}
 
 	// Pressing esc closes the readme
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	newM, _ = m.Update(keyCode(tea.KeyEscape))
 	m = newM.(model)
 	if m.viewingReadme {
 		t.Fatalf("expected viewingReadme to be false after esc")
@@ -99,7 +96,7 @@ func TestModel_ReadmeViewer_TopBottomAndShiftQ(t *testing.T) {
 	m = newM.(model)
 
 	// Open readme viewer
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	newM, _ = m.Update(keyCode(tea.KeyTab))
 	m = newM.(model)
 	if !m.viewingReadme {
 		t.Fatal("expected viewingReadme == true")
@@ -109,39 +106,39 @@ func TestModel_ReadmeViewer_TopBottomAndShiftQ(t *testing.T) {
 	// input width
 	newM, _ = m.Update(tea.WindowSizeMsg{Width: 60, Height: 24})
 	m = newM.(model)
-	if m.input.Width != calculateSearchWidth(60) {
-		t.Errorf("expected m.input.Width == %d after resize in README viewer, got %d",
-			calculateSearchWidth(60), m.input.Width)
+	if m.input.Width() != calculateSearchWidth(60) {
+		t.Errorf("expected m.input.Width() == %d after resize in README viewer, got %d",
+			calculateSearchWidth(60), m.input.Width())
 	}
 
 	// Jump to bottom with 'G'
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'G'}})
+	newM, _ = m.Update(keyRune('G'))
 	m = newM.(model)
 	if !m.viewport.AtBottom() {
 		t.Errorf("expected viewport at bottom after 'G'")
 	}
 
 	// Jump to top with 'g'
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'g'}})
+	newM, _ = m.Update(keyRune('g'))
 	m = newM.(model)
 	if !m.viewport.AtTop() {
 		t.Errorf("expected viewport at top after 'g'")
 	}
 
 	// Jump to bottom with End and top with Home
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnd})
+	newM, _ = m.Update(keyCode(tea.KeyEnd))
 	m = newM.(model)
 	if !m.viewport.AtBottom() {
 		t.Errorf("expected viewport at bottom after End")
 	}
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyHome})
+	newM, _ = m.Update(keyCode(tea.KeyHome))
 	m = newM.(model)
 	if !m.viewport.AtTop() {
 		t.Errorf("expected viewport at top after Home")
 	}
 
 	// Close with 'Q'
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'Q'}})
+	newM, _ = m.Update(keyRune('Q'))
 	m = newM.(model)
 	if m.viewingReadme {
 		t.Errorf("expected viewingReadme == false after 'Q'")
@@ -160,12 +157,12 @@ func TestModel_ContextualHelpView_AndFetchAssets(t *testing.T) {
 	m = newM.(model)
 
 	// Press F1 to open Contextual Help
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyF1})
+	newM, _ = m.Update(keyCode(tea.KeyF1))
 	m = newM.(model)
 	if !m.viewingHelp {
 		t.Fatal("expected viewingHelp == true after F1")
 	}
-	helpView := m.View()
+	helpView := viewString(m)
 	if lines := strings.Split(helpView, "\n"); len(lines) > 24 {
 		t.Errorf("Help View() at 80x24 produced %d lines, want <= 24", len(lines))
 	}
@@ -174,14 +171,14 @@ func TestModel_ContextualHelpView_AndFetchAssets(t *testing.T) {
 	}
 
 	// Close Help via F1
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyF1})
+	newM, _ = m.Update(keyCode(tea.KeyF1))
 	m = newM.(model)
 	if m.viewingHelp {
 		t.Fatal("expected viewingHelp == false after second F1")
 	}
 
 	// Press Ctrl+F on already installed Alien Vendetta
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlF})
+	newM, _ = m.Update(keyCtrl('f'))
 	m = newM.(model)
 	if !strings.Contains(m.statusMsg, "Ready") {
 		t.Errorf("expected statusMsg to report Ready, got %q", m.statusMsg)
@@ -189,10 +186,7 @@ func TestModel_ContextualHelpView_AndFetchAssets(t *testing.T) {
 }
 
 func TestHelpTrueColorAlignment_And_80x24LongTitleHeader(t *testing.T) {
-	origProfile := lipgloss.ColorProfile()
 	// 0 corresponds to termenv.TrueColor so ANSI SGR codes are emitted.
-	lipgloss.SetColorProfile(0)
-	defer lipgloss.SetColorProfile(origProfile)
 
 	cat, err := catalog.LoadCurated()
 	if err != nil {
@@ -233,9 +227,9 @@ func TestHelpTrueColorAlignment_And_80x24LongTitleHeader(t *testing.T) {
 	// 2. Verify Launch Options on long title ("Back to Saturn X Episode 2:
 	// Tower in the Fountain of Sparks") truncates header cleanly within 80
 	// columns and stays <= 24 lines.
-	newM, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlO})
+	newM, _ = m.Update(keyCtrl('o'))
 	m = newM.(model)
-	optView := m.View()
+	optView := viewString(m)
 	rawLines := strings.Split(optView, "\n")
 	if len(rawLines) > 24 {
 		t.Errorf("Launch Options View() for long title at 80x24 produced %d lines, want <= 24", len(rawLines))

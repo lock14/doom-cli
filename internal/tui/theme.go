@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"image/color"
 	"io"
 	"os"
 	"path/filepath"
@@ -13,7 +14,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/lock14/doom-cli/internal/fsutil"
 )
@@ -27,27 +28,27 @@ type Theme struct {
 	Name           string
 	Description    string
 	Type           string // "ANSI-16" or "TrueColor"
-	BrandCap       lipgloss.TerminalColor
-	BrandText      lipgloss.TerminalColor
-	BrandBg        lipgloss.TerminalColor
-	StatsCap       lipgloss.TerminalColor
-	StatsText      lipgloss.TerminalColor
-	StatsBg        lipgloss.TerminalColor
-	Prompt         lipgloss.TerminalColor
-	CursorBar      lipgloss.TerminalColor
-	CursorText     lipgloss.TerminalColor
-	BorderActive   lipgloss.TerminalColor
-	BorderInactive lipgloss.TerminalColor
-	TitleActive    lipgloss.TerminalColor
-	TitleInactive  lipgloss.TerminalColor
-	Label          lipgloss.TerminalColor
-	Keycap         lipgloss.TerminalColor
-	KeyDesc        lipgloss.TerminalColor
-	TagDSDA        lipgloss.TerminalColor
-	TagUZDoom      lipgloss.TerminalColor
-	StatusReady    lipgloss.TerminalColor
-	StatusMissing  lipgloss.TerminalColor
-	Muted          lipgloss.TerminalColor
+	BrandCap       color.Color
+	BrandText      color.Color
+	BrandBg        color.Color
+	StatsCap       color.Color
+	StatsText      color.Color
+	StatsBg        color.Color
+	Prompt         color.Color
+	CursorBar      color.Color
+	CursorText     color.Color
+	BorderActive   color.Color
+	BorderInactive color.Color
+	TitleActive    color.Color
+	TitleInactive  color.Color
+	Label          color.Color
+	Keycap         color.Color
+	KeyDesc        color.Color
+	TagDSDA        color.Color
+	TagUZDoom      color.Color
+	StatusReady    color.Color
+	StatusMissing  color.Color
+	Muted          color.Color
 }
 
 // ThemeStyles holds pre-compiled lipgloss.Style instances derived from a Theme.
@@ -207,7 +208,7 @@ func LoadThemeFile(path string) (Theme, error) {
 	theme.Type = "Custom"
 
 	colorFields := []struct {
-		target *lipgloss.TerminalColor
+		target *color.Color
 		name   string
 		val    string
 	}{
@@ -250,7 +251,7 @@ func isValidColorValue(val string) bool {
 	return err == nil && n >= 0 && n <= 255
 }
 
-func assignColor(target *lipgloss.TerminalColor, val string) error {
+func assignColor(target *color.Color, val string) error {
 	if val == "" {
 		return nil
 	}

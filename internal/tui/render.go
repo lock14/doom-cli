@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 
 	"github.com/lock14/doom-cli/internal/catalog"
 )
@@ -513,13 +513,13 @@ func renderBoxWithTitle(content string, width int, title string, focused bool, s
 		titleStyle = s.TitleInactive
 	}
 
-	rendered := boxStyle.Width(width).Render(content)
+	totalOuterWidth := width + 2
+	rendered := boxStyle.Width(totalOuterWidth).Render(content)
 	lines := strings.Split(rendered, "\n")
 	if len(lines) == 0 {
 		return rendered
 	}
 
-	totalOuterWidth := width + 2
 	maxTitleWidth := totalOuterWidth - 7
 	if maxTitleWidth < 1 {
 		return rendered
