@@ -211,7 +211,7 @@ func TestUserDocsExcludeHiddenMaintainerCommands(t *testing.T) {
 	t.Parallel()
 
 	rootDir := repoRootDir(t)
-	userDocs := []string{"README.md"}
+	userDocs := []string{"README.md", filepath.Join("skills", "doom-cli", "SKILL.md")}
 	if matches, err := filepath.Glob(filepath.Join(rootDir, "docs", "*.md")); err == nil {
 		for _, m := range matches {
 			if rel, relErr := filepath.Rel(rootDir, m); relErr == nil {
@@ -223,24 +223,26 @@ func TestUserDocsExcludeHiddenMaintainerCommands(t *testing.T) {
 	rootCmd := newRootCmd()
 	hiddenCount := 0
 	walkCobraCommands(rootCmd, func(cmd *cobra.Command) {
-		if !cmd.Hidden {
-			return
-		}
-		hiddenCount++
-		cmdPath := cmd.CommandPath()
-		for _, relDoc := range userDocs {
-			raw, err := os.ReadFile(filepath.Join(rootDir, filepath.FromSlash(relDoc)))
-			if err != nil {
-				t.Fatalf("reading %s: %v", relDoc, err)
-			}
-			if strings.Contains(string(raw), cmdPath) {
-				t.Errorf("hidden maintainer command %q must not appear in player-only %s", cmdPath, relDoc)
-			}
+		if cmd.Hidden {
+			hiddenCount++
 		}
 	})
+	if hiddenCount != 0 {
+		t.Fatalf("expected 0 hidden maintainer commands in cmd/doom, found %d", hiddenCount)
+	}
 
-	if hiddenCount < 2 {
-		t.Fatalf("expected at least 2 hidden maintainer commands (wads build, engines cfg sync), found %d", hiddenCount)
+	forbidden := []string{"doom-dev", "wads build", "engines cfg sync"}
+	for _, relDoc := range userDocs {
+		raw, err := os.ReadFile(filepath.Join(rootDir, filepath.FromSlash(relDoc)))
+		if err != nil {
+			t.Fatalf("reading %s: %v", relDoc, err)
+		}
+		text := string(raw)
+		for _, tok := range forbidden {
+			if strings.Contains(text, tok) {
+				t.Errorf("maintainer command %q must not appear in player-only %s", tok, relDoc)
+			}
+		}
 	}
 }
 

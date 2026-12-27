@@ -37,7 +37,7 @@ var (
 		`(?i)(\*|_)\((?:note|tip|alternatively)\b`,
 	)
 	boldTableCellRegex = regexp.MustCompile(`^\|\s*\*\*[^*]+\*\*\s*\|`)
-	htmlCommentRegex   = regexp.MustCompile(`<!--.*?-->`)
+	htmlCommentRegex   = regexp.MustCompile(`(?s)<!--.*?-->`)
 	asciiArrowRegex    = regexp.MustCompile(`(<->|->|<-|=>)`)
 	headingLinkRegex   = regexp.MustCompile(`\[([^\]]+)\]\([^)]+\)`)
 )
@@ -92,14 +92,20 @@ func discoverDocFiles(rootDir string) []string {
 func lintDocumentation(rootDir string, addErr func(where, format string, a ...any)) {
 	lintImportBoundaries(rootDir, addErr)
 	docFiles := discoverDocFiles(rootDir)
-	yamlFiles := []string{
-		filepath.Join(".github", "ISSUE_TEMPLATE", "bug_report.yml"),
-		filepath.Join(".github", "ISSUE_TEMPLATE", "feature_request.yml"),
-		filepath.Join(".github", "ISSUE_TEMPLATE", "config.yml"),
-		filepath.Join(".github", "workflows", "benchmark.yml"),
-		filepath.Join(".github", "workflows", "ci.yml"),
-		filepath.Join(".github", "workflows", "security.yml"),
+	var yamlFiles []string
+	for _, pat := range []string{
+		filepath.Join(rootDir, ".github", "ISSUE_TEMPLATE", "*.yml"),
+		filepath.Join(rootDir, ".github", "workflows", "*.yml"),
+	} {
+		if matches, err := filepath.Glob(pat); err == nil {
+			for _, m := range matches {
+				if rel, relErr := filepath.Rel(rootDir, m); relErr == nil {
+					yamlFiles = append(yamlFiles, rel)
+				}
+			}
+		}
 	}
+	sort.Strings(yamlFiles)
 
 	for _, relYAML := range yamlFiles {
 		yamlPath := filepath.Join(rootDir, relYAML)
@@ -163,6 +169,7 @@ func lintDocumentation(rootDir string, addErr func(where, format string, a ...an
 		}
 		inFrontmatter := false
 		inFence := false
+		inHTMLComment := false
 		fenceLang := ""
 		fenceStartLine := 0
 		var fenceBuf strings.Builder
@@ -207,6 +214,30 @@ func lintDocumentation(rootDir string, addErr func(where, format string, a ...an
 				continue
 			}
 
+			if inHTMLComment {
+				if endIdx := strings.Index(line, "-->"); endIdx >= 0 {
+					inHTMLComment = false
+					line = line[endIdx+3:]
+					trimmed = strings.TrimSpace(line)
+					if trimmed == "" {
+						continue
+					}
+				} else {
+					continue
+				}
+			}
+
+			cleanedLine := htmlCommentRegex.ReplaceAllString(stripInlineCode(line), "")
+			if startIdx := strings.Index(cleanedLine, "<!--"); startIdx >= 0 {
+				inHTMLComment = true
+				cleanedLine = cleanedLine[:startIdx]
+				line = cleanedLine
+				trimmed = strings.TrimSpace(line)
+				if trimmed == "" {
+					continue
+				}
+			}
+
 			if trimmed == "---" {
 				addErr(where, "contains horizontal rule divider '---' at line %d", lineNum)
 			}
@@ -225,7 +256,6 @@ func lintDocumentation(rootDir string, addErr func(where, format string, a ...an
 				addErr(where, "contains stacked bold span %q", match)
 			}
 
-			cleanedLine := htmlCommentRegex.ReplaceAllString(stripInlineCode(line), "")
 			if match := italicAsideRegex.FindString(cleanedLine); match != "" {
 				addErr(where, "contains italic parenthetical aside %q", match)
 			}
@@ -571,20 +601,11 @@ func lintAgentFrontmatter(where, slashRel string, lines []string, addErr func(wh
 }
 
 func lintImportBoundaries(rootDir string, addErr func(where, format string, a ...any)) {
-	internalDir := filepath.Join(rootDir, "internal")
-	entries, err := os.ReadDir(internalDir)
-	if err != nil {
-		return
-	}
 	fset := token.NewFileSet()
-	for _, entry := range entries {
-		if !entry.IsDir() || entry.Name() == "repolint" {
-			continue
-		}
-		pkgName := entry.Name()
-		goFiles, globErr := filepath.Glob(filepath.Join(internalDir, pkgName, "*.go"))
+	scanDir := func(dir, label string) {
+		goFiles, globErr := filepath.Glob(filepath.Join(dir, "*.go"))
 		if globErr != nil {
-			continue
+			return
 		}
 		sort.Strings(goFiles)
 		for _, goFile := range goFiles {
@@ -600,11 +621,22 @@ func lintImportBoundaries(rootDir string, addErr func(where, format string, a ..
 				if impPath == forbiddenRepolintPkg || strings.HasPrefix(impPath, forbiddenRepolintPkg+"/") {
 					addErr(
 						filepath.ToSlash(goFile),
-						"runtime package internal/%s must not import internal/repolint",
-						pkgName,
+						"runtime package %s must not import internal/repolint",
+						label,
 					)
 				}
 			}
 		}
 	}
+
+	internalDir := filepath.Join(rootDir, "internal")
+	if entries, err := os.ReadDir(internalDir); err == nil {
+		for _, entry := range entries {
+			if !entry.IsDir() || entry.Name() == "repolint" {
+				continue
+			}
+			scanDir(filepath.Join(internalDir, entry.Name()), "internal/"+entry.Name())
+		}
+	}
+	scanDir(filepath.Join(rootDir, "cmd", "doom"), "cmd/doom")
 }

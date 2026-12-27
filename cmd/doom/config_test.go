@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -89,6 +90,31 @@ func TestConfigThemesAndThemeValidation(t *testing.T) {
 	}
 	if cfg.Theme != mixedCaseFile {
 		t.Errorf("cfg.Theme = %q, expected exact case-preserved path %q", cfg.Theme, mixedCaseFile)
+	}
+
+	// 5. Reject non-JSON/invalid theme file via tui.ValidateThemeFile
+	badTheme := filepath.Join(tempDir, "not-a-theme.txt")
+	if err := os.WriteFile(badTheme, []byte("root:x:0:0:root:/root:/bin/sh\n"), 0o600); err != nil {
+		t.Fatalf("WriteFile(not-a-theme.txt) error = %v", err)
+	}
+	if err := runConfigSet(nil, []string{"theme", badTheme}); err == nil {
+		t.Errorf("expected runConfigSet(theme, invalid file) to fail, got nil")
+	}
+
+	// 6. config show --json emits valid kebab-case JSON payload
+	var out bytes.Buffer
+	cfgCmd := newConfigCmd()
+	cfgCmd.SetOut(&out)
+	cfgCmd.SetArgs([]string{"show", "--json"})
+	if err := cfgCmd.Execute(); err != nil {
+		t.Fatalf("config show --json failed: %v", err)
+	}
+	var payload configShowJSON
+	if err := json.Unmarshal(out.Bytes(), &payload); err != nil {
+		t.Fatalf("config show --json invalid JSON: %v\n%s", err, out.String())
+	}
+	if payload.ConfigFile == "" || payload.Theme == "" {
+		t.Errorf("unexpected config show --json payload: %+v", payload)
 	}
 }
 

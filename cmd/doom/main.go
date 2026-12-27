@@ -3,20 +3,22 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"os/signal"
 	"strconv"
 	"strings"
 	"syscall"
-	"unicode"
 
 	"github.com/spf13/cobra"
 
 	"github.com/lock14/doom-cli/internal/catalog"
 	"github.com/lock14/doom-cli/internal/config"
 	"github.com/lock14/doom-cli/internal/engine"
+	"github.com/lock14/doom-cli/internal/steam"
 	"github.com/lock14/doom-cli/internal/tui"
 )
 
@@ -27,15 +29,130 @@ var (
 	date    = "unknown"
 )
 
-func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	if err := newRootCmd().ExecuteContext(ctx); err != nil {
-		os.Exit(1)
+type cliDeps struct {
+	searchRoots func() []string
+}
+
+func defaultCLIDeps() cliDeps {
+	return cliDeps{
+		searchRoots: steam.GetSearchRoots,
 	}
 }
 
+func (d cliDeps) getSearchRoots() []string {
+	if d.searchRoots != nil {
+		return d.searchRoots()
+	}
+	return steam.GetSearchRoots()
+}
+
+type exitError struct {
+	code int
+	err  error
+}
+
+func (e *exitError) Error() string {
+	if e.err != nil {
+		return e.err.Error()
+	}
+	return ""
+}
+
+func (e *exitError) Unwrap() error {
+	return e.err
+}
+
+func exitCodeForError(ctx context.Context, err error) int {
+	if err == nil {
+		return 0
+	}
+	var coded *exitError
+	if errors.As(err, &coded) {
+		return coded.code
+	}
+	var execErr *exec.ExitError
+	if errors.As(err, &execErr) {
+		return execErr.ExitCode()
+	}
+	if ctx != nil && ctx.Err() != nil {
+		return 130
+	}
+	msg := err.Error()
+	if strings.HasPrefix(msg, "unknown flag") ||
+		strings.HasPrefix(msg, "unknown shorthand flag") ||
+		strings.HasPrefix(msg, "flag needs an argument") ||
+		strings.HasPrefix(msg, "invalid argument") ||
+		strings.HasPrefix(msg, "unknown command") ||
+		strings.Contains(msg, "accepts ") {
+		return 2
+	}
+	return 1
+}
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := executeRoot(ctx, os.Args[1:], defaultCLIDeps(), os.Stdout, os.Stderr); err != nil {
+		os.Exit(exitCodeForError(ctx, err))
+	}
+}
+
+func executeRoot(
+	ctx context.Context,
+	args []string,
+	deps cliDeps,
+	out, errOut io.Writer,
+) error {
+	rootCmd := newRootCmdWithDeps(deps)
+	rootCmd.SetOut(out)
+	rootCmd.SetErr(errOut)
+	var err error
+	if shouldBypassSubcommandDispatch(args) {
+		err = runRootLaunch(ctx, args, rootCmd, out, errOut)
+	} else {
+		rootCmd.SetArgs(args)
+		err = rootCmd.ExecuteContext(ctx)
+	}
+	if err != nil && err.Error() != "" {
+		fmt.Fprintf(errOut, "Error: %v\n", err)
+	}
+	return err
+}
+
+// shouldBypassSubcommandDispatch reports whether args begin with a Doom engine
+// flag (after skipping known root flags) so Cobra's stripFlags does not
+// misroute arguments like "-record setup" or "-file wads" to subcommands.
+func shouldBypassSubcommandDispatch(args []string) bool {
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" {
+			return true
+		}
+		if strings.EqualFold(arg, "-engine") {
+			return true
+		}
+		if arg == "--dry-run" || strings.HasPrefix(arg, "--dry-run=") ||
+			arg == "-e" || arg == "--engine" ||
+			strings.HasPrefix(arg, "--engine=") || strings.HasPrefix(arg, "-e=") {
+			return true
+		}
+		if arg == "-h" || arg == "--help" || arg == "-v" || arg == "--version" ||
+			strings.HasPrefix(arg, "--help=") || strings.HasPrefix(arg, "--version=") {
+			continue
+		}
+		if strings.HasPrefix(arg, "-e") && len(arg) > 2 && !isKnownDoomEFlag(arg) && !strings.Contains(arg, "=") {
+			return true
+		}
+		return strings.HasPrefix(arg, "-") || strings.HasPrefix(arg, "+")
+	}
+	return false
+}
+
 func newRootCmd() *cobra.Command {
+	return newRootCmdWithDeps(defaultCLIDeps())
+}
+
+func newRootCmdWithDeps(deps cliDeps) *cobra.Command {
 	var (
 		engineOverride string
 		dryRun         bool
@@ -53,59 +170,11 @@ preset name or ID ('doom doom-ii', 'doom sunlust -skill 4 -warp 1 1'), or run
 'doom wads' to open the interactive terminal WAD browser.`,
 		Args:               cobra.ArbitraryArgs,
 		SilenceUsage:       true,
+		SilenceErrors:      true,
 		DisableFlagParsing: true,
 		FParseErrWhitelist: cobra.FParseErrWhitelist{UnknownFlags: true},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			rawArgs := append([]string{"doom"}, args...)
-			if hasStandaloneFlag(rawArgs, "-h", "--help") {
-				return cmd.Help()
-			}
-			if hasStandaloneFlag(rawArgs, "-v", "--version") {
-				fmt.Fprintf(cmdOut(cmd), "%s version %s\n", cmd.DisplayName(), cmd.Version)
-				return nil
-			}
-			targetName, extraArgs, parsedEngine, hasParsedEngine, parsedDryRun, parseErr := parseRootInvocation(rawArgs)
-			if parseErr != nil {
-				return parseErr
-			}
-
-			out := cmdOut(cmd)
-			errOut := cmdErr(cmd)
-			paths, _, cat, err := loadAppStateWithErr(errOut)
-			if err != nil {
-				return err
-			}
-
-			p := findPreset(cat, targetName)
-			if p == nil {
-				return fmt.Errorf(
-					"WAD preset %q not found. Run 'doom wads list' to see available WADs",
-					targetName,
-				)
-			}
-
-			effectiveEngine := engineOverride
-			if hasParsedEngine || len(rawArgs) > 1 {
-				effectiveEngine = parsedEngine
-			}
-			effectiveDryRun := dryRun || parsedDryRun
-
-			opts := engine.LaunchOptions{
-				EngineOverride: effectiveEngine,
-				WadRoots:       paths.WadRoots(),
-				BinDir:         paths.BinDir,
-				DryRun:         effectiveDryRun,
-				ExtraArgs:      extraArgs,
-				Out:            out,
-				Catalog:        cat,
-			}
-
-			plan, err := engine.PrepareLaunch(*p, opts)
-			if err != nil {
-				return err
-			}
-
-			return engine.Execute(plan, out, errOut)
+			return runRootLaunch(cmd.Context(), args, cmd, cmdOut(cmd), cmdErr(cmd))
 		},
 	}
 
@@ -117,32 +186,65 @@ preset name or ID ('doom doom-ii', 'doom sunlust -skill 4 -warp 1 1'), or run
 	rootCmd.InitDefaultVersionFlag()
 
 	rootCmd.AddCommand(
-		newWadsCmd(),
+		newWadsCmdWithDeps(deps),
 		newEnginesCmd(),
 		newConfigCmd(),
-		newSetupCmd(),
+		newSetupCmdWithDeps(deps),
 		newSkillCmd(),
 	)
+	registerCompletions(rootCmd)
 
 	return rootCmd
 }
 
-func hasStandaloneFlag(rawArgs []string, shortFlag, longFlag string) bool {
-	for i := 1; i < len(rawArgs); i++ {
-		arg := rawArgs[i]
-		if arg == "--" {
-			return false
-		}
-		if arg == shortFlag || arg == longFlag {
-			return true
-		}
-		if flagName, val, hasEq := strings.Cut(arg, "="); hasEq &&
-			(flagName == shortFlag || flagName == longFlag) {
-			v, err := strconv.ParseBool(val)
-			return err == nil && v
-		}
+func runRootLaunch(
+	ctx context.Context,
+	args []string,
+	cmd *cobra.Command,
+	out, errOut io.Writer,
+) error {
+	rawArgs := append([]string{"doom"}, args...)
+	parsed, parseErr := parseRootInvocationDetailed(rawArgs)
+	if parseErr != nil {
+		return parseErr
 	}
-	return false
+	if parsed.help {
+		return cmd.Help()
+	}
+	if parsed.version {
+		fmt.Fprintf(out, "%s version %s\n", cmd.DisplayName(), cmd.Version)
+		return nil
+	}
+
+	paths, _, cat, err := loadAppStateWithErr(errOut)
+	if err != nil {
+		return err
+	}
+
+	p := findPreset(cat, parsed.targetPreset)
+	if p == nil {
+		return fmt.Errorf(
+			"WAD preset %q not found. Run 'doom wads list' to see available WADs",
+			parsed.targetPreset,
+		)
+	}
+
+	opts := engine.LaunchOptions{
+		EngineOverride: parsed.engine,
+		WadRoots:       paths.WadRoots(),
+		BinDir:         paths.BinDir,
+		DryRun:         parsed.dryRun,
+		ExtraArgs:      parsed.extraArgs,
+		Out:            out,
+		Catalog:        cat,
+	}
+
+	plan, err := engine.PrepareLaunch(*p, opts)
+	if err != nil {
+		return err
+	}
+
+	return engine.ExecuteContext(ctx, plan, out, errOut)
 }
 
 func isKnownDoomEFlag(arg string) bool {
@@ -156,7 +258,25 @@ func isKnownDoomEFlag(arg string) bool {
 	}
 }
 
+type rootInvocation struct {
+	targetPreset string
+	extraArgs    []string
+	engine       string
+	hasEngine    bool
+	dryRun       bool
+	help         bool
+	version      bool
+}
+
 func parseRootInvocation(rawArgs []string) (string, []string, string, bool, bool, error) {
+	inv, err := parseRootInvocationDetailed(rawArgs)
+	if err != nil {
+		return "", nil, "", false, false, err
+	}
+	return inv.targetPreset, inv.extraArgs, inv.engine, inv.hasEngine, inv.dryRun, nil
+}
+
+func parseRootInvocationDetailed(rawArgs []string) (rootInvocation, error) {
 	knownFlagsWithValue := map[string]bool{
 		"--engine": true,
 		"-e":       true,
@@ -169,75 +289,115 @@ func parseRootInvocation(rawArgs []string) (string, []string, string, bool, bool
 		"--version": true,
 	}
 
+	var inv rootInvocation
 	var presetTokens []string
 	seenEngineArg := false
-	var extraArgs []string
-	var engineVal string
-	var hasEngine bool
-	var dryRunVal bool
 
 	for i := 1; i < len(rawArgs); i++ {
 		arg := rawArgs[i]
 
 		if arg == "--" {
 			if i+1 < len(rawArgs) {
-				extraArgs = append(extraArgs, rawArgs[i+1:]...)
+				inv.extraArgs = append(inv.extraArgs, rawArgs[i+1:]...)
 			}
 			break
 		}
 
 		if knownBoolFlags[arg] {
-			if arg == "--dry-run" {
-				dryRunVal = true
+			switch arg {
+			case "--dry-run":
+				inv.dryRun = true
+			case "-h", "--help":
+				if !seenEngineArg {
+					inv.help = true
+					continue
+				}
+				inv.extraArgs = append(inv.extraArgs, arg)
+			case "-v":
+				if !seenEngineArg && len(presetTokens) == 0 {
+					inv.version = true
+					continue
+				}
+				seenEngineArg = true
+				inv.extraArgs = append(inv.extraArgs, arg)
+			case "--version":
+				if !seenEngineArg {
+					inv.version = true
+					continue
+				}
+				inv.extraArgs = append(inv.extraArgs, arg)
 			}
 			continue
 		}
 		if knownFlagsWithValue[arg] {
 			if i+1 >= len(rawArgs) {
-				return "", nil, "", false, false, fmt.Errorf("flag needs an argument: %s", arg)
+				return rootInvocation{}, fmt.Errorf("flag needs an argument: %s", arg)
 			}
-			engineVal = strings.TrimSpace(rawArgs[i+1])
+			engineVal := strings.TrimSpace(rawArgs[i+1])
 			if engineVal == "" {
-				return "", nil, "", false, false, fmt.Errorf("engine name cannot be empty")
+				return rootInvocation{}, fmt.Errorf("engine name cannot be empty")
 			}
-			hasEngine = true
+			inv.engine = engineVal
+			inv.hasEngine = true
 			i++ // skip flag value
 			continue
 		}
 		if flagName, val, hasEq := strings.Cut(arg, "="); hasEq {
 			if knownFlagsWithValue[flagName] {
-				engineVal = strings.TrimSpace(val)
+				engineVal := strings.TrimSpace(val)
 				if engineVal == "" {
-					return "", nil, "", false, false, fmt.Errorf("engine name cannot be empty")
+					return rootInvocation{}, fmt.Errorf("engine name cannot be empty")
 				}
-				hasEngine = true
+				inv.engine = engineVal
+				inv.hasEngine = true
 				continue
 			}
 			if knownBoolFlags[flagName] {
 				b, err := strconv.ParseBool(val)
 				if err != nil {
-					return "", nil, "", false, false, fmt.Errorf(
+					return rootInvocation{}, fmt.Errorf(
 						"invalid argument %q for %q flag: %w", val, flagName, err,
 					)
 				}
-				if flagName == "--dry-run" {
-					dryRunVal = b
+				switch flagName {
+				case "--dry-run":
+					inv.dryRun = b
+				case "-h", "--help":
+					if !seenEngineArg {
+						inv.help = b
+					}
+				case "-v":
+					if !seenEngineArg && len(presetTokens) == 0 {
+						inv.version = b
+					} else {
+						seenEngineArg = true
+						inv.extraArgs = append(inv.extraArgs, arg)
+					}
+				case "--version":
+					if !seenEngineArg {
+						inv.version = b
+					}
 				}
 				continue
 			}
 			if strings.HasPrefix(flagName, "--") {
-				return "", nil, "", false, false, fmt.Errorf("unknown flag: %s", flagName)
+				return rootInvocation{}, fmt.Errorf("unknown flag: %s", flagName)
 			}
 		}
 		if strings.HasPrefix(arg, "--") {
-			return "", nil, "", false, false, fmt.Errorf("unknown flag: %s", arg)
+			return rootInvocation{}, fmt.Errorf("unknown flag: %s", arg)
 		}
-		if strings.HasPrefix(arg, "-e") && len(arg) > 2 && !isKnownDoomEFlag(arg) {
-			engineVal = strings.TrimSpace(arg[2:])
+		if !seenEngineArg && strings.EqualFold(arg, "-engine") {
+			return rootInvocation{}, fmt.Errorf("unknown flag: %s (did you mean --engine or -e?)", arg)
+		}
+		if !seenEngineArg && strings.HasPrefix(arg, "-e") && len(arg) > 2 &&
+			!isKnownDoomEFlag(arg) && !strings.Contains(arg, "=") {
+			engineVal := strings.TrimSpace(arg[2:])
 			if engineVal == "" {
-				return "", nil, "", false, false, fmt.Errorf("engine name cannot be empty")
+				return rootInvocation{}, fmt.Errorf("engine name cannot be empty")
 			}
-			hasEngine = true
+			inv.engine = engineVal
+			inv.hasEngine = true
 			continue
 		}
 
@@ -247,19 +407,19 @@ func parseRootInvocation(rawArgs []string) (string, []string, string, bool, bool
 				continue
 			}
 			seenEngineArg = true
-			extraArgs = append(extraArgs, arg)
+			inv.extraArgs = append(inv.extraArgs, arg)
 			continue
 		}
 
 		seenEngineArg = true
-		extraArgs = append(extraArgs, arg)
+		inv.extraArgs = append(inv.extraArgs, arg)
 	}
 
-	targetPreset := strings.Join(presetTokens, " ")
-	if targetPreset == "" {
-		targetPreset = "doom"
+	inv.targetPreset = strings.Join(presetTokens, " ")
+	if inv.targetPreset == "" {
+		inv.targetPreset = "doom"
 	}
-	return targetPreset, extraArgs, engineVal, hasEngine, dryRunVal, nil
+	return inv, nil
 }
 
 func cmdOut(cmd *cobra.Command) io.Writer {
@@ -277,9 +437,17 @@ func cmdErr(cmd *cobra.Command) io.Writer {
 }
 
 func resolveAppPaths() *config.Paths {
+	return resolveAppPathsWithErr(os.Stderr)
+}
+
+func resolveAppPathsWithErr(errOut io.Writer) *config.Paths {
+	if errOut == nil {
+		errOut = os.Stderr
+	}
 	p := config.GetPaths()
 	cfg, cfgErr := config.LoadConfig(p)
 	if cfgErr != nil {
+		fmt.Fprintf(errOut, "Warning: could not parse %s (%v); using defaults\n", p.ConfigFile, cfgErr)
 		cfg = &config.AppConfig{}
 	}
 	config.ApplyConfigPaths(p, cfg)
@@ -314,90 +482,8 @@ func loadAppStateWithErr(errOut io.Writer) (*config.Paths, *config.AppConfig, *c
 	return p, cfg, cat, nil
 }
 
-func splitCommandArgs(raw string) ([]string, error) {
-	if strings.TrimSpace(raw) == "" {
-		return []string{}, nil
-	}
-
-	var args []string
-	var cur strings.Builder
-	inToken := false
-	inSingle := false
-	inDouble := false
-
-	runes := []rune(raw)
-	for i := 0; i < len(runes); i++ {
-		r := runes[i]
-
-		if inSingle {
-			if r == '\'' {
-				inSingle = false
-			} else {
-				cur.WriteRune(r)
-			}
-			continue
-		}
-
-		if inDouble {
-			if r == '"' {
-				inDouble = false
-				continue
-			}
-			if r == '\\' && i+1 < len(runes) && (runes[i+1] == '"' || runes[i+1] == '\\') {
-				i++
-				cur.WriteRune(runes[i])
-				continue
-			}
-			cur.WriteRune(r)
-			continue
-		}
-
-		if unicode.IsSpace(r) {
-			if inToken {
-				args = append(args, cur.String())
-				cur.Reset()
-				inToken = false
-			}
-			continue
-		}
-
-		if r == '\'' {
-			inSingle = true
-			inToken = true
-			continue
-		}
-		if r == '"' {
-			inDouble = true
-			inToken = true
-			continue
-		}
-		if r == '\\' && i+1 < len(runes) {
-			next := runes[i+1]
-			if unicode.IsSpace(next) || next == '\'' || next == '"' {
-				i++
-				cur.WriteRune(next)
-				inToken = true
-				continue
-			}
-		}
-
-		cur.WriteRune(r)
-		inToken = true
-	}
-
-	if inSingle {
-		return nil, fmt.Errorf("unterminated single quote in arguments: %s", raw)
-	}
-	if inDouble {
-		return nil, fmt.Errorf("unterminated double quote in arguments: %s", raw)
-	}
-	if inToken {
-		args = append(args, cur.String())
-	}
-	return args, nil
-}
-
 func buildLauncherOptions(
+	ctx context.Context,
 	paths *config.Paths,
 	cfg *config.AppConfig,
 	extraArgs []string,
@@ -421,6 +507,7 @@ func buildLauncherOptions(
 	nerdFonts, nfSrc := config.ResolveNerdFontsWithSource(cfg)
 
 	opts := tui.LauncherOptions{
+		Ctx:              ctx,
 		Paths:            paths,
 		AppConfig:        cfg,
 		CatalogDir:       catalogDir,
