@@ -5,6 +5,7 @@ package config
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"strings"
 
@@ -64,21 +65,21 @@ func LoadConfig(paths *Paths) (*AppConfig, error) {
 		if os.IsNotExist(err) {
 			return cfg, nil
 		}
-		return nil, err
+		return nil, fmt.Errorf("reading %s: %w", paths.ConfigFile, err)
 	}
 
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
 	if err := json.Unmarshal(data, cfg); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("parsing %s: %w", paths.ConfigFile, err)
 	}
 
 	var rawMap map[string]json.RawMessage
 	if err := json.Unmarshal(data, &rawMap); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("parsing %s: %w", paths.ConfigFile, err)
 	}
 	for k, v := range rawMap {
 		lowerKey := strings.ToLower(k)
-		if lowerKey == "nerd-fonts" {
+		if lowerKey == "nerd-fonts" && !bytes.Equal(bytes.TrimSpace(v), []byte("null")) {
 			cfg.nerdFontsSet = true
 		}
 		if !knownConfigKeys[lowerKey] {
@@ -133,11 +134,13 @@ func SaveConfig(paths *Paths, cfg *AppConfig) error {
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(merged); err != nil {
-		return err
+		return fmt.Errorf("encoding %s: %w", paths.ConfigFile, err)
 	}
 
-	_, err := fsutil.WriteFileAtomic(paths.ConfigFile, buf.Bytes(), 0o644)
-	return err
+	if _, err := fsutil.WriteFileAtomic(paths.ConfigFile, buf.Bytes(), 0o644); err != nil {
+		return fmt.Errorf("writing %s: %w", paths.ConfigFile, err)
+	}
+	return nil
 }
 
 // ApplyConfigPaths applies non-empty directory overrides from cfg onto p.

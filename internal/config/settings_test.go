@@ -175,4 +175,18 @@ func TestApplyConfigPathsAndProvenanceHelpers(t *testing.T) {
 	if nfDef || nfDefSrc != "default" {
 		t.Errorf("ResolveNerdFontsWithSource(unset) = (%v, %q), want (false, \"default\")", nfDef, nfDefSrc)
 	}
+
+	// JSON null for nerd-fonts must not mark it explicitly configured.
+	tmpDir := t.TempDir()
+	cfgPath := filepath.Join(tmpDir, "config.json")
+	if err := os.WriteFile(cfgPath, []byte(`{"nerd-fonts": null}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := LoadConfig(&Paths{ConfigFile: cfgPath})
+	if err != nil {
+		t.Fatalf("LoadConfig(null nerd-fonts): %v", err)
+	}
+	if loaded.HasNerdFonts() {
+		t.Errorf("expected null nerd-fonts not to set nerdFontsSet")
+	}
 }
