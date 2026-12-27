@@ -448,3 +448,15 @@ make check
 2. **Path audit**: Verify `git diff` contains zero hardcoded personal user paths or usernames before committing.
 3. **Pull request template**: Complete all sections of the [pull request template](.github/PULL_REQUEST_TEMPLATE.md)
    including the design and verification checklists.
+
+## Releasing
+
+Pushing an annotated `vX.Y.Z` tag on `main` triggers [`.github/workflows/release.yml`](.github/workflows/release.yml)
+and publishes cross-platform archives (`linux`, `darwin`, and `windows` for `amd64` and `arm64`) plus `checksums.txt`
+via GoReleaser (`.goreleaser.yaml`):
+
+```bash
+git checkout main && git pull --ff-only origin main
+git tag -a v0.1.0 -m "Release v0.1.0"
+git push origin v0.1.0
+```
