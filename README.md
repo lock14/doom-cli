@@ -31,9 +31,10 @@ doom wads
 doom wads fetch eviternity-ii
 ```
 
-Ensure your Go binary directory (`$(go env GOPATH)/bin` or `~/go/bin`) is on your `PATH`. On Linux and macOS, you can
-also clone the repository and build directly to `~/.local/bin/doom` with `go build -o ~/.local/bin/doom ./cmd/doom`. On
-Windows, run `go build -o $HOME/bin/doom.exe ./cmd/doom` in PowerShell.
+Ensure your Go binary directory (`$(go env GOPATH)/bin` or `~/go/bin`) is on your `PATH`, or download a prebuilt archive
+for Linux, macOS, or Windows from [GitHub Releases](https://github.com/lock14/doom-cli/releases). On Linux and macOS,
+you can also clone the repository and build directly to `~/.local/bin/doom` with `go build -o ~/.local/bin/doom ./cmd/doom`.
+On Windows, run `go build -o $HOME/bin/doom.exe ./cmd/doom` in PowerShell.
 
 ## First five minutes
 
