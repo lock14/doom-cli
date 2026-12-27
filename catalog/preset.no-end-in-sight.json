@@ -30,6 +30,14 @@
     {
       "url": "https://youfailit.net/pub/idgames/levels/doom/Ports/megawads/neis.zip",
       "sha256": "2cbc625a7bb5f0796046fc42b478f5b375060899366d652432375f26f50da66a"
+    },
+    {
+      "url": "https://ftpmirror1.infania.net/pub/idgames/levels/doom/Ports/megawads/neis.zip",
+      "sha256": "2cbc625a7bb5f0796046fc42b478f5b375060899366d652432375f26f50da66a"
+    },
+    {
+      "url": "https://www.gamers.org/pub/idgames/levels/doom/Ports/megawads/neis.zip",
+      "sha256": "2cbc625a7bb5f0796046fc42b478f5b375060899366d652432375f26f50da66a"
     }
   ],
   "links": [

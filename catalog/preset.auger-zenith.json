@@ -26,6 +26,14 @@
     {
       "url": "https://youfailit.net/pub/idgames/levels/doom2/Ports/megawads/dbp37_augzen.zip",
       "sha256": "7dfb36408a9cd33a6ef429ada3aa68b4745be6abba03b0a3236dacb03872aeb9"
+    },
+    {
+      "url": "https://ftpmirror1.infania.net/pub/idgames/levels/doom2/Ports/megawads/dbp37_augzen.zip",
+      "sha256": "7dfb36408a9cd33a6ef429ada3aa68b4745be6abba03b0a3236dacb03872aeb9"
+    },
+    {
+      "url": "https://www.gamers.org/pub/idgames/levels/doom2/Ports/megawads/dbp37_augzen.zip",
+      "sha256": "7dfb36408a9cd33a6ef429ada3aa68b4745be6abba03b0a3236dacb03872aeb9"
     }
   ],
   "links": [

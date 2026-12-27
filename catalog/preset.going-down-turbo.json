@@ -23,6 +23,14 @@
     {
       "url": "https://youfailit.net/pub/idgames/levels/doom2/Ports/megawads/gdturbo.zip",
       "sha256": "c3323c3eb2974ce652ed0678027bab7e601804c2ba4e21256b7971b0b1644e4a"
+    },
+    {
+      "url": "https://ftpmirror1.infania.net/pub/idgames/levels/doom2/Ports/megawads/gdturbo.zip",
+      "sha256": "c3323c3eb2974ce652ed0678027bab7e601804c2ba4e21256b7971b0b1644e4a"
+    },
+    {
+      "url": "https://www.gamers.org/pub/idgames/levels/doom2/Ports/megawads/gdturbo.zip",
+      "sha256": "c3323c3eb2974ce652ed0678027bab7e601804c2ba4e21256b7971b0b1644e4a"
     }
   ],
   "links": [
