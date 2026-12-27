@@ -1,8 +1,10 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -29,7 +31,7 @@ func newEnginesCmd() *cobra.Command {
 					return err
 				}
 				theme, nerdFonts, launcherOpts := buildLauncherOptions(
-					paths, cfg, nil, tui.InitialModeEngines,
+					cmd.Context(), paths, cfg, nil, tui.InitialModeEngines,
 				)
 				_, err = tui.RunInteractiveLauncherWithOptions(
 					cat, paths.WadRoots(), theme, nerdFonts, launcherOpts,
@@ -40,14 +42,21 @@ func newEnginesCmd() *cobra.Command {
 		},
 	}
 
+	var listJSON bool
 	listCmd := &cobra.Command{
 		Use:   "list",
 		Short: "List all available source port engines and installation status",
 		Args:  cobra.NoArgs,
-		RunE:  runEnginesList,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return runEnginesListWithOptions(cmd, listJSON)
+		},
 	}
+	listCmd.Flags().BoolVar(&listJSON, "json", false, "Output engine list as JSON")
 
-	var installForce bool
+	var (
+		installForce  bool
+		installLatest bool
+	)
 	installCmd := &cobra.Command{
 		Use:   "install [engine|all]",
 		Short: "Download and install portable Doom engines, engine configs, and SoundFont",
@@ -68,6 +77,7 @@ func newEnginesCmd() *cobra.Command {
 			ins := engine.NewInstaller(paths.BinDir, out)
 			ins.Ctx = ctx
 			ins.Force = installForce
+			ins.Latest = installLatest
 			if strings.EqualFold(target, "all") {
 				if err := ins.InstallCatalog(cat); err != nil {
 					return err
@@ -97,6 +107,12 @@ func newEnginesCmd() *cobra.Command {
 	installCmd.Flags().BoolVar(
 		&installForce, "force", false, "Re-download and reinstall even if already installed",
 	)
+	installCmd.Flags().BoolVar(
+		&installLatest,
+		"latest",
+		false,
+		"Download latest GitHub Release instead of pinned release (fails closed if digest missing)",
+	)
 
 	var addFlags engineOptionFlags
 	addCmd := &cobra.Command{
@@ -123,14 +139,14 @@ func newEnginesCmd() *cobra.Command {
 
 			var defaultArgs []string
 			if strings.TrimSpace(addFlags.args) != "" {
-				defaultArgs, err = splitCommandArgs(addFlags.args)
+				defaultArgs, err = engine.SplitCommandArgs(addFlags.args)
 				if err != nil {
 					return err
 				}
 			}
 			var prefixArgs []string
 			if strings.TrimSpace(addFlags.prefixArgs) != "" {
-				prefixArgs, err = splitCommandArgs(addFlags.prefixArgs)
+				prefixArgs, err = engine.SplitCommandArgs(addFlags.prefixArgs)
 				if err != nil {
 					return err
 				}
@@ -202,7 +218,7 @@ func newEnginesCmd() *cobra.Command {
 				changed = true
 			}
 			if cmd.Flags().Changed("args") || setFlags.args != "" {
-				v, splitErr := splitCommandArgs(setFlags.args)
+				v, splitErr := engine.SplitCommandArgs(setFlags.args)
 				if splitErr != nil {
 					return splitErr
 				}
@@ -212,7 +228,7 @@ func newEnginesCmd() *cobra.Command {
 				changed = true
 			}
 			if cmd.Flags().Changed("prefix-args") || setFlags.prefixArgs != "" {
-				v, splitErr := splitCommandArgs(setFlags.prefixArgs)
+				v, splitErr := engine.SplitCommandArgs(setFlags.prefixArgs)
 				if splitErr != nil {
 					return splitErr
 				}
@@ -241,7 +257,11 @@ func newEnginesCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(out, "✓ Updated engine overrides for %q in %s\n", name, outPath)
+			canonical := name
+			if eng, ok := cat.FindEngine(name); ok {
+				canonical = eng.ID
+			}
+			fmt.Fprintf(out, "✓ Updated engine overrides for %q in %s\n", canonical, outPath)
 			return nil
 		},
 	}
@@ -260,10 +280,23 @@ func newEnginesCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			existed := false
+			canonical := name
+			if eng, ok := cat.FindEngine(name); ok {
+				canonical = eng.ID
+				overridePath := filepath.Join(paths.CatalogDir, fmt.Sprintf("override.engine.%s.json", eng.ID))
+				if _, statErr := os.Stat(overridePath); statErr == nil {
+					existed = true
+				}
+			}
 			if err := catalog.ResetEngineOverride(paths.CatalogDir, cat, name); err != nil {
 				return err
 			}
-			fmt.Fprintf(cmdOut(cmd), "✓ Reset custom engine overrides for %q\n", name)
+			if existed {
+				fmt.Fprintf(cmdOut(cmd), "✓ Reset custom engine overrides for %q\n", canonical)
+			} else {
+				fmt.Fprintf(cmdOut(cmd), "ℹ No custom engine overrides configured for %q\n", canonical)
+			}
 			return nil
 		},
 	}
@@ -336,7 +369,8 @@ func newEnginesCfgCmd() *cobra.Command {
 		Short: "Inspect, deploy, save, or reset source port configuration files",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return portcfg.DiffConfigs(resolveAppPaths(), cmdOut(cmd))
+			_, err := portcfg.DiffConfigs(resolveAppPathsWithErr(cmdErr(cmd)), cmdOut(cmd))
+			return err
 		},
 	}
 
@@ -345,18 +379,32 @@ func newEnginesCfgCmd() *cobra.Command {
 		Short: "Deploy curated and personal overlay autoexec.cfg and dsda-doom.cfg to system directories",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return portcfg.DeployConfigsTo(resolveAppPaths(), cmdOut(cmd))
+			return portcfg.DeployConfigsTo(resolveAppPathsWithErr(cmdErr(cmd)), cmdOut(cmd))
 		},
 	}
 
+	var diffExitCode bool
 	diffCmd := &cobra.Command{
 		Use:   "diff",
 		Short: "Compare rendered engine templates and personal overlays against live system configurations",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return portcfg.DiffConfigs(resolveAppPaths(), cmdOut(cmd))
+			hasDiff, err := portcfg.DiffConfigs(resolveAppPathsWithErr(cmdErr(cmd)), cmdOut(cmd))
+			if err != nil {
+				return err
+			}
+			if diffExitCode && hasDiff {
+				return &exitError{code: 1}
+			}
+			return nil
 		},
 	}
+	diffCmd.Flags().BoolVar(
+		&diffExitCode,
+		"exit-code",
+		false,
+		"Exit with status 1 when live configurations differ from rendered templates",
+	)
 
 	saveCmd := &cobra.Command{
 		Use:   "save [engine|all]",
@@ -367,7 +415,7 @@ func newEnginesCfgCmd() *cobra.Command {
 			if len(args) > 0 {
 				target = args[0]
 			}
-			return portcfg.SaveUserConfigs(resolveAppPaths(), target, cmdOut(cmd))
+			return portcfg.SaveUserConfigs(resolveAppPathsWithErr(cmdErr(cmd)), target, cmdOut(cmd))
 		},
 	}
 
@@ -380,42 +428,70 @@ func newEnginesCfgCmd() *cobra.Command {
 			if len(args) > 0 {
 				target = args[0]
 			}
-			_, err := portcfg.ResetUserConfigs(resolveAppPaths(), target, cmdOut(cmd))
+			_, err := portcfg.ResetUserConfigs(resolveAppPathsWithErr(cmdErr(cmd)), target, cmdOut(cmd))
 			return err
 		},
 	}
 
-	syncCmd := &cobra.Command{
-		Use:    "sync [repo-root]",
-		Short:  "Synchronize live system engine configurations back to repository templates",
-		Hidden: true,
-		Args:   cobra.MaximumNArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			rootDir := "."
-			if len(args) > 0 {
-				rootDir = args[0]
-			}
-			return portcfg.SyncConfigs(resolveAppPaths(), rootDir, cmdOut(cmd))
-		},
-	}
-
-	cfgCmd.AddCommand(installCmd, diffCmd, saveCmd, resetCmd, syncCmd)
+	cfgCmd.AddCommand(installCmd, diffCmd, saveCmd, resetCmd)
 	return cfgCmd
 }
 
+type engineListItemJSON struct {
+	ID           string `json:"id"`
+	DisplayName  string `json:"display-name"`
+	ArgsStyle    string `json:"args-style"`
+	Binary       string `json:"binary"`
+	ResolvedPath string `json:"resolved-path,omitempty"`
+	Installed    bool   `json:"installed"`
+	Custom       bool   `json:"custom"`
+	Overridden   bool   `json:"overridden"`
+}
+
 func runEnginesList(cmd *cobra.Command, _ []string) error {
+	return runEnginesListWithOptions(cmd, false)
+}
+
+func runEnginesListWithOptions(cmd *cobra.Command, asJSON bool) error {
 	paths, _, cat, err := loadAppStateWithErr(cmdErr(cmd))
 	if err != nil {
 		return err
 	}
 	out := cmdOut(cmd)
 
-	fmt.Fprintln(out, "=== Available Doom Source Port Engines ===")
 	keys := make([]string, 0, len(cat.Engines))
 	for k := range cat.Engines {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
+
+	if asJSON {
+		items := make([]engineListItemJSON, 0, len(keys))
+		for _, k := range keys {
+			eng := cat.Engines[k]
+			binTarget := eng.EffectiveBinary()
+			resolvedPath, resolveErr := engine.ResolveBinary(binTarget, paths.BinDir)
+			installed := resolveErr == nil
+			if !installed {
+				resolvedPath = ""
+			}
+			items = append(items, engineListItemJSON{
+				ID:           eng.ID,
+				DisplayName:  eng.EffectiveDisplayName(),
+				ArgsStyle:    eng.EffectiveArgsStyle(),
+				Binary:       binTarget,
+				ResolvedPath: resolvedPath,
+				Installed:    installed,
+				Custom:       eng.Layer == catalog.LayerUser,
+				Overridden:   eng.Overridden,
+			})
+		}
+		enc := json.NewEncoder(out)
+		enc.SetIndent("", "  ")
+		return enc.Encode(items)
+	}
+
+	fmt.Fprintln(out, "=== Available Doom Source Port Engines ===")
 
 	for _, k := range keys {
 		eng := cat.Engines[k]

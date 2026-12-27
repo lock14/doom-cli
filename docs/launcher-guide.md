@@ -65,8 +65,9 @@ doom "Eviternity" -e dsda-doom -skill 4
 The `doom wads` command family manages curated presets, storefront scanning, community downloads, and cleanup.
 
 - **Browse and inspect**: Run `doom wads` to open the interactive browser, or `doom wads list` for plain terminal
-  output. Both show installed and custom presets by default and accept `--all` to show all 37 curated presets. Inspect
-  resolved files, sources, metadata, and the `Launch Cmd:` preview with `doom wads show <name>`.
+  output (pass `--json` for structured output). Both show installed and custom presets by default, include canonical
+  preset IDs, and accept `--all` to show all 37 curated presets. Inspect resolved files, sources, metadata, and the
+  `Launch Cmd:` preview with `doom wads show <name>` (or `--json`).
 - **Scan commercial libraries**: Run `doom wads scan` to import commercial IWADs, `VOICES.WAD`, and `idkfa 2024.wad`.
   It also imports official expansions (*Legacy of Rust*, *No Rest for the Living*, *Master Levels*, *Sigil*, and
   *Sigil II*). Scope discovery with `--games <list|all>`, target explicit folders with `--from <dir[,dir...]>`, or
@@ -75,14 +76,14 @@ The `doom wads` command family manages curated presets, storefront scanning, com
   in bulk (`doom wads fetch all`). Combine with `--games`, `--from`, or `--force` as needed.
 - **Uninstall and validate**: Remove preset-exclusive PWAD, PK3, DeHackEd, and `.txt` files cleanly with
   `doom wads uninstall <name[,name...]>`. Uninstalling protects base IWADs, shared assets (`idkfa 2024.wad` and
-  `VOICES.WAD`), and secondary read-only WAD folders. Validate catalog files and schema invariants with
-  `doom wads lint [root]`.
+  `VOICES.WAD`), and secondary read-only WAD folders. Validate user catalog entities in `catalog.d/` with
+  `doom wads lint [catalog-dir]`.
 
 ## Interactive TUI launcher
 
 Run `doom wads`, `doom engines`, or `doom config` on an interactive terminal to open the split-pane Bubble Tea
-interface. On non-TTY streams, `doom wads` falls back to a numbered selection prompt while `doom engines` and
-`doom config` print plain text summaries.
+interface. On non-TTY streams, `doom wads`, `doom engines`, and `doom config` print plain text summaries (`wads list`,
+`engines list`, and `config show`).
 
 ![Interactive preset browser](../assets/tui-presets.png)
 
@@ -171,4 +172,6 @@ doom skill uninstall
 On Linux, prefer standalone native binaries or AppImages in `~/.local/bin/` over sandboxed Flatpaks. Flatpaks isolate
 applications from the host filesystem, which blocks `doom` from discovering source port binaries or passing custom WAD
 paths without manual permission overrides. Running `doom setup` or `doom engines install` manages standalone binaries
+using pinned, SHA-256-verified releases by default. Pass `--latest` to opt into the latest GitHub Release (failing
+closed to the pinned release when an upstream digest is missing or invalid).
 in your user path automatically.

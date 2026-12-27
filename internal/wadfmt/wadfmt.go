@@ -15,6 +15,37 @@ import (
 // header.
 const MaxLumps = 65536
 
+// DefaultMaxLumpBytes caps lump allocations in ExtractLump when maxBytes <= 0.
+const DefaultMaxLumpBytes int64 = 64 << 20
+
+func readAtExact(r io.ReaderAt, buf []byte, off int64) error {
+	n, err := r.ReadAt(buf, off)
+	if err == io.EOF && n == len(buf) {
+		return nil
+	}
+	return err
+}
+
+type exactSizeReader struct {
+	r         io.Reader
+	remaining int64
+}
+
+func (e *exactSizeReader) Read(p []byte) (int, error) {
+	if e.remaining <= 0 {
+		return 0, io.EOF
+	}
+	if int64(len(p)) > e.remaining {
+		p = p[:e.remaining]
+	}
+	n, err := e.r.Read(p)
+	e.remaining -= int64(n)
+	if err == io.EOF && e.remaining > 0 {
+		return n, io.ErrUnexpectedEOF
+	}
+	return n, err
+}
+
 // Header describes the 12-byte IWAD or PWAD file header.
 type Header struct {
 	Ident     string
@@ -51,7 +82,7 @@ func ReadDirectory(r io.ReaderAt, dataLen int64) (Header, []DirEntry, error) {
 		return Header{}, nil, errors.New("file too small to be a WAD")
 	}
 	var hdrBuf [12]byte
-	if _, err := r.ReadAt(hdrBuf[:], 0); err != nil {
+	if err := readAtExact(r, hdrBuf[:], 0); err != nil {
 		return Header{}, nil, err
 	}
 	ident := string(hdrBuf[0:4])
@@ -66,7 +97,7 @@ func ReadDirectory(r io.ReaderAt, dataLen int64) (Header, []DirEntry, error) {
 	}
 
 	dirBuf := make([]byte, numLumps*16)
-	if _, err := r.ReadAt(dirBuf, dirOffset); err != nil {
+	if err := readAtExact(r, dirBuf, dirOffset); err != nil {
 		return Header{}, nil, err
 	}
 
@@ -103,14 +134,17 @@ func ExtractLump(r io.ReaderAt, dataLen int64, lumpName string, maxBytes int64) 
 	if want == "" {
 		return nil, false
 	}
+	if maxBytes <= 0 {
+		maxBytes = DefaultMaxLumpBytes
+	}
 	for _, entry := range entries {
-		if entry.Size <= 0 || (maxBytes > 0 && entry.Size > maxBytes) ||
+		if entry.Size <= 0 || entry.Size > maxBytes || entry.Size > math.MaxInt32 ||
 			entry.Offset < 12 || entry.Offset+entry.Size > dataLen {
 			continue
 		}
 		if strings.EqualFold(entry.Name, want) {
 			out := make([]byte, entry.Size)
-			if _, err := r.ReadAt(out, entry.Offset); err != nil {
+			if err := readAtExact(r, out, entry.Offset); err != nil {
 				return nil, false
 			}
 			return out, true
@@ -158,14 +192,20 @@ func NewStreamingPWADReader(payloads []SectionPayload) (io.Reader, int, error) {
 				name:   nameBytes,
 			})
 		}
-		if p.Size > 0 && p.Reader != nil {
-			readers = append(readers, p.Reader)
+		if p.Size > 0 {
+			if p.Reader == nil {
+				return nil, 0, fmt.Errorf("section payload for %v has size %d with nil reader", p.Names, p.Size)
+			}
+			readers = append(readers, &exactSizeReader{r: p.Reader, remaining: int64(p.Size)})
 		}
 		curOffset += int64(p.Size)
 	}
 
 	if len(dirEntries) == 0 {
 		return nil, 0, errors.New("no valid directory entries for PWAD")
+	}
+	if len(dirEntries) > MaxLumps {
+		return nil, 0, fmt.Errorf("synthesized WAD exceeds maximum lump count (%d)", MaxLumps)
 	}
 	if curOffset+int64(len(dirEntries))*16 > math.MaxInt32 {
 		return nil, 0, errors.New("synthesized WAD directory exceeds signed 32-bit PWAD limit")
@@ -194,6 +234,9 @@ func BuildBytes(ident string, lumps []Lump) ([]byte, error) {
 	if ident != "IWAD" && ident != "PWAD" {
 		return nil, fmt.Errorf("invalid WAD ident %q", ident)
 	}
+	if len(lumps) > MaxLumps {
+		return nil, fmt.Errorf("WAD exceeds maximum lump count (%d)", MaxLumps)
+	}
 	var buf bytes.Buffer
 	var hdr [12]byte
 	buf.Write(hdr[:])
@@ -221,6 +264,9 @@ func BuildBytes(ident string, lumps []Lump) ([]byte, error) {
 		}
 	}
 
+	if int64(buf.Len())+int64(len(entries))*16 > math.MaxInt32 {
+		return nil, errors.New("WAD directory exceeds 32-bit limit")
+	}
 	dirOffset := uint32(buf.Len())
 	for _, e := range entries {
 		var raw [16]byte

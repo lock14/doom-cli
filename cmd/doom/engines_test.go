@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -263,5 +265,64 @@ func TestEnginesCommands(t *testing.T) {
 	}
 	if !strings.Contains(listOut.String(), "[✓ Installed:") {
 		t.Errorf("expected engines list to show [✓ Installed: ...], got:\n%s", listOut.String())
+	}
+
+	// 7. engines list --json returns valid JSON array
+	listOut.Reset()
+	enginesCmd = newEnginesCmd()
+	enginesCmd.SetOut(&listOut)
+	enginesCmd.SetArgs([]string{"list", "--json"})
+	if err := enginesCmd.Execute(); err != nil {
+		t.Fatalf("engines list --json failed: %v", err)
+	}
+	var engItems []engineListItemJSON
+	if err := json.Unmarshal(listOut.Bytes(), &engItems); err != nil {
+		t.Fatalf("engines list --json invalid JSON: %v\n%s", err, listOut.String())
+	}
+	if len(engItems) == 0 || engItems[0].ID == "" {
+		t.Errorf("expected non-empty engine JSON list, got %+v", engItems)
+	}
+
+	// 8. engines install exposes --latest; cfg sync is removed
+	installCmd, _, _ := newEnginesCmd().Find([]string{"install"})
+	if installCmd.Flags().Lookup("latest") == nil {
+		t.Errorf("expected engines install to expose --latest flag")
+	}
+	cfgCmd, _, _ := newEnginesCmd().Find([]string{"cfg"})
+	for _, sub := range cfgCmd.Commands() {
+		if sub.Name() == "sync" {
+			t.Errorf("expected hidden engines cfg sync to be removed from cmd/doom")
+		}
+	}
+
+	// 9. engines reset reports no-op when no override exists and prints canonical ID
+	var resetOut bytes.Buffer
+	enginesCmd = newEnginesCmd()
+	enginesCmd.SetOut(&resetOut)
+	enginesCmd.SetArgs([]string{"reset", "dsda"})
+	if err := enginesCmd.Execute(); err != nil {
+		t.Fatalf("engines reset dsda failed: %v", err)
+	}
+	if !strings.Contains(resetOut.String(), "No custom engine overrides configured for \"dsda-doom\"") {
+		t.Errorf("expected no-op message with canonical ID, got:\n%s", resetOut.String())
+	}
+
+	// 10. engines cfg diff --exit-code returns exit 1 with empty stderr when diff exists
+	if err := os.WriteFile(dsdaLive, []byte("input_reverse 999 -1 -1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var diffOut, diffErr bytes.Buffer
+	diffExecErr := executeRoot(
+		context.Background(),
+		[]string{"engines", "cfg", "diff", "--exit-code"},
+		defaultCLIDeps(),
+		&diffOut,
+		&diffErr,
+	)
+	if code := exitCodeForError(context.Background(), diffExecErr); code != 1 {
+		t.Errorf("engines cfg diff --exit-code exit code = %d, want 1 (err=%v)", code, diffExecErr)
+	}
+	if strings.Contains(diffErr.String(), "Error:") {
+		t.Errorf("expected silent exitError on cfg diff --exit-code, got stderr:\n%s", diffErr.String())
 	}
 }

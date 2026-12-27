@@ -5,10 +5,11 @@
 *   **Verify before completion**: Run `make format-check`, `make tidy-check`, `make lint`, `make docs-lint`, and
     `make check`. `make check` runs `go vet`, `revive`, `go test -v -race -shuffle=on ./...`, doc parity, path audits,
     and optional `tw-lint docs .`. Also run `govulncheck ./...` when installed.
-*   **Catalog and template maintenance**: After editing `catalog/*.json`, run `go run ./cmd/doom wads build` to
-    regenerate the preset table in `docs/reference.md`. Run `make docs-lint` (`go run ./cmd/doom wads lint` plus
-    optional `tw-lint` with `.tw-lint.yaml`) to verify schemas, digests, docs, frontmatter, and import boundaries.
-    Keep `doom wads build` and `doom engines cfg sync` hidden (`Hidden: true`).
+*   **Catalog and template maintenance**: After editing `catalog/*.json`, run `go run ./cmd/doom-dev build .` (or
+    `make build-docs`) to regenerate the preset table in `docs/reference.md`. Run `make docs-lint`
+    (`go run ./cmd/doom-dev lint .` plus optional `tw-lint` with `.tw-lint.yaml`) to verify schemas, digests, docs,
+    frontmatter, and import boundaries. Use `go run ./cmd/doom-dev cfg sync` for template syncing; keep `cmd/doom` free
+    of hidden maintainer commands and `go/*` AST dependencies.
 *   **PR and learning hygiene**: Follow imperative Chris Beams commit rules and ensure `git diff` adds zero personal
     paths. Complete `.github/PULL_REQUEST_TEMPLATE.md` and update PR descriptions with `gh pr edit` on follow-up
     commits. Keep user docs (`README.md`, `docs/`, `skills/`) synchronized with contributor and agent files
@@ -68,8 +69,8 @@ matching domain file before editing its area:
         `InstalledOptionalGames`.
     *   Default `doom setup` to 4 core steps (`--wads none`), require an explicit target or `all` on `doom wads fetch`,
         and skip presets missing their base IWAD during bulk `DownloadAll`.
-    *   Default `doom wads`, `doom wads list`, and `RunNumberedMenu` to `LibraryPresets`, toggling the full catalog via
-        `--all`, `F3`, or `Ctrl+T` (auto-falling back when zero presets exist).
+    *   Default `doom wads` and `doom wads list` to `LibraryPresets`, toggling the full catalog via `--all`, `F3`, or
+        `Ctrl+T` (auto-falling back when zero presets exist). On non-TTY stdout, `doom wads` falls back to `wads list`.
     *   Use `Catalog.Find` for read and launch commands, and `Catalog.FindExact` or `FindEngine` for mutating or
         destructive commands (`set`, `reset`, `remove`, `uninstall`).
 *   **Five-pillar CLI and unified launch synthesis**:
@@ -105,7 +106,7 @@ matching domain file before editing its area:
     *   Sanitize paths via `fsutil.CleanRel` and `fsutil.SafeJoin`, and confine engine binary and `.app` extraction via
         `os.OpenRoot` with post-extraction symlink-chain verification.
 *   **Package boundaries, Go discipline, and CI security**:
-    *   Sibling runtime packages under `internal/` must never import maintainer-only `internal/repolint`.
+    *   Sibling runtime packages under `internal/` and `cmd/doom` must never import maintainer-only `internal/repolint`.
     *   Use singular domain package names (`portcfg`, `wadfmt`, `fsutil`), and share binary `IWAD` and `PWAD` lump
         parsing and building in `internal/wadfmt` (`MaxLumps = 65536`, `io.ReaderAt`).
     *   Split `.go` and co-located `*_test.go` files before roughly `900` to `1,000` lines, wrap Go comments at 80

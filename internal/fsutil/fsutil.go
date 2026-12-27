@@ -10,7 +10,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -85,12 +88,75 @@ func createBackupUnpruned(path string) (string, error) {
 	defer in.Close()
 
 	ts := time.Now().Format("20060102150405")
-	backupPath := nextBackupPath(path, ts)
-
-	if _, _, err := writeReaderTempAndRename(backupPath, in, info.Mode().Perm(), false, nil); err != nil {
-		return "", fmt.Errorf("writing backup %s: %w", backupPath, err)
+	tmpPath, err := writeReaderTemp(path, in, info.Mode().Perm(), nil)
+	if err != nil {
+		return "", fmt.Errorf("writing backup %s: %w", path, err)
 	}
+	defer func() {
+		if tmpPath != "" {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+
+	backupPath, err := claimUniqueBackup(path, ts, tmpPath, info.Mode().Perm())
+	if err != nil {
+		return "", fmt.Errorf("writing backup for %s: %w", path, err)
+	}
+	tmpPath = ""
 	return backupPath, nil
+}
+
+func claimUniqueBackup(path, ts, tmpPath string, perm os.FileMode) (string, error) {
+	dir := filepath.Dir(path)
+	baseName := filepath.Base(path) + ".bak." + ts
+	start := nextBackupPath(path, ts)
+	seq := 0
+	if start != filepath.Join(dir, baseName) {
+		suffix := strings.TrimPrefix(filepath.Base(start), baseName+"-")
+		if parsed, err := strconv.Atoi(suffix); err == nil && parsed > 0 {
+			seq = parsed
+		}
+	}
+	for attempt := 0; attempt < 1000; attempt++ {
+		candName := baseName
+		if seq > 0 {
+			candName = fmt.Sprintf("%s-%d", baseName, seq)
+		}
+		cand := filepath.Join(dir, candName)
+		if err := os.Link(tmpPath, cand); err == nil {
+			_ = os.Remove(tmpPath)
+			return cand, nil
+		} else if !errors.Is(err, os.ErrExist) {
+			// Fall back to exclusive create + copy when hard links are not
+			// supported by the filesystem.
+			out, createErr := os.OpenFile(cand, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
+			if errors.Is(createErr, os.ErrExist) {
+				seq++
+				continue
+			}
+			if createErr != nil {
+				return "", createErr
+			}
+			in, openErr := os.Open(tmpPath)
+			if openErr != nil {
+				_ = out.Close()
+				_ = os.Remove(cand)
+				return "", openErr
+			}
+			_, copyErr := io.Copy(out, in)
+			_ = in.Close()
+			syncErr := out.Sync()
+			closeErr := out.Close()
+			if copyErr != nil || syncErr != nil || closeErr != nil {
+				_ = os.Remove(cand)
+				return "", errors.Join(copyErr, syncErr, closeErr)
+			}
+			_ = os.Remove(tmpPath)
+			return cand, nil
+		}
+		seq++
+	}
+	return "", fmt.Errorf("could not allocate unique backup name for %s", path)
 }
 
 func nextBackupPath(path, ts string) string {
@@ -227,6 +293,9 @@ func WriteLimitedReaderAtomic(
 	if maxBytes <= 0 {
 		maxBytes = MaxExtractFileBytes
 	}
+	if maxBytes >= math.MaxInt64 {
+		maxBytes = math.MaxInt64 - 1
+	}
 	lr := &io.LimitedReader{R: r, N: maxBytes + 1}
 	return writeReaderTempAndRename(path, lr, perm, true, func() error {
 		if lr.N <= 0 {
@@ -234,6 +303,49 @@ func WriteLimitedReaderAtomic(
 		}
 		return nil
 	})
+}
+
+type contextReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (cr contextReader) Read(p []byte) (int, error) {
+	if err := cr.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return cr.r.Read(p)
+}
+
+// CopyFileLimitedContext copies regular file src to dst atomically under ctx,
+// rejecting non-regular files (such as FIFOs or device nodes) and payloads
+// exceeding maxBytes.
+func CopyFileLimitedContext(
+	ctx context.Context,
+	src, dst string,
+	maxBytes int64,
+	perm os.FileMode,
+) (int64, string, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return 0, "", err
+	}
+	fi, err := os.Stat(src)
+	if err != nil {
+		return 0, "", err
+	}
+	if !fi.Mode().IsRegular() {
+		return 0, "", fmt.Errorf("refusing to copy non-regular file %q", src)
+	}
+	in, err := os.Open(src)
+	if err != nil {
+		return 0, "", err
+	}
+	defer in.Close()
+
+	return WriteLimitedReaderAtomic(dst, contextReader{ctx: ctx, r: in}, maxBytes, perm)
 }
 
 // CopyFileAtomic copies src to dst atomically via WriteReaderAtomic, creating
@@ -249,11 +361,20 @@ func CopyFileAtomic(src, dst string, perm os.FileMode) (string, error) {
 	return backupPath, err
 }
 
-func writeReaderTempAndRename(
+func writeReaderTemp(
 	path string,
 	r io.Reader,
 	perm os.FileMode,
-	createBackup bool,
+	validate func() error,
+) (string, error) {
+	_, tmpPath, err := writeReaderToTemp(path, r, perm, validate)
+	return tmpPath, err
+}
+
+func writeReaderToTemp(
+	path string,
+	r io.Reader,
+	perm os.FileMode,
 	validate func() error,
 ) (int64, string, error) {
 	dir := filepath.Dir(path)
@@ -283,6 +404,12 @@ func writeReaderTempAndRename(
 		_ = tmp.Close()
 		return written, "", err
 	}
+	if validate != nil {
+		if err := validate(); err != nil {
+			_ = tmp.Close()
+			return written, "", err
+		}
+	}
 	if err := tmp.Chmod(effectivePerm); err != nil {
 		_ = tmp.Close()
 		return written, "", err
@@ -295,11 +422,27 @@ func writeReaderTempAndRename(
 		return written, "", err
 	}
 
-	if validate != nil {
-		if err := validate(); err != nil {
-			return written, "", err
-		}
+	cleanup = false
+	return written, tmpPath, nil
+}
+
+func writeReaderTempAndRename(
+	path string,
+	r io.Reader,
+	perm os.FileMode,
+	createBackup bool,
+	validate func() error,
+) (int64, string, error) {
+	written, tmpPath, err := writeReaderToTemp(path, r, perm, validate)
+	if err != nil {
+		return written, "", err
 	}
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpPath)
+		}
+	}()
 
 	var backupPath string
 	if createBackup {
@@ -372,48 +515,52 @@ func SafeJoin(root, rel string) (string, error) {
 	}
 	cleanRoot := filepath.Clean(root)
 	target := filepath.Clean(filepath.Join(cleanRoot, filepath.FromSlash(cleanRel)))
-	prefix := cleanRoot
-	if !strings.HasSuffix(prefix, string(filepath.Separator)) {
-		prefix += string(filepath.Separator)
-	}
-	if target == cleanRoot || !strings.HasPrefix(target, prefix) {
+	relToRoot, err := filepath.Rel(cleanRoot, target)
+	if err != nil || relToRoot == "." || relToRoot == ".." ||
+		strings.HasPrefix(relToRoot, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("path %q escapes root %q", rel, root)
 	}
 	return target, nil
 }
 
-// DownloadVerified fetches url using client (or a bounded default client if
-// nil) with UserAgent, verifies an HTTP 200 OK status and optional
-// expectedSHA256 hex digest, and atomically writes the verified payload to
-// targetPath with perm.
-func DownloadVerified(
-	client *http.Client,
-	url, targetPath, expectedSHA256 string,
-	perm os.FileMode,
-) (int64, error) {
-	return DownloadVerifiedContext(context.Background(), client, url, targetPath, expectedSHA256, perm)
+// ValidateDownloadURL ensures rawURL uses https://, permitting http:// only
+// for loopback hosts so local tests can use httptest.NewServer.
+func ValidateDownloadURL(rawURL string) error {
+	parsed, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil {
+		return fmt.Errorf("invalid download URL %q: %w", rawURL, err)
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	if scheme == "https" && parsed.Host != "" {
+		return nil
+	}
+	if scheme == "http" && isLoopbackHost(parsed.Hostname()) {
+		return nil
+	}
+	return fmt.Errorf("refusing non-https download URL %q", rawURL)
 }
 
-// DownloadVerifiedContext fetches url under ctx using client (or a bounded
-// default client if nil), rejects HTTPS-to-HTTP redirect downgrades and
-// payloads exceeding MaxDownloadBytes, verifies an HTTP 200 OK status and
-// optional expectedSHA256 hex digest, and atomically writes the verified
-// payload to targetPath with perm.
-func DownloadVerifiedContext(
-	ctx context.Context,
-	client *http.Client,
-	url, targetPath, expectedSHA256 string,
-	perm os.FileMode,
-) (int64, error) {
-	if targetPath == "" {
-		return 0, errors.New("empty target path")
+func isLoopbackHost(host string) bool {
+	clean := strings.TrimSpace(strings.ToLower(host))
+	if clean == "localhost" {
+		return true
 	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
+	ip := net.ParseIP(clean)
+	return ip != nil && ip.IsLoopback()
+}
+
+// WrapSafeRedirect returns a shallow copy of client (or a bounded default
+// client when nil) configured with a 10-redirect cap and HTTPS-to-HTTP
+// redirect downgrade rejection.
+func WrapSafeRedirect(client *http.Client) *http.Client {
 	var safeClient http.Client
 	if client == nil {
-		safeClient = http.Client{Timeout: 10 * time.Minute}
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		transport.ResponseHeaderTimeout = 30 * time.Second
+		safeClient = http.Client{
+			Timeout:   10 * time.Minute,
+			Transport: transport,
+		}
 	} else {
 		safeClient = *client
 	}
@@ -431,6 +578,42 @@ func DownloadVerifiedContext(
 		}
 		return nil
 	}
+	return &safeClient
+}
+
+// DownloadVerified fetches url using client (or a bounded default client if
+// nil) with UserAgent, verifies an HTTP 200 OK status and optional
+// expectedSHA256 hex digest, and atomically writes the verified payload to
+// targetPath with perm.
+func DownloadVerified(
+	client *http.Client,
+	url, targetPath, expectedSHA256 string,
+	perm os.FileMode,
+) (int64, error) {
+	return DownloadVerifiedContext(context.Background(), client, url, targetPath, expectedSHA256, perm)
+}
+
+// DownloadVerifiedContext fetches url under ctx using client (or a bounded
+// default client if nil), rejects non-HTTPS initial URLs (except loopback),
+// HTTPS-to-HTTP redirect downgrades, and payloads exceeding MaxDownloadBytes,
+// verifies an HTTP 200 OK status and optional expectedSHA256 hex digest, and
+// atomically writes the verified payload to targetPath with perm.
+func DownloadVerifiedContext(
+	ctx context.Context,
+	client *http.Client,
+	url, targetPath, expectedSHA256 string,
+	perm os.FileMode,
+) (int64, error) {
+	if targetPath == "" {
+		return 0, errors.New("empty target path")
+	}
+	if err := ValidateDownloadURL(url); err != nil {
+		return 0, err
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	safeClient := WrapSafeRedirect(client)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -445,6 +628,7 @@ func DownloadVerifiedContext(
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 		return 0, fmt.Errorf("HTTP status %d", resp.StatusCode)
 	}
 

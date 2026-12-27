@@ -96,3 +96,52 @@ func TestNewStreamingPWADReader_SharedOffsets(t *testing.T) {
 		t.Fatalf("expected shared offsets for D_RUNNIN and D_RUNNI2, got %+v", entries)
 	}
 }
+
+type eofOnExactReaderAt struct {
+	data []byte
+}
+
+func (e eofOnExactReaderAt) ReadAt(p []byte, off int64) (int, error) {
+	if off >= int64(len(e.data)) {
+		return 0, io.EOF
+	}
+	n := copy(p, e.data[off:])
+	if off+int64(n) >= int64(len(e.data)) {
+		return n, io.EOF
+	}
+	return n, nil
+}
+
+func TestReadAtExactEOFAndStreamingValidation(t *testing.T) {
+	t.Parallel()
+
+	raw, err := BuildBytes("PWAD", []Lump{
+		{Name: "TEST", Data: []byte("hello")},
+	})
+	if err != nil {
+		t.Fatalf("BuildBytes failed: %v", err)
+	}
+	r := eofOnExactReaderAt{data: raw}
+	if _, _, err := ReadDirectory(r, int64(len(raw))); err != nil {
+		t.Fatalf("ReadDirectory with exact-EOF ReaderAt failed: %v", err)
+	}
+	if got, ok := ExtractLump(r, int64(len(raw)), "TEST", 0); !ok || string(got) != "hello" {
+		t.Fatalf("ExtractLump(maxBytes=0) = (%q, %v), want (\"hello\", true)", string(got), ok)
+	}
+
+	if _, _, err := NewStreamingPWADReader([]SectionPayload{
+		{Reader: nil, Size: 10, Names: []string{"BAD"}},
+	}); err == nil {
+		t.Fatal("expected error for non-zero section size with nil reader")
+	}
+
+	stream, _, err := NewStreamingPWADReader([]SectionPayload{
+		{Reader: bytes.NewReader([]byte("short")), Size: 10, Names: []string{"SHORT"}},
+	})
+	if err != nil {
+		t.Fatalf("NewStreamingPWADReader setup failed: %v", err)
+	}
+	if _, err := io.ReadAll(stream); err == nil {
+		t.Fatal("expected error when section reader yields fewer bytes than Size")
+	}
+}

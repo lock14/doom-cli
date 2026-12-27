@@ -1,6 +1,11 @@
 package catalog
 
-import "testing"
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestDecodeTextCP437(t *testing.T) {
 	t.Parallel()
@@ -16,5 +21,16 @@ func TestDecodeTextCP437(t *testing.T) {
 	// replacement
 	if got := DecodeText([]byte{'M', 0x81, 'l', 'l', 'e', 'r'}); got != "Müller" {
 		t.Errorf("DecodeText(CP437 0x81) = %q, want \"Müller\"", got)
+	}
+}
+
+func TestReadReadme_EnforcesMaxSize(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "huge.txt")
+	if err := os.WriteFile(path, bytes.Repeat([]byte("A"), int(MaxReadmeBytes)+1), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadReadme(path); err == nil {
+		t.Fatal("expected ReadReadme to reject file exceeding MaxReadmeBytes")
 	}
 }

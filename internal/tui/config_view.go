@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"github.com/lock14/doom-cli/internal/catalog"
 	"github.com/lock14/doom-cli/internal/config"
 	"github.com/lock14/doom-cli/internal/display"
+	"github.com/lock14/doom-cli/internal/engine"
 	"github.com/lock14/doom-cli/internal/portcfg"
 )
 
@@ -199,10 +201,12 @@ func (m *model) openConfigManager() tea.Cmd {
 	}
 
 	engines := m.availableEngines()
-	if m.detectedRes == "" || m.detectedRate <= 0 {
-		m.detectedRes, m.detectedRate = display.DetectDisplay()
-	}
 	res, rate := m.detectedRes, m.detectedRate
+	var detectCmd tea.Cmd
+	if res == "" || rate <= 0 {
+		res, rate = "1920x1080", 60
+		detectCmd = detectDisplayCmd(m.ctx)
+	}
 
 	s := &configManagerState{
 		activeTab:        configTabCLI,
@@ -239,7 +243,22 @@ func (m *model) openConfigManager() tea.Cmd {
 
 	m.cfgMgr = s
 	m.viewingConfigMgr = true
+	if detectCmd != nil {
+		return tea.Batch(cmd, detectCmd)
+	}
 	return cmd
+}
+
+type displayDetectedMsg struct {
+	res  string
+	rate int
+}
+
+func detectDisplayCmd(ctx context.Context) tea.Cmd {
+	return func() tea.Msg {
+		res, rate := display.DetectDisplayContext(ctx)
+		return displayDetectedMsg{res: res, rate: rate}
+	}
 }
 
 func (s *configManagerState) loadEngineFields(idx int, styles ThemeStyles) {
@@ -254,8 +273,8 @@ func (s *configManagerState) loadEngineFields(idx int, styles ThemeStyles) {
 
 	bin := eng.EffectiveBinary()
 	style := eng.EffectiveArgsStyle()
-	defArgs := strings.Join(eng.DefaultArgs, " ")
-	prefArgs := strings.Join(eng.PrefixArgs, " ")
+	defArgs := engine.JoinCommandArgs(eng.DefaultArgs)
+	prefArgs := engine.JoinCommandArgs(eng.PrefixArgs)
 	badge := eng.BadgeText()
 	dispName := eng.EffectiveDisplayName()
 
@@ -495,14 +514,18 @@ func (m model) updateConfigManager(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 
 		case "[":
-			s.activeTab = (s.activeTab + 2) % 3
-			s.focusIdx = 0
-			return m, s.syncFocus()
+			if !isText {
+				s.activeTab = (s.activeTab + 2) % 3
+				s.focusIdx = 0
+				return m, s.syncFocus()
+			}
 
 		case "]":
-			s.activeTab = (s.activeTab + 1) % 3
-			s.focusIdx = 0
-			return m, s.syncFocus()
+			if !isText {
+				s.activeTab = (s.activeTab + 1) % 3
+				s.focusIdx = 0
+				return m, s.syncFocus()
+			}
 
 		case "1", "2", "3":
 			if !isText {
@@ -606,7 +629,7 @@ func (m model) renderConfigManagerView() string {
 		footer := m.styles.FormatKeyHelp([]keyHelp{
 			{"↑/↓/PgUp/PgDn/g/G", "Scroll"},
 			{"F1", "Help"},
-			{"Esc/q", "Back to Port Configs"},
+			{"Esc/q/Enter", "Back"},
 		})
 		if m.width > 0 {
 			footer = "\n\n" + truncateANSI(strings.TrimPrefix(footer, "\n\n"), m.width)

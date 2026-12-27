@@ -151,24 +151,38 @@ func applyAutoexecOverlay(baseRendered, overlayText string) string {
 
 func parseDSDAOverlayMap(overlayText string) ([]string, map[string]string) {
 	var order []string
+	canonKey := make(map[string]string)
 	vals := make(map[string]string)
 	for _, line := range strings.Split(normalizeLineEndings(overlayText), "\n") {
 		key, val, ok := parseDSDACfgLine(line)
 		if !ok || isMachineDSDAOverlayKey(key) {
 			continue
 		}
-		if _, exists := vals[key]; !exists {
-			order = append(order, key)
+		lk := strings.ToLower(key)
+		if _, exists := vals[lk]; !exists {
+			order = append(order, lk)
+			canonKey[lk] = key
 		}
-		vals[key] = val
+		vals[lk] = val
 	}
-	return order, vals
+	out := make(map[string]string, len(vals))
+	for _, lk := range order {
+		out[canonKey[lk]] = vals[lk]
+	}
+	return order, out
 }
 
 func applyDSDAOverlay(baseRendered, overlayText string) string {
-	order, vals := parseDSDAOverlayMap(overlayText)
+	order, rawVals := parseDSDAOverlayMap(overlayText)
 	if len(order) == 0 {
 		return baseRendered
+	}
+	vals := make(map[string]string, len(rawVals))
+	canonKey := make(map[string]string, len(rawVals))
+	for k, v := range rawVals {
+		lk := strings.ToLower(k)
+		vals[lk] = v
+		canonKey[lk] = k
 	}
 
 	applied := make(map[string]bool, len(order))
@@ -178,16 +192,17 @@ func applyDSDAOverlay(baseRendered, overlayText string) string {
 		if !ok {
 			continue
 		}
-		if ov, has := vals[key]; has {
+		lk := strings.ToLower(key)
+		if ov, has := vals[lk]; has {
 			lines[i] = formatDSDACfgLine(key, ov)
-			applied[key] = true
+			applied[lk] = true
 		}
 	}
 
 	var extra []string
-	for _, key := range order {
-		if !applied[key] {
-			extra = append(extra, formatDSDACfgLine(key, vals[key]))
+	for _, lk := range order {
+		if !applied[lk] {
+			extra = append(extra, formatDSDACfgLine(canonKey[lk], vals[lk]))
 		}
 	}
 	out := strings.Join(lines, "\n")
@@ -208,14 +223,29 @@ func RenderAutoexec(paths *config.Paths) string {
 // refresh rate, soundfont path, and any personal overrides from
 // <PortCfgDir>/autoexec.cfg.
 func RenderAutoexecWithRate(paths *config.Paths, rate int) string {
+	content, _ := RenderAutoexecWithRateE(paths, rate)
+	return content
+}
+
+// RenderAutoexecWithRateE renders autoexec.cfg for rate and returns any
+// non-NotExist error reading the personal overlay file.
+func RenderAutoexecWithRateE(paths *config.Paths, rate int) (string, error) {
+	if rate <= 0 {
+		rate = 60
+	}
 	content := renderBaseAutoexec(paths, rate)
 	if paths != nil && strings.TrimSpace(paths.PortCfgDir) != "" {
 		ovPath := filepath.Join(paths.PortCfgDir, "autoexec.cfg")
-		if ovBytes, err := os.ReadFile(ovPath); err == nil {
-			content = applyAutoexecOverlay(content, string(ovBytes))
+		ovBytes, err := os.ReadFile(ovPath)
+		if err != nil {
+			if !os.IsNotExist(err) {
+				return "", fmt.Errorf("reading %s: %w", ovPath, err)
+			}
+			return content, nil
 		}
+		content = applyAutoexecOverlay(content, string(ovBytes))
 	}
-	return content
+	return content, nil
 }
 
 // RenderDSDADoom returns expected dsda-doom.cfg content with detected
@@ -230,12 +260,27 @@ func RenderDSDADoom(paths *config.Paths) string {
 // resolution, soundfont path, and any personal overrides from
 // <PortCfgDir>/dsda-doom.cfg.
 func RenderDSDADoomWithRes(paths *config.Paths, res string) string {
+	content, _ := RenderDSDADoomWithResE(paths, res)
+	return content
+}
+
+// RenderDSDADoomWithResE renders dsda-doom.cfg for res and returns any
+// non-NotExist error reading the personal overlay file.
+func RenderDSDADoomWithResE(paths *config.Paths, res string) (string, error) {
+	if strings.TrimSpace(res) == "" {
+		res = "1920x1080"
+	}
 	content := renderBaseDSDADoom(paths, res)
 	if paths != nil && strings.TrimSpace(paths.PortCfgDir) != "" {
 		ovPath := filepath.Join(paths.PortCfgDir, "dsda-doom.cfg")
-		if ovBytes, err := os.ReadFile(ovPath); err == nil {
-			content = applyDSDAOverlay(content, string(ovBytes))
+		ovBytes, err := os.ReadFile(ovPath)
+		if err != nil {
+			if !os.IsNotExist(err) {
+				return "", fmt.Errorf("reading %s: %w", ovPath, err)
+			}
+			return content, nil
 		}
+		content = applyDSDAOverlay(content, string(ovBytes))
 	}
-	return content
+	return content, nil
 }

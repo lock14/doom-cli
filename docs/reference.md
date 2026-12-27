@@ -14,13 +14,14 @@ environment variables, platform paths, and all 37 curated presets. For step-by-s
 | `doom [wad] -e <engine>` | Launches a WAD preset with an explicit engine override (`--engine` or `-e`) |
 | `doom [wad] --dry-run` | Prints the synthesized launch command without starting the game |
 | `doom --version` | Prints build version, commit SHA, and build timestamp (`--version` or `-v`) |
-| `doom wads [--all]` | Opens the interactive TUI WAD browser (installed library by default, or full catalog with `--all`) |
+| `doom wads [--all]` | Opens the interactive TUI WAD browser (or lists presets on non-TTY stdout; `--all` shows full catalog) |
 | `doom engines` | Opens the interactive TUI engine manager (or lists engines when piped on non-TTY stdout) |
 | `doom config` | Opens the interactive TUI CLI settings editor (or displays settings on non-TTY stdout) |
 | `doom setup` | Runs 4-step turnkey core installation of configurations, engines, SoundFont, and Doom game files |
 | `doom setup --wads <none\|all\|names>` | Controls community megawad downloads during setup (`none` by default, `all`, or preset names) |
 | `doom setup --games <list\|all>` | Includes optional non-Doom games (`heretic`, `hexen`, `strife`, or `all`) during setup |
 | `doom setup --from <dir[,dir...]>` | Scans custom game or storefront directories instead of default locations |
+| `doom setup --latest` | Installs latest GitHub Release engine builds instead of pinned releases (fails closed if digest missing) |
 | `doom setup --force` | Re-downloads and overwrites existing engines, configurations, SoundFont, and game files |
 | `doom completion <shell>` | Generates shell completion scripts for `bash`, `zsh`, `fish`, or `powershell` |
 
@@ -28,9 +29,9 @@ environment variables, platform paths, and all 37 curated presets. For step-by-s
 
 | Command | Description |
 | :--- | :--- |
-| `doom wads [--all]` | Opens the interactive TUI WAD browser (`--all` opens in full catalog mode) |
-| `doom wads list [--all]` | Lists installed presets by default, or all curated and custom presets with `--all` |
-| `doom wads show <name>` | Displays resolved game, engine, WAD files, `Launch Cmd:` preview, sources, and readiness status |
+| `doom wads [--all]` | Opens the interactive TUI WAD browser (or lists presets on non-TTY stdout; `--all` shows full catalog) |
+| `doom wads list [--all] [--json]` | Lists installed presets by default with canonical IDs (`--all` full catalog, `--json` JSON output) |
+| `doom wads show <name> [--json]` | Displays resolved game, engine, WAD files, `Launch Cmd:` preview, sources, and readiness (`--json` JSON output) |
 | `doom wads fetch <name[,name...]\|all>` | Downloads community megawads or extracts Steam and GOG files for named presets or `all` |
 | `doom wads fetch <target> --games <list\|all>` | Scopes `doom wads fetch all` to include optional non-Doom games (`heretic`, `hexen`, `strife`, or `all`) |
 | `doom wads fetch <target> --from <dir[,dir...]>` | Scans custom game or storefront directories when extracting missing commercial IWADs |
@@ -43,21 +44,22 @@ environment variables, platform paths, and all 37 curated presets. For step-by-s
 | `doom wads set <name> [flags]` | Sets per-WAD overrides in `catalog.d/override.preset.<id>.json` |
 | `doom wads reset <name>` | Clears custom launch overrides, reverting to curated defaults |
 | `doom wads remove <name>` | Removes a custom preset from the user catalog |
-| `doom wads lint [root]` | Validates curated and user catalog entities and schema invariants |
+| `doom wads lint [catalog-dir]` | Validates user catalog entities and schema invariants in `catalog.d/` |
 
 ### Engine management
 
 | Command | Description |
 | :--- | :--- |
 | `doom engines` | Opens the interactive TUI engine manager (or lists engines on non-TTY stdout) |
-| `doom engines list` | Lists all configured engines (built-in and custom) with binary status |
-| `doom engines install [engine\|all]` | Installs portable binaries (`uzdoom`, `dsda-doom`), `.cfg` templates, and SC-55 SoundFont |
+| `doom engines list [--json]` | Lists all configured engines (built-in and custom) with binary status (`--json` JSON output) |
+| `doom engines install [engine\|all]` | Installs pinned, SHA-256-verified binaries (`uzdoom`, `dsda-doom`), `.cfg` templates, and SC-55 SoundFont |
+| `doom engines install --latest` | Installs latest GitHub Release instead of pinned release (fails closed if digest missing) |
 | `doom engines install --force` | Re-downloads and overwrites existing engine binaries, `.cfg` templates, and SoundFont |
 | `doom engines add <name> [flags]` | Registers a custom source port engine in `catalog.d/engine.<id>.json` |
 | `doom engines set <name> [flags]` | Sets per-engine overrides in `catalog.d/override.engine.<id>.json` |
 | `doom engines reset <name>` | Clears custom engine overrides, reverting to base engine defaults |
 | `doom engines remove <name>` | Removes a custom engine from your user catalog |
-| `doom engines cfg [diff]` | Shows differences between rendered templates (including `portcfg/` overlays) and live configurations |
+| `doom engines cfg [diff] [--exit-code]` | Shows differences between rendered templates and live configs (`--exit-code` exits 1 on drift) |
 | `doom engines cfg install` | Deploys curated and personal `portcfg/` configuration files with display auto-detection and backups |
 | `doom engines cfg save [engine\|all]` | Captures personal in-game keybinds and tweaks from live configs into `<config-dir>/portcfg/` |
 | `doom engines cfg reset [engine\|all]` | Clears saved personal port-configuration overrides from `<config-dir>/portcfg/` |
@@ -67,7 +69,7 @@ environment variables, platform paths, and all 37 curated presets. For step-by-s
 | Command | Description |
 | :--- | :--- |
 | `doom config` | Opens the interactive TUI CLI settings editor (or shows settings on non-TTY stdout) |
-| `doom config show` | Displays active CLI user configuration and source precedence |
+| `doom config show [--json]` | Displays active CLI user configuration and source precedence (`--json` JSON output) |
 | `doom config get [key]` | Retrieves an effective configuration value (or shows all settings without `<key>`) |
 | `doom config set <key> <val>` | Sets a configuration value (such as `doom config set theme blood`) |
 | `doom config themes` | Lists all built-in and custom themes with live ANSI color swatches |

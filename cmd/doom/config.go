@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -26,7 +27,7 @@ func newConfigCmd() *cobra.Command {
 					return err
 				}
 				theme, nerdFonts, launcherOpts := buildLauncherOptions(
-					paths, cfg, nil, tui.InitialModeConfig,
+					cmd.Context(), paths, cfg, nil, tui.InitialModeConfig,
 				)
 				_, err = tui.RunInteractiveLauncherWithOptions(
 					cat, paths.WadRoots(), theme, nerdFonts, launcherOpts,
@@ -37,12 +38,16 @@ func newConfigCmd() *cobra.Command {
 		},
 	}
 
+	var showJSON bool
 	showCmd := &cobra.Command{
 		Use:   "show",
 		Short: "Display effective doom-cli configuration and setting sources",
 		Args:  cobra.NoArgs,
-		RunE:  runConfigShow,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return runConfigShowWithOptions(cmd, showJSON)
+		},
 	}
+	showCmd.Flags().BoolVar(&showJSON, "json", false, "Output configuration as JSON")
 
 	getCmd := &cobra.Command{
 		Use:   "get [key]",
@@ -69,7 +74,30 @@ func newConfigCmd() *cobra.Command {
 	return configCmd
 }
 
+type configShowJSON struct {
+	ConfigFile       string   `json:"config-file"`
+	CatalogDir       string   `json:"catalog-dir"`
+	ThemesDir        string   `json:"themes-dir"`
+	PortCfgDir       string   `json:"portcfg-dir"`
+	Theme            string   `json:"theme"`
+	ThemeSource      string   `json:"theme-source"`
+	NerdFonts        bool     `json:"nerd-fonts"`
+	NerdFontsSource  string   `json:"nerd-fonts-source"`
+	WadsDir          string   `json:"wads-dir"`
+	WadsDirSource    string   `json:"wads-dir-source"`
+	WadsDirs         []string `json:"wads-dirs"`
+	WadsDirsSource   string   `json:"wads-dirs-source"`
+	BinDir           string   `json:"bin-dir"`
+	BinDirSource     string   `json:"bin-dir-source"`
+	SoundFontsDir    string   `json:"soundfonts-dir"`
+	SoundFontsSource string   `json:"soundfonts-dir-source"`
+}
+
 func runConfigShow(cmd *cobra.Command, _ []string) error {
+	return runConfigShowWithOptions(cmd, false)
+}
+
+func runConfigShowWithOptions(cmd *cobra.Command, asJSON bool) error {
 	paths, cfg, _, err := loadAppStateWithErr(cmdErr(cmd))
 	if err != nil {
 		return err
@@ -82,6 +110,35 @@ func runConfigShow(cmd *cobra.Command, _ []string) error {
 	binDirSrc := config.DirSource(cfg.BinDir)
 	sfDirSrc := config.DirSource(cfg.SoundFontsDir)
 
+	out := cmdOut(cmd)
+	if asJSON {
+		wadsDirs := paths.WadsDirs
+		if wadsDirs == nil {
+			wadsDirs = []string{}
+		}
+		payload := configShowJSON{
+			ConfigFile:       paths.ConfigFile,
+			CatalogDir:       paths.CatalogDir,
+			ThemesDir:        paths.ThemesDir,
+			PortCfgDir:       paths.PortCfgDir,
+			Theme:            effectiveTheme,
+			ThemeSource:      themeSource,
+			NerdFonts:        effectiveNerdFonts,
+			NerdFontsSource:  nfSource,
+			WadsDir:          paths.WadsDir,
+			WadsDirSource:    wadsDirSrc,
+			WadsDirs:         wadsDirs,
+			WadsDirsSource:   wadsDirsSrc,
+			BinDir:           paths.BinDir,
+			BinDirSource:     binDirSrc,
+			SoundFontsDir:    paths.SoundFontsDir,
+			SoundFontsSource: sfDirSrc,
+		}
+		enc := json.NewEncoder(out)
+		enc.SetIndent("", "  ")
+		return enc.Encode(payload)
+	}
+
 	nfState := "disabled (universal rectangular badges)"
 	if effectiveNerdFonts {
 		nfState = "enabled (Powerlevel10k rounded capsules)"
@@ -91,8 +148,6 @@ func runConfigShow(cmd *cobra.Command, _ []string) error {
 	if len(paths.WadsDirs) > 0 {
 		extraWadsDisplay = strings.Join(paths.WadsDirs, ", ")
 	}
-
-	out := cmdOut(cmd)
 	fmt.Fprintln(out, "=== Doom CLI Configuration ===")
 	fmt.Fprintf(out, "Config File:    %s\n", paths.ConfigFile)
 	fmt.Fprintf(out, "Catalog Dir:    %s\n", paths.CatalogDir)
@@ -157,7 +212,7 @@ func runConfigSet(cmd *cobra.Command, args []string) error {
 	}
 	rawVal := args[1]
 
-	paths := resolveAppPaths()
+	paths := config.GetPaths()
 	cfg, err := config.LoadConfig(paths)
 	if err != nil {
 		return err
@@ -194,14 +249,22 @@ func runConfigSet(cmd *cobra.Command, args []string) error {
 		}
 		val := lower
 		if _, ok := tui.GetBuiltinTheme(lower); !ok {
-			if isRegularFile(filepath.Join(paths.ThemesDir, lower+".json")) {
+			var candidatePath string
+			switch {
+			case isRegularFile(filepath.Join(paths.ThemesDir, lower+".json")):
 				val = lower
-			} else if isRegularFile(filepath.Join(paths.ThemesDir, trimmed+".json")) {
+				candidatePath = filepath.Join(paths.ThemesDir, lower+".json")
+			case isRegularFile(filepath.Join(paths.ThemesDir, trimmed+".json")):
 				val = trimmed
-			} else if isRegularFile(trimmed) {
+				candidatePath = filepath.Join(paths.ThemesDir, trimmed+".json")
+			case isRegularFile(trimmed):
 				val = trimmed
-			} else {
+				candidatePath = trimmed
+			default:
 				return fmt.Errorf("unknown theme %q. Run 'doom config themes' to see available themes", trimmed)
+			}
+			if err := tui.ValidateThemeFile(candidatePath); err != nil {
+				return fmt.Errorf("invalid theme file %q: %w", trimmed, err)
 			}
 		}
 		cfg.Theme = val

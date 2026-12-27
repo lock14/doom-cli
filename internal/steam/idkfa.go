@@ -44,17 +44,20 @@ var idkfaReusedTrackSlots = map[string][]string{
 // classic source ports play them automatically, and writes a valid PWAD
 // atomically to dstPath.
 func SynthesizeIDKFAWAD(srcExtrasPath, dstPath string) (int, error) {
+	fi, err := os.Stat(srcExtrasPath)
+	if err != nil {
+		return 0, err
+	}
+	if !fi.Mode().IsRegular() {
+		return 0, errors.New("extras.wad is not a regular file")
+	}
+	fileSize := fi.Size()
+
 	f, err := os.Open(srcExtrasPath)
 	if err != nil {
 		return 0, err
 	}
 	defer f.Close()
-
-	fi, err := f.Stat()
-	if err != nil {
-		return 0, err
-	}
-	fileSize := fi.Size()
 
 	_, entries, err := wadfmt.ReadDirectory(f, fileSize)
 	if err != nil {
@@ -68,8 +71,13 @@ func SynthesizeIDKFAWAD(srcExtrasPath, dstPath string) (int, error) {
 		dName  string
 	}
 
+	type offsetKey struct {
+		offset int64
+		size   int64
+	}
 	var tracks []audioTrack
 	seenDNames := make(map[string]bool)
+	seenSpans := make(map[offsetKey]bool)
 
 	for _, entry := range entries {
 		if entry.Size < 4 || entry.Offset < 12 || entry.Offset+entry.Size > fileSize {
@@ -83,6 +91,10 @@ func SynthesizeIDKFAWAD(srcExtrasPath, dstPath string) (int, error) {
 		if seenDNames[dName] {
 			continue
 		}
+		span := offsetKey{offset: entry.Offset, size: entry.Size}
+		if seenSpans[span] {
+			continue
+		}
 		var magic [4]byte
 		if _, err := f.ReadAt(magic[:], entry.Offset); err != nil || string(magic[:]) != "OggS" {
 			continue
@@ -91,6 +103,7 @@ func SynthesizeIDKFAWAD(srcExtrasPath, dstPath string) (int, error) {
 			return 0, errors.New("synthesized WAD exceeds signed 32-bit PWAD limit")
 		}
 		seenDNames[dName] = true
+		seenSpans[span] = true
 		tracks = append(tracks, audioTrack{
 			srcPos: entry.Offset,
 			size:   uint32(entry.Size),
@@ -123,7 +136,8 @@ func SynthesizeIDKFAWAD(srcExtrasPath, dstPath string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	if _, _, err := fsutil.WriteReaderAtomic(dstPath, pwadReader, 0o644); err != nil {
+	_, _, err = fsutil.WriteLimitedReaderAtomic(dstPath, pwadReader, fsutil.MaxExtractFileBytes, 0o644)
+	if err != nil {
 		return 0, err
 	}
 	return lumpCount, nil

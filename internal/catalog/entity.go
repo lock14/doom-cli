@@ -4,12 +4,20 @@
 package catalog
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
 )
+
+// ErrPresetNotFound is returned when a preset lookup matches no entry.
+var ErrPresetNotFound = errors.New("preset not found")
+
+// ErrAmbiguousPreset is returned when an exact preset lookup matches multiple
+// entries.
+var ErrAmbiguousPreset = errors.New("preset name is ambiguous")
 
 // SchemaVersion is the supported entity schema version for catalog JSON files.
 const SchemaVersion = 1
@@ -474,11 +482,36 @@ func cloneFileSpecs(files []FileSpec) []FileSpec {
 	return out
 }
 
+func cloneInstallRecipe(in *InstallRecipe) *InstallRecipe {
+	if in == nil {
+		return nil
+	}
+	out := &InstallRecipe{
+		Repo: in.Repo,
+	}
+	if len(in.Platforms) > 0 {
+		out.Platforms = make(map[string]PlatformRecipe, len(in.Platforms))
+		for plat, pr := range in.Platforms {
+			pc := PlatformRecipe{
+				Assets:      append([]string(nil), pr.Assets...),
+				Unsupported: pr.Unsupported,
+			}
+			if pr.Pinned != nil {
+				pin := *pr.Pinned
+				pc.Pinned = &pin
+			}
+			out.Platforms[plat] = pc
+		}
+	}
+	return out
+}
+
 func cloneEngineConfig(e EngineConfig) EngineConfig {
 	ec := e
 	ec.PrefixArgs = append([]string(nil), e.PrefixArgs...)
 	ec.DefaultArgs = append([]string(nil), e.DefaultArgs...)
 	ec.Aliases = append([]string(nil), e.Aliases...)
+	ec.Install = cloneInstallRecipe(e.Install)
 	return ec
 }
 

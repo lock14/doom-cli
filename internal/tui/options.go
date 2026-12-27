@@ -134,6 +134,7 @@ func (m *model) openLaunchOptions() tea.Cmd {
 		engines:       engines,
 		engineIdx:     engineIdx,
 		warpInput:     warpInput,
+		complevelOpts: append([]spinOption(nil), complevelOptions...),
 		optionalFiles: optFiles,
 		extraInput:    extraInput,
 		focusIdx:      0,
@@ -150,13 +151,22 @@ func (m *model) openLaunchOptions() tea.Cmd {
 	}
 	state.parseArgsIntoFields(overrideArgs)
 	if ov != nil {
-		if ov.Set != nil && ov.Set.Complevel != nil && *ov.Set.Complevel >= 0 {
+		if ov.Set != nil && ov.Set.Complevel != nil {
 			valStr := strconv.Itoa(*ov.Set.Complevel)
-			for idx, opt := range complevelOptions {
+			matched := false
+			for idx, opt := range state.complevelOpts {
 				if opt.value == valStr {
 					state.complevelIdx = idx
+					matched = true
 					break
 				}
+			}
+			if !matched && *ov.Set.Complevel >= 0 {
+				state.complevelOpts = append(state.complevelOpts, spinOption{
+					value: valStr,
+					label: catalog.ComplevelLabel(*ov.Set.Complevel),
+				})
+				state.complevelIdx = len(state.complevelOpts) - 1
 			}
 		}
 		engKey := strings.ToLower(state.selectedEngine().ID)
@@ -169,6 +179,7 @@ func (m *model) openLaunchOptions() tea.Cmd {
 			for k, slice := range *ov.Set.EngineArgs {
 				if strings.EqualFold(k, engKey) && containsFlag(slice, "-solonet") {
 					state.soloNet = true
+					state.soloNetFromSet = true
 				}
 			}
 		}
@@ -226,6 +237,9 @@ func (m model) updateLaunchOptions(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.launchOpts = nil
 				m.statusMsg = fmt.Sprintf("✗ Missing required files for %s (press Ctrl+F to fetch)", launched.Name)
 				return m, m.input.Focus()
+			}
+			if m.fetchCancel != nil {
+				m.fetchCancel()
 			}
 			m.selected = &launched
 			m.viewingLaunchOpts = false
@@ -312,7 +326,8 @@ func (s *launchOptionsState) adjustField(delta int) {
 		}
 	case launchFieldComplevel:
 		if s.isBoomEngine() {
-			s.complevelIdx = (s.complevelIdx + delta + len(complevelOptions)) % len(complevelOptions)
+			opts := s.effectiveComplevelOptions()
+			s.complevelIdx = (s.complevelIdx + delta + len(opts)) % len(opts)
 		}
 	default:
 		optIdx := s.focusIdx - launchFieldOptBase
@@ -329,7 +344,11 @@ func (m *model) saveLaunchOptionsOverride() {
 	s := m.launchOpts
 	catDir := m.catalogDir()
 	engID := s.selectedEngine().ID
-	appendArgs := s.synthesizeAppendArgs()
+	appendArgs, argsErr := s.synthesizeAppendArgsE()
+	if argsErr != nil {
+		s.statusMsg = fmt.Sprintf("✗ Invalid extra args: %v", argsErr)
+		return
+	}
 	appendEngArgs := s.synthesizeAppendEngineArgs()
 	includeFiles := s.includedFileNames()
 	excludeFiles := s.excludedFileNames()
@@ -340,6 +359,24 @@ func (m *model) saveLaunchOptionsOverride() {
 	}
 	if len(appendEngArgs) > 0 {
 		req.AppendEngineArgs = &appendEngArgs
+	}
+	if s.soloNetFromSet && !s.soloNet &&
+		s.existingOv != nil && s.existingOv.Set != nil && s.existingOv.Set.EngineArgs != nil {
+		cleaned := make(map[string][]string, len(*s.existingOv.Set.EngineArgs))
+		for k, slice := range *s.existingOv.Set.EngineArgs {
+			if strings.EqualFold(k, engID) {
+				filtered := filterOutFlag(slice, "-solonet")
+				if filtered == nil {
+					filtered = []string{}
+				}
+				cleaned[k] = filtered
+			} else {
+				cp := make([]string, len(slice))
+				copy(cp, slice)
+				cleaned[k] = cp
+			}
+		}
+		req.SetEngineArgs = &cleaned
 	}
 	if s.isBoomEngine() {
 		clOverride, clearCL := s.selectedComplevelOverride()

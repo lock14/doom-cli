@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/lock14/doom-cli/internal/catalog"
+	"github.com/lock14/doom-cli/internal/engine"
 )
 
 type spinOption struct {
@@ -28,6 +29,7 @@ var skillOptions = []spinOption{
 
 var complevelOptions = []spinOption{
 	{value: "", label: "Default"},
+	{value: "-1", label: "None (port default)"},
 	{value: "2", label: "2: Vanilla"},
 	{value: "3", label: "3: Ult. Doom"},
 	{value: "4", label: "4: Final Doom"},
@@ -42,24 +44,33 @@ type optionalFileToggle struct {
 }
 
 type launchOptionsState struct {
-	presetID      string
-	presetName    string
-	base          catalog.Preset
-	existingOv    *catalog.Override
-	engines       []catalog.EngineConfig
-	engineIdx     int
-	skillIdx      int
-	warpInput     textinput.Model
-	pistolStart   bool
-	fast          bool
-	noMonsters    bool
-	respawn       bool
-	soloNet       bool
-	complevelIdx  int
-	optionalFiles []optionalFileToggle
-	extraInput    textinput.Model
-	focusIdx      int
-	statusMsg     string
+	presetID       string
+	presetName     string
+	base           catalog.Preset
+	existingOv     *catalog.Override
+	engines        []catalog.EngineConfig
+	engineIdx      int
+	skillIdx       int
+	warpInput      textinput.Model
+	pistolStart    bool
+	fast           bool
+	noMonsters     bool
+	respawn        bool
+	soloNet        bool
+	soloNetFromSet bool
+	complevelIdx   int
+	complevelOpts  []spinOption
+	optionalFiles  []optionalFileToggle
+	extraInput     textinput.Model
+	focusIdx       int
+	statusMsg      string
+}
+
+func (s *launchOptionsState) effectiveComplevelOptions() []spinOption {
+	if len(s.complevelOpts) > 0 {
+		return s.complevelOpts
+	}
+	return complevelOptions
 }
 
 const (
@@ -228,7 +239,7 @@ func (s *launchOptionsState) parseArgsIntoFields(args []string) {
 			if i+1 < len(args) {
 				val := args[i+1]
 				matched := false
-				for idx, opt := range complevelOptions {
+				for idx, opt := range s.effectiveComplevelOptions() {
 					if opt.value == val {
 						s.complevelIdx = idx
 						matched = true
@@ -243,7 +254,7 @@ func (s *launchOptionsState) parseArgsIntoFields(args []string) {
 		}
 		extra = append(extra, tok)
 	}
-	s.extraInput.SetValue(strings.Join(extra, " "))
+	s.extraInput.SetValue(engine.JoinCommandArgs(extra))
 }
 
 func containsFlag(args []string, flag string) bool {
@@ -266,12 +277,16 @@ func filterOutFlag(args []string, flag string) []string {
 }
 
 func (s *launchOptionsState) selectedComplevelOverride() (*int, bool) {
-	if !s.isBoomEngine() || s.complevelIdx <= 0 || s.complevelIdx >= len(complevelOptions) {
+	opts := s.effectiveComplevelOptions()
+	if !s.isBoomEngine() || s.complevelIdx <= 0 || s.complevelIdx >= len(opts) {
 		return nil, true
 	}
-	cl, err := strconv.Atoi(complevelOptions[s.complevelIdx].value)
+	cl, err := strconv.Atoi(opts[s.complevelIdx].value)
 	if err != nil {
 		return nil, true
+	}
+	if cl == catalog.ComplevelUnset {
+		return &cl, false
 	}
 	if s.base.Complevel != nil && *s.base.Complevel == cl {
 		return nil, true
@@ -280,13 +295,14 @@ func (s *launchOptionsState) selectedComplevelOverride() (*int, bool) {
 }
 
 func (s *launchOptionsState) complevelDisplayLabel() string {
+	opts := s.effectiveComplevelOptions()
 	if s.complevelIdx == 0 && s.base.Complevel != nil {
 		return fmt.Sprintf("Default (%s)", catalog.ComplevelLabel(*s.base.Complevel))
 	}
-	if s.complevelIdx >= 0 && s.complevelIdx < len(complevelOptions) {
-		return complevelOptions[s.complevelIdx].label
+	if s.complevelIdx >= 0 && s.complevelIdx < len(opts) {
+		return opts[s.complevelIdx].label
 	}
-	return complevelOptions[0].label
+	return opts[0].label
 }
 
 func (s *launchOptionsState) synthesizeAppendEngineArgs() map[string][]string {
@@ -304,7 +320,7 @@ func (s *launchOptionsState) synthesizeAppendEngineArgs() map[string][]string {
 			}
 		}
 	}
-	if s.isBoomEngine() && s.soloNet {
+	if s.isBoomEngine() && s.soloNet && !s.soloNetFromSet {
 		out[engID] = append(out[engID], "-solonet")
 	} else if s.existingOv != nil {
 		for k, slice := range s.existingOv.AppendEngineArgs {
@@ -318,7 +334,7 @@ func (s *launchOptionsState) synthesizeAppendEngineArgs() map[string][]string {
 	return out
 }
 
-func (s *launchOptionsState) synthesizeAppendArgs() []string {
+func (s *launchOptionsState) synthesizeAppendArgsE() ([]string, error) {
 	var args []string
 	if s.skillIdx > 0 && s.skillIdx < len(skillOptions) {
 		args = append(args, "-skill", skillOptions[s.skillIdx].value)
@@ -339,8 +355,20 @@ func (s *launchOptionsState) synthesizeAppendArgs() []string {
 	if s.respawn {
 		args = append(args, "-respawn")
 	}
-	if extraFields := strings.Fields(s.extraInput.Value()); len(extraFields) > 0 {
+	extraFields, err := engine.SplitCommandArgs(s.extraInput.Value())
+	if err != nil {
+		return nil, err
+	}
+	if len(extraFields) > 0 {
 		args = append(args, extraFields...)
+	}
+	return args, nil
+}
+
+func (s *launchOptionsState) synthesizeAppendArgs() []string {
+	args, err := s.synthesizeAppendArgsE()
+	if err != nil {
+		return nil
 	}
 	return args
 }
@@ -388,6 +416,12 @@ func (s *launchOptionsState) buildLaunchPreset() catalog.Preset {
 
 	if s.existingOv != nil {
 		if s.existingOv.Set != nil {
+			if s.existingOv.Set.Game != nil && *s.existingOv.Set.Game != "" {
+				p.Game = *s.existingOv.Set.Game
+			}
+			if s.existingOv.Set.LoadMapsAfterMods != nil {
+				p.LoadMapsAfterMods = *s.existingOv.Set.LoadMapsAfterMods
+			}
 			if s.existingOv.Set.IWAD != nil && *s.existingOv.Set.IWAD != "" {
 				p.IWAD = *s.existingOv.Set.IWAD
 			}
@@ -419,8 +453,12 @@ func (s *launchOptionsState) buildLaunchPreset() catalog.Preset {
 	p.Engine = eng.ID
 	p.EngineOverridden = true
 	if clOverride, clearCL := s.selectedComplevelOverride(); !clearCL && clOverride != nil {
-		cl := *clOverride
-		p.Complevel = &cl
+		if *clOverride == catalog.ComplevelUnset {
+			p.Complevel = nil
+		} else {
+			cl := *clOverride
+			p.Complevel = &cl
+		}
 	}
 	appendEngArgs := s.synthesizeAppendEngineArgs()
 	for k, slice := range appendEngArgs {

@@ -3,6 +3,7 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/lock14/doom-cli/internal/catalog"
 )
@@ -44,14 +46,26 @@ type resolvedFile struct {
 	isDeh    bool
 }
 
-func absPath(p string) string {
+func absPathChecked(p string) (string, error) {
 	if p == "" {
-		return ""
+		return "", nil
 	}
-	if abs, err := filepath.Abs(p); err == nil {
-		return abs
+	abs, err := filepath.Abs(p)
+	if err != nil {
+		if strings.HasPrefix(p, "-") || strings.HasPrefix(p, "+") || strings.HasPrefix(p, "@") {
+			return "", fmt.Errorf("canonicalizing asset path %q: %w", p, err)
+		}
+		return p, nil
 	}
-	return p
+	return abs, nil
+}
+
+func absPath(p string) string {
+	abs, err := absPathChecked(p)
+	if err != nil {
+		return p
+	}
+	return abs
 }
 
 func newResolvedFile(path string, optional bool) resolvedFile {
@@ -236,7 +250,11 @@ func PrepareLaunch(p catalog.Preset, opts LaunchOptions) (*LaunchPlan, error) {
 			p.ID,
 		)
 	}
-	iwadPath = absPath(iwadPath)
+	iwadAbs, absErr := absPathChecked(iwadPath)
+	if absErr != nil {
+		return nil, absErr
+	}
+	iwadPath = iwadAbs
 
 	var resolved []resolvedFile
 	for _, f := range p.Files {
@@ -268,7 +286,11 @@ func PrepareLaunch(p catalog.Preset, opts LaunchOptions) (*LaunchPlan, error) {
 			)
 		}
 
-		resolved = append(resolved, newResolvedFile(absPath(fpath), f.Optional))
+		fileAbs, fErr := absPathChecked(fpath)
+		if fErr != nil {
+			return nil, fErr
+		}
+		resolved = append(resolved, newResolvedFile(fileAbs, f.Optional))
 	}
 
 	orderedFiles, args := buildEngineArgs(engCfg, p, iwadPath, resolved, opts.ExtraArgs)
@@ -286,6 +308,15 @@ func PrepareLaunch(p catalog.Preset, opts LaunchOptions) (*LaunchPlan, error) {
 
 // Execute runs the prepared launch plan or prints it if DryRun is true.
 func Execute(plan *LaunchPlan, out, errOut io.Writer) error {
+	return ExecuteContext(context.Background(), plan, out, errOut)
+}
+
+// ExecuteContext runs the prepared launch plan under ctx (or prints it if
+// DryRun is true), forwarding cancellation signals to the child source port.
+func ExecuteContext(ctx context.Context, plan *LaunchPlan, out, errOut io.Writer) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if out == nil {
 		out = os.Stdout
 	}
@@ -298,22 +329,44 @@ func Execute(plan *LaunchPlan, out, errOut io.Writer) error {
 	fmt.Fprintf(out, "Engine: %s (%s)\n", plan.Engine, plan.EngineBin)
 	fmt.Fprintf(out, "IWAD:   %s\n", plan.IWADPath)
 	if len(plan.OrderedFiles) > 0 {
-		fmt.Fprintf(out, "Files:  %s\n", strings.Join(plan.OrderedFiles, " "))
+		fmt.Fprintf(out, "Files:  %s\n", JoinCommandArgs(plan.OrderedFiles))
 	}
 	fmt.Fprintln(out, "==========================================")
-	fmt.Fprintf(out, "Command: %s %s\n\n", plan.EngineBin, strings.Join(plan.Args, " "))
+	fmt.Fprintf(out, "Command: %s\n\n", FormatCommand(plan.EngineBin, plan.Args))
 
 	if plan.DryRun {
 		return nil
 	}
 
 	binPath := absPath(plan.EngineBin)
-	cmd := exec.Command(binPath, plan.Args...)
-	cmd.Dir = filepath.Dir(binPath)
+	cmd := exec.CommandContext(ctx, binPath, plan.Args...)
+	cmd.Cancel = func() error {
+		if cmd.Process == nil {
+			return nil
+		}
+		if runtime.GOOS == "windows" {
+			return cmd.Process.Kill()
+		}
+		return cmd.Process.Signal(os.Interrupt)
+	}
+	cmd.WaitDelay = 3 * time.Second
+	if runtime.GOOS == "windows" {
+		cmd.Dir = filepath.Dir(binPath)
+	}
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = out
 	cmd.Stderr = errOut
 	return cmd.Run()
+}
+
+func isExecutableFile(fi os.FileInfo) bool {
+	if fi.IsDir() {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		return true
+	}
+	return fi.Mode()&0o111 != 0
 }
 
 // ResolveBinary searches for an engine executable in an explicit path, binDir,
@@ -322,11 +375,11 @@ func Execute(plan *LaunchPlan, out, errOut io.Writer) error {
 func ResolveBinary(engine, binDir string) (string, error) {
 	if filepath.IsAbs(engine) || strings.ContainsRune(engine, filepath.Separator) ||
 		strings.ContainsRune(engine, '/') || strings.ContainsRune(engine, '\\') {
-		if fi, err := os.Stat(engine); err == nil && !fi.IsDir() {
+		if fi, err := os.Stat(engine); err == nil && isExecutableFile(fi) {
 			return absPath(engine), nil
 		}
 		if runtime.GOOS == "windows" && !strings.HasSuffix(strings.ToLower(engine), ".exe") {
-			if fi, err := os.Stat(engine + ".exe"); err == nil && !fi.IsDir() {
+			if fi, err := os.Stat(engine + ".exe"); err == nil && isExecutableFile(fi) {
 				return absPath(engine + ".exe"), nil
 			}
 		}
@@ -342,7 +395,7 @@ func ResolveBinary(engine, binDir string) (string, error) {
 		}
 
 		for _, c := range candidates {
-			if fi, err := os.Stat(c); err == nil && !fi.IsDir() {
+			if fi, err := os.Stat(c); err == nil && isExecutableFile(fi) {
 				return absPath(c), nil
 			}
 		}
@@ -405,6 +458,5 @@ func FormatLaunchPreview(
 	}
 
 	_, args := buildEngineArgs(engCfg, p, iwadPath, resolved, extraArgs)
-	tokens := append([]string{binTarget}, args...)
-	return strings.Join(tokens, " ")
+	return FormatCommand(binTarget, args)
 }

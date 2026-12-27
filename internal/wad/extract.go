@@ -15,7 +15,11 @@ import (
 	"github.com/lock14/doom-cli/internal/wadfmt"
 )
 
-const maxEmbeddedLumpBytes = 64 << 20
+const (
+	maxEmbeddedLumpBytes   = 64 << 20
+	maxArchiveExtractBytes = 2 << 30
+	maxArchiveEntries      = 4096
+)
 
 // ExtractWADLump extracts the raw payload of the first non-empty lump matching
 // lumpName (case-insensitive, up to 8 ASCII characters) from an IWAD or PWAD
@@ -106,7 +110,12 @@ func (d *Downloader) extractFromZip(
 		}
 	}
 
+	var totalBytes int64
+	entryCount := 0
 	for _, exp := range expectedFiles {
+		if err := d.ctx().Err(); err != nil {
+			return err
+		}
 		destPath, joinErr := fsutil.SafeJoin(cleanWadsDir, exp)
 		if joinErr != nil {
 			return fmt.Errorf("illegal file destination for %q: %w", exp, joinErr)
@@ -179,8 +188,17 @@ func (d *Downloader) extractFromZip(
 			return fmt.Errorf("could not find matching file in archive for %s", exp)
 		}
 
-		if err := extractZipFile(match, cleanWadsDir, destPath); err != nil {
+		entryCount++
+		if entryCount > maxArchiveEntries {
+			return fmt.Errorf("archive exceeds maximum entry count (%d)", maxArchiveEntries)
+		}
+		written, err := extractZipFile(match, cleanWadsDir, destPath, fsutil.MaxExtractFileBytes)
+		if err != nil {
 			return fmt.Errorf("error extracting %s: %w", exp, err)
+		}
+		totalBytes += written
+		if totalBytes > maxArchiveExtractBytes {
+			return fmt.Errorf("archive exceeds maximum extracted size (%d bytes)", maxArchiveExtractBytes)
 		}
 		fmt.Fprintf(d.Out, "    Installed: %s -> %s\n", zipBase(match.Name), destPath)
 	}
@@ -191,6 +209,9 @@ func (d *Downloader) extractFromZip(
 	// <primaryStem>.txt so DirIndex.ResolveReadme resolves them and archives
 	// never overwrite each other.
 	for _, tf := range orderReadmeCandidates(txtFiles, expectedFiles, aliasCat, presets) {
+		if err := d.ctx().Err(); err != nil {
+			return err
+		}
 		cleanName := zipBase(tf.Name)
 		if strings.EqualFold(cleanName, "license.txt") {
 			continue
@@ -204,7 +225,7 @@ func (d *Downloader) extractFromZip(
 			continue
 		}
 
-		if err := extractZipFile(tf, cleanWadsDir, destPath); err == nil {
+		if _, err := extractZipFile(tf, cleanWadsDir, destPath, catalog.MaxReadmeBytes); err == nil {
 			fmt.Fprintf(d.Out, "    Readme:    %s -> %s\n", cleanName, destPath)
 			break
 		}
@@ -330,27 +351,26 @@ func orderReadmeCandidates(
 	return out
 }
 
-func extractZipFile(zf *zip.File, targetDir, destPath string) error {
-	cleanTargetDir := filepath.Clean(targetDir)
-	cleanDest := filepath.Clean(destPath)
-	prefix := cleanTargetDir
-	if !strings.HasSuffix(prefix, string(filepath.Separator)) {
-		prefix += string(filepath.Separator)
+func extractZipFile(zf *zip.File, targetDir, destPath string, maxBytes int64) (int64, error) {
+	rel, err := filepath.Rel(filepath.Clean(targetDir), filepath.Clean(destPath))
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return 0, fmt.Errorf("illegal file path in archive: %s", zf.Name)
 	}
-	if cleanDest == cleanTargetDir || !strings.HasPrefix(cleanDest, prefix) {
-		return fmt.Errorf("illegal file path in archive: %s", zf.Name)
+	cleanDest, err := fsutil.SafeJoin(targetDir, filepath.ToSlash(rel))
+	if err != nil {
+		return 0, fmt.Errorf("illegal file path in archive: %s", zf.Name)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(cleanDest), 0o755); err != nil {
-		return err
+		return 0, err
 	}
 
 	rc, err := zf.Open()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer rc.Close()
 
-	_, _, err = fsutil.WriteLimitedReaderAtomic(cleanDest, rc, fsutil.MaxExtractFileBytes, 0o644)
-	return err
+	written, _, err := fsutil.WriteLimitedReaderAtomic(cleanDest, rc, maxBytes, 0o644)
+	return written, err
 }

@@ -136,9 +136,12 @@ func isIndexableGameFile(lowerName string) bool {
 func walkSearchRoot(
 	ctx context.Context,
 	root, cleanWadsDir string,
+	visited map[string]bool,
 	visitFile func(filePath, entryName string),
 ) error {
-	visited := make(map[string]bool)
+	if visited == nil {
+		visited = make(map[string]bool)
+	}
 	var walk func(dir string, depth int) error
 	walk = func(dir string, depth int) error {
 		if err := ctx.Err(); err != nil {
@@ -171,12 +174,14 @@ func walkSearchRoot(
 			name := d.Name()
 			entryPath := filepath.Join(dir, name)
 			isDir := d.IsDir()
+			isRegular := d.Type().IsRegular()
 			if !isDir && d.Type()&os.ModeSymlink != 0 {
 				fi, statErr := os.Stat(entryPath)
 				if statErr != nil {
 					continue
 				}
 				isDir = fi.IsDir()
+				isRegular = fi.Mode().IsRegular()
 			}
 			if isDir {
 				if skippedSteamSubdirs[strings.ToLower(name)] {
@@ -185,6 +190,9 @@ func walkSearchRoot(
 				if err := walk(entryPath, depth+1); err != nil {
 					return err
 				}
+				continue
+			}
+			if !isRegular {
 				continue
 			}
 			if dedupDirKey(realDir) == dedupDirKey(cleanWadsDir) {
@@ -344,11 +352,12 @@ func DiscoverAndExtractContext(
 	// paths
 	indexed := make(map[string][]string)
 	indexedNorm := make(map[string][]string)
+	visitedDirs := make(map[string]bool)
 	for _, root := range existingRoots {
 		if err := ctx.Err(); err != nil {
 			return 0, err
 		}
-		walkErr := walkSearchRoot(ctx, root, cleanWadsDir, func(filePath, entryName string) {
+		walkErr := walkSearchRoot(ctx, root, cleanWadsDir, visitedDirs, func(filePath, entryName string) {
 			lowerName := strings.ToLower(entryName)
 			indexed[lowerName] = append(indexed[lowerName], filePath)
 			normName := catalog.NormalizeFilename(entryName)
@@ -401,12 +410,22 @@ func DiscoverAndExtractContext(
 			candidates = rankRereleaseCandidates(candidates)
 		}
 		for _, src := range candidates {
-			if err := copyFile(src, destFile); err == nil {
+			if err := ctx.Err(); err != nil {
+				return foundCount, err
+			}
+			_, _, err := fsutil.CopyFileLimitedContext(
+				ctx, src, destFile, fsutil.MaxExtractFileBytes, 0o644,
+			)
+			if err == nil {
 				fmt.Fprintf(out, "✓ Found & Installed: %s\n    Source: %s\n", destName, src)
 				foundCount++
 				installedTargets[destLower] = true
 				break
 			}
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				return foundCount, err
+			}
+			fmt.Fprintf(out, "  Warning: skipped %s (%v)\n", src, err)
 		}
 	}
 
@@ -491,24 +510,37 @@ func rereleasePriority(filePath string) int {
 }
 
 func rankRereleaseCandidates(paths []string) []string {
-	ranked := append([]string(nil), paths...)
-	sort.SliceStable(ranked, func(i, j int) bool {
-		iPrio := rereleasePriority(ranked[i])
-		jPrio := rereleasePriority(ranked[j])
-		if iPrio != jPrio {
-			return iPrio > jPrio
+	type rankedItem struct {
+		path string
+		prio int
+		size int64
+		dlen int
+	}
+	items := make([]rankedItem, len(paths))
+	for i, p := range paths {
+		var sz int64
+		if fi, err := os.Stat(p); err == nil {
+			sz = fi.Size()
 		}
-		var iSize, jSize int64
-		if fi, err := os.Stat(ranked[i]); err == nil {
-			iSize = fi.Size()
+		items[i] = rankedItem{
+			path: p,
+			prio: rereleasePriority(p),
+			size: sz,
+			dlen: len(filepath.Dir(p)),
 		}
-		if fj, err := os.Stat(ranked[j]); err == nil {
-			jSize = fj.Size()
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].prio != items[j].prio {
+			return items[i].prio > items[j].prio
 		}
-		if iSize != jSize {
-			return iSize > jSize
+		if items[i].size != items[j].size {
+			return items[i].size > items[j].size
 		}
-		return len(filepath.Dir(ranked[i])) < len(filepath.Dir(ranked[j]))
+		return items[i].dlen < items[j].dlen
 	})
+	ranked := make([]string, len(items))
+	for i, it := range items {
+		ranked[i] = it.path
+	}
 	return ranked
 }
