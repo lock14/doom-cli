@@ -29,6 +29,14 @@
     {
       "url": "https://youfailit.net/pub/idgames/levels/doom2/megawads/btsx_e2.zip",
       "sha256": "2365b9ff5884027523553519830884cc85106c483fdf19c0f2bbe75155b60331"
+    },
+    {
+      "url": "https://ftpmirror1.infania.net/pub/idgames/levels/doom2/megawads/btsx_e2.zip",
+      "sha256": "2365b9ff5884027523553519830884cc85106c483fdf19c0f2bbe75155b60331"
+    },
+    {
+      "url": "https://www.gamers.org/pub/idgames/levels/doom2/megawads/btsx_e2.zip",
+      "sha256": "2365b9ff5884027523553519830884cc85106c483fdf19c0f2bbe75155b60331"
     }
   ],
   "links": [

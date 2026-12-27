@@ -28,6 +28,14 @@
     {
       "url": "https://youfailit.net/pub/idgames/levels/doom2/Ports/megawads/nostalgia.zip",
       "sha256": "01c8b6911f906267c92bdb4fdfb049389deb2f1fc0bf8f42c42e2ba3e6902da5"
+    },
+    {
+      "url": "https://ftpmirror1.infania.net/pub/idgames/levels/doom2/Ports/megawads/nostalgia.zip",
+      "sha256": "01c8b6911f906267c92bdb4fdfb049389deb2f1fc0bf8f42c42e2ba3e6902da5"
+    },
+    {
+      "url": "https://www.gamers.org/pub/idgames/levels/doom2/Ports/megawads/nostalgia.zip",
+      "sha256": "01c8b6911f906267c92bdb4fdfb049389deb2f1fc0bf8f42c42e2ba3e6902da5"
     }
   ],
   "links": [

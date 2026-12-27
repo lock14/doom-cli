@@ -23,6 +23,14 @@
     {
       "url": "https://youfailit.net/pub/idgames/levels/doom2/Ports/megawads/eviternity.zip",
       "sha256": "ad2f8b73108df7e4d3843d46a9e903238ac7e321ae9281f8c61f67fb92983656"
+    },
+    {
+      "url": "https://ftpmirror1.infania.net/pub/idgames/levels/doom2/Ports/megawads/eviternity.zip",
+      "sha256": "ad2f8b73108df7e4d3843d46a9e903238ac7e321ae9281f8c61f67fb92983656"
+    },
+    {
+      "url": "https://www.gamers.org/pub/idgames/levels/doom2/Ports/megawads/eviternity.zip",
+      "sha256": "ad2f8b73108df7e4d3843d46a9e903238ac7e321ae9281f8c61f67fb92983656"
     }
   ],
   "links": [

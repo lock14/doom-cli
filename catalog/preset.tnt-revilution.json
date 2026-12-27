@@ -26,6 +26,14 @@
     {
       "url": "https://youfailit.net/pub/idgames/levels/doom2/megawads/tntr.zip",
       "sha256": "aa64d4f3e713e4c7349c86d02731428c19e1f403f87e7d589d22e663a446cba8"
+    },
+    {
+      "url": "https://ftpmirror1.infania.net/pub/idgames/levels/doom2/megawads/tntr.zip",
+      "sha256": "aa64d4f3e713e4c7349c86d02731428c19e1f403f87e7d589d22e663a446cba8"
+    },
+    {
+      "url": "https://www.gamers.org/pub/idgames/levels/doom2/megawads/tntr.zip",
+      "sha256": "aa64d4f3e713e4c7349c86d02731428c19e1f403f87e7d589d22e663a446cba8"
     }
   ],
   "links": [
