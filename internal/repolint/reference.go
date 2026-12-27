@@ -12,8 +12,15 @@ import (
 )
 
 var presetTableRegex = regexp.MustCompile(
-	`(?i)(## Preconfigured presets\n\n[\s\S]+?\n\n)(\|(?:[^\n]*\n)*\|[^\n]*)(\n\n(?:---|## )|\n*$)`,
+	`(?i)(## Preconfigured presets\r?\n\r?\n[\s\S]+?\r?\n\r?\n)` +
+		`(\|(?:[^\n]*\n)*\|[^\n]*)(\r?\n\r?\n(?:---|## )|\r?\n*$)`,
 )
+
+func escapeTableCell(s string) string {
+	clean := strings.ReplaceAll(s, "\r\n", " ")
+	clean = strings.ReplaceAll(clean, "\n", " ")
+	return strings.ReplaceAll(clean, "|", `\|`)
+}
 
 // GeneratePresetTable constructs the curated preset markdown table for
 // docs/reference.md using each preset's resolved engine display name, genre,
@@ -30,16 +37,21 @@ func GeneratePresetTable(cat *catalog.Catalog) string {
 		if p.IsCustom() {
 			continue
 		}
-		nameCell := p.Name
+		nameCell := escapeTableCell(p.Name)
 		if primaryURL := p.PrimaryURL(); primaryURL != "" {
-			nameCell = fmt.Sprintf("[%s](%s)", p.Name, primaryURL)
+			nameCell = fmt.Sprintf("[%s](%s)", escapeTableCell(p.Name), primaryURL)
 		}
-		engDisplay := cat.EngineDisplayName(p.Engine)
+		engDisplay := escapeTableCell(cat.EngineDisplayName(p.Engine))
 		lines = append(
 			lines,
 			fmt.Sprintf(
 				"| %s | %s | %s | %s | %s | %s |",
-				nameCell, engDisplay, p.Genre, p.Difficulty, p.Quality, p.Description,
+				nameCell,
+				engDisplay,
+				escapeTableCell(p.Genre),
+				escapeTableCell(p.Difficulty),
+				escapeTableCell(p.Quality),
+				escapeTableCell(p.Description),
 			),
 		)
 	}

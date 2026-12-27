@@ -163,13 +163,14 @@ doom engines cfg save
 # Re-deploy configs after switching monitors or upgrading engines (preserving saved binds)
 doom engines cfg install
 
-# Compare rendered configs against live files, or clear saved personal overrides
-doom engines cfg diff
+# Compare rendered configs against live files (--exit-code returns 1 on drift), or clear saved personal overrides
+doom engines cfg diff --exit-code
 doom engines cfg reset
 ```
 
-`doom engines cfg save` strips machine-specific display resolutions, refresh rates, and SoundFont paths. The saved
-`portcfg/dsda-doom.cfg` and `portcfg/autoexec.cfg` files stay portable across Linux, macOS, and Windows and commit
+`doom engines cfg diff --exit-code` exits with status `1` when live engine configurations drift from rendered
+templates. `doom engines cfg save` strips machine-specific display resolutions, refresh rates, and SoundFont paths. The
+saved `portcfg/dsda-doom.cfg` and `portcfg/autoexec.cfg` files stay portable across Linux, macOS, and Windows and commit
 cleanly alongside `config.json`, `catalog.d/`, and `themes/`.
 
 ## Custom WADs, presets, and launch overrides
@@ -184,8 +185,9 @@ them into `doom wads` search and `doom <wad>` launching:
 # Register a custom mapset with required IWAD and PWAD files
 doom wads add "KDiZD" -e uzdoom --iwad DOOM.WAD --files "kdizd_12.pk3" --description "Knee-Deep in ZDoom"
 
-# Inspect resolved files and command preview, then launch
+# Inspect resolved files and command preview (or --json for scripts), then launch
 doom wads show "KDiZD"
+doom wads show "KDiZD" --json
 doom "KDiZD"
 ```
 

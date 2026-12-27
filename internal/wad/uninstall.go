@@ -84,24 +84,54 @@ func UninstallPreset(
 	}
 
 	cleanPrimary := filepath.Clean(primaryWadsDir)
+	realPrimary := cleanPrimary
+	if resolved, evalErr := filepath.EvalSymlinks(cleanPrimary); evalErr == nil {
+		realPrimary = filepath.Clean(resolved)
+	}
+	primaryRoot, openRootErr := os.OpenRoot(realPrimary)
+	if openRootErr != nil && !os.IsNotExist(openRootErr) {
+		return 0, openRootErr
+	}
+	if primaryRoot != nil {
+		defer primaryRoot.Close()
+	}
+
 	removed := 0
 	readOnlySkipped := 0
 	for _, cand := range candidates {
-		if !isContainedRegularFile(cand, cleanPrimary) {
+		rel, contained, isSymlink := containedRelPath(cand, realPrimary)
+		if isSymlink {
+			fmt.Fprintf(out, "ℹ Skipping %s (symlink protected from uninstall)\n", cand)
+			readOnlySkipped++
+			continue
+		}
+		if !contained || primaryRoot == nil {
 			fmt.Fprintf(out, "ℹ Skipping %s (located in secondary read-only WAD directory)\n", cand)
 			readOnlySkipped++
 			continue
 		}
-		if err := os.Remove(cand); err != nil {
+		fi, statErr := primaryRoot.Lstat(rel)
+		if statErr != nil {
+			if os.IsNotExist(statErr) {
+				continue
+			}
+			return removed, statErr
+		}
+		if fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 {
+			fmt.Fprintf(out, "ℹ Skipping %s (symlink protected from uninstall)\n", cand)
+			readOnlySkipped++
+			continue
+		}
+		if err := primaryRoot.Remove(rel); err != nil {
 			if os.IsNotExist(err) {
 				continue
 			}
 			return removed, err
 		}
-		fsutil.RemoveBackups(cand)
-		parent := filepath.Clean(filepath.Dir(cand))
-		if parent != cleanPrimary {
-			_ = os.Remove(parent)
+		fsutil.RemoveBackups(filepath.Join(realPrimary, rel))
+		parentRel := filepath.Dir(rel)
+		if parentRel != "." && parentRel != "" {
+			_ = primaryRoot.Remove(parentRel)
 		}
 		fmt.Fprintf(out, "✓ Removed %s\n", cand)
 		removed++
@@ -133,6 +163,8 @@ func collectSharedFileNorms(target catalog.Preset, cat *catalog.Catalog) map[str
 	}
 	add(target.IWAD)
 	if cat == nil {
+		add("idkfa 2024.wad")
+		add("VOICES.WAD")
 		return shared
 	}
 	for _, other := range cat.Presets {
@@ -176,39 +208,48 @@ func isSharedReadme(
 		return false
 	}
 	cleanReadme := filepath.Clean(readmePath)
+	readmeInfo, readmeInfoErr := os.Stat(cleanReadme)
 	for _, other := range cat.Presets {
 		if isSamePresetIdentity(target, other) {
 			continue
 		}
-		if otherReadme, ok := idx.ResolveReadme(other); ok && filepath.Clean(otherReadme) == cleanReadme {
+		otherReadme, ok := idx.ResolveReadme(other)
+		if !ok {
+			continue
+		}
+		cleanOther := filepath.Clean(otherReadme)
+		if cleanOther == cleanReadme {
 			return true
+		}
+		if readmeInfoErr == nil {
+			if otherInfo, err := os.Stat(cleanOther); err == nil && os.SameFile(readmeInfo, otherInfo) {
+				return true
+			}
 		}
 	}
 	return false
 }
 
-func isContainedRegularFile(filePath, cleanPrimary string) bool {
+func containedRelPath(filePath, realPrimary string) (rel string, contained, isSymlink bool) {
 	fi, err := os.Lstat(filePath)
-	if err != nil || fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 {
-		return false
+	if err != nil {
+		return "", false, false
 	}
-
-	realPrimary := cleanPrimary
-	if resolved, evalErr := filepath.EvalSymlinks(cleanPrimary); evalErr == nil {
-		realPrimary = filepath.Clean(resolved)
+	if fi.Mode()&os.ModeSymlink != 0 {
+		return "", false, true
 	}
-
+	if fi.IsDir() {
+		return "", false, false
+	}
 	realParent, evalErr := filepath.EvalSymlinks(filepath.Dir(filePath))
 	if evalErr != nil {
-		return false
+		return "", false, false
 	}
-	realParent = filepath.Clean(realParent)
-	if realParent == realPrimary {
-		return true
+	resolved := filepath.Join(filepath.Clean(realParent), filepath.Base(filePath))
+	rel, err = filepath.Rel(realPrimary, resolved)
+	if err != nil || rel == "." || rel == ".." ||
+		strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", false, false
 	}
-	prefix := realPrimary
-	if !strings.HasSuffix(prefix, string(filepath.Separator)) {
-		prefix += string(filepath.Separator)
-	}
-	return strings.HasPrefix(realParent, prefix)
+	return rel, true, false
 }

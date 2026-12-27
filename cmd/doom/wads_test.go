@@ -2,16 +2,15 @@ package main
 
 import (
 	"bytes"
-	"fmt"
+	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/lock14/doom-cli/internal/catalog"
-	"github.com/lock14/doom-cli/internal/repolint"
 	"github.com/lock14/doom-cli/internal/wadfmt"
 )
 
@@ -36,7 +35,7 @@ func TestWadsCommands(t *testing.T) {
 	wadsCmd := newWadsCmd()
 	subCommands := make(map[string]*bool)
 	for _, want := range []string{
-		"list", "show", "fetch", "uninstall", "scan", "add", "set", "reset", "remove", "lint", "build",
+		"list", "show", "fetch", "uninstall", "scan", "add", "set", "reset", "remove", "lint",
 	} {
 		b := false
 		subCommands[want] = &b
@@ -45,8 +44,8 @@ func TestWadsCommands(t *testing.T) {
 		if ptr, ok := subCommands[sub.Name()]; ok {
 			*ptr = true
 		}
-		if sub.Name() == "extract" || sub.Name() == "config" {
-			t.Errorf("unexpected legacy subcommand %q on wadsCmd", sub.Name())
+		if sub.Name() == "extract" || sub.Name() == "config" || sub.Name() == "build" {
+			t.Errorf("unexpected legacy/maintainer subcommand %q on wadsCmd", sub.Name())
 		}
 	}
 	for name, found := range subCommands {
@@ -242,43 +241,80 @@ func TestWadsCommands(t *testing.T) {
 		t.Fatalf("expected CustomMap removed")
 	}
 
-	// 8. wads lint on repo root and outside repo checkout
-	wadsCmd = newWadsCmd()
-	wadsCmd.SetArgs([]string{"lint", filepath.Join("..", "..")})
-	if err := wadsCmd.Execute(); err != nil {
-		t.Fatalf("wads lint failed: %v", err)
-	}
-
-	wadsCmd = newWadsCmd()
-	wadsCmd.SetArgs([]string{"lint", tempDir})
-	if err := wadsCmd.Execute(); err != nil {
-		t.Fatalf("wads lint outside repo checkout failed: %v", err)
-	}
-
-	// Verify lint fails on invalid user entity without double-printing
-	// quarantine warning
+	// 8. wads lint validates user catalog.d directory
 	paths := resolveAppPaths()
 	if err := os.MkdirAll(paths.CatalogDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	wadsCmd = newWadsCmd()
+	wadsCmd.SetOut(&bytes.Buffer{})
+	wadsCmd.SetErr(&bytes.Buffer{})
+	wadsCmd.SetArgs([]string{"lint"})
+	if err := wadsCmd.Execute(); err != nil {
+		t.Fatalf("wads lint on valid catalog.d failed: %v", err)
+	}
+
+	// Nonexistent directory fails
+	wadsCmd = newWadsCmd()
+	wadsCmd.SetOut(&bytes.Buffer{})
+	wadsCmd.SetErr(&bytes.Buffer{})
+	wadsCmd.SetArgs([]string{"lint", filepath.Join(tempDir, "does-not-exist")})
+	if err := wadsCmd.Execute(); err == nil {
+		t.Errorf("expected wads lint on nonexistent dir to fail")
+	}
+
+	// Personal paths are allowed in user catalog.d
+	personalDir := filepath.Join(tempDir, "personal-cat")
+	if err := os.MkdirAll(personalDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	personalPreset := `{
+  "schema-version": 1,
+  "kind": "preset",
+  "id": "my-personal-wad",
+  "name": "My Personal WAD",
+  "engine": "dsda-doom",
+  "iwad": "DOOM2.WAD",
+  "description": "Local path in ` + "/home/" + `player/wads is allowed in catalog.d"
+}`
+	personalPath := filepath.Join(personalDir, "preset.my-personal-wad.json")
+	if err := os.WriteFile(personalPath, []byte(personalPreset), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	wadsCmd = newWadsCmd()
+	var lintErrBuf bytes.Buffer
+	wadsCmd.SetOut(&bytes.Buffer{})
+	wadsCmd.SetErr(&lintErrBuf)
+	wadsCmd.SetArgs([]string{"lint", personalDir})
+	if err := wadsCmd.Execute(); err != nil {
+		t.Fatalf("wads lint should allow personal paths in user catalog.d, got: %v\n%s", err, lintErrBuf.String())
+	}
+
+	// Invalid user entity fails both LintUserDir and `doom wads lint`
 	badFile := filepath.Join(paths.CatalogDir, "preset.bad.json")
 	if err := os.WriteFile(badFile, []byte(`{"kind":"preset","id":"bad"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	diags, lintErr := repolint.LintCatalog(filepath.Join("..", ".."), paths.CatalogDir)
+	diags, lintErr := catalog.LintUserDir(nil, paths.CatalogDir)
 	if lintErr != nil {
-		t.Fatalf("LintCatalog error: %v", lintErr)
+		t.Fatalf("LintUserDir error: %v", lintErr)
 	}
-	if !repolint.HasErrors(diags) {
-		t.Errorf("expected LintCatalog to report errors for invalid user entity")
+	if !catalog.HasErrors(diags) {
+		t.Errorf("expected LintUserDir to report errors for invalid user entity")
+	}
+	wadsCmd = newWadsCmd()
+	wadsCmd.SetOut(&bytes.Buffer{})
+	wadsCmd.SetErr(&bytes.Buffer{})
+	wadsCmd.SetArgs([]string{"lint"})
+	if err := wadsCmd.Execute(); err == nil {
+		t.Errorf("expected wads lint to fail on invalid user entity")
 	}
 }
 
-func TestRunWadsTUISingleShot(t *testing.T) {
+func TestWadsNonTTYFallbackAndJSON(t *testing.T) {
 	tempDir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", tempDir)
 	t.Setenv("DOOM_CONFIG_DIR", filepath.Join(tempDir, "doom-cli"))
-	t.Setenv("PATH", tempDir)
 	for _, kv := range [][2]string{
 		{"bin-dir", tempDir},
 		{"wads-dir", tempDir},
@@ -287,79 +323,63 @@ func TestRunWadsTUISingleShot(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-
-	origArgs := os.Args
-	os.Args = []string{"doom", "wads"}
-	defer func() { os.Args = origArgs }()
-
-	origStdin := os.Stdin
-	defer func() { os.Stdin = origStdin }()
-
-	// 1. Quitting immediately via 'q' in non-TTY numbered menu returns nil
-	rQuit, wQuit, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, _ = wQuit.WriteString("q\n")
-	_ = wQuit.Close()
-	os.Stdin = rQuit
-	if err := runWadsTUI(newWadsCmd(), nil); err != nil {
-		t.Fatalf("runWadsTUI on quit returned unexpected error: %v", err)
-	}
-	_ = rQuit.Close()
-
-	if runtime.GOOS == "windows" {
-		return
-	}
-
-	// 2. Selecting a preset executes the engine once and exits immediately
-	// without looping
 	if err := os.WriteFile(filepath.Join(tempDir, "DOOM2.WAD"), []byte("IWAD"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	logPath := filepath.Join(tempDir, "launches.log")
-	script := "#!/bin/sh\necho launched >> \"" + logPath + "\"\nexit 0\n"
-	if err := os.WriteFile(filepath.Join(tempDir, "dsda-doom"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
+
+	// Non-TTY `doom wads` falls back to `wads list` (respecting --all).
+	var out bytes.Buffer
+	wadsCmd := newWadsCmd()
+	wadsCmd.SetOut(&out)
+	if err := wadsCmd.Execute(); err != nil {
+		t.Fatalf("non-TTY wads failed: %v", err)
+	}
+	if !strings.Contains(out.String(), "=== Installed Doom Presets ===") ||
+		!strings.Contains(out.String(), "(doom-ii)") {
+		t.Errorf("expected non-TTY wads to list installed presets with IDs, got:\n%s", out.String())
 	}
 
-	paths, _, cat, err := loadAppState()
-	if err != nil {
-		t.Fatalf("loadAppState: %v", err)
+	out.Reset()
+	wadsCmd = newWadsCmd()
+	wadsCmd.SetOut(&out)
+	wadsCmd.SetArgs([]string{"--all"})
+	if err := wadsCmd.Execute(); err != nil {
+		t.Fatalf("non-TTY wads --all failed: %v", err)
 	}
-	dirIdx := catalog.NewDirIndex(paths.WadRoots()...).WithCatalog(cat)
-	libPresets, _ := cat.LibraryPresets(dirIdx)
-	doom2Idx := -1
-	for i, p := range libPresets {
-		if p.ID == "doom-ii" {
-			doom2Idx = i + 1
-			break
-		}
-	}
-	if doom2Idx == -1 {
-		t.Fatal("doom-ii preset not found in installed library")
+	if !strings.Contains(out.String(), "=== Available Doom Presets (All) ===") {
+		t.Errorf("expected non-TTY wads --all to list all presets, got:\n%s", out.String())
 	}
 
-	rPlay, wPlay, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
+	// `wads list --json` returns valid JSON array with canonical IDs.
+	out.Reset()
+	wadsCmd = newWadsCmd()
+	wadsCmd.SetOut(&out)
+	wadsCmd.SetArgs([]string{"list", "--json"})
+	if err := wadsCmd.Execute(); err != nil {
+		t.Fatalf("wads list --json failed: %v", err)
 	}
-	_, _ = fmt.Fprintf(wPlay, "%d\n\n%d\n", doom2Idx, doom2Idx)
-	_ = wPlay.Close()
-	os.Stdin = rPlay
-	defer func() { _ = rPlay.Close() }()
+	var items []presetListItemJSON
+	if err := json.Unmarshal(out.Bytes(), &items); err != nil {
+		t.Fatalf("wads list --json invalid JSON: %v\n%s", err, out.String())
+	}
+	if len(items) == 0 || items[0].ID == "" {
+		t.Errorf("expected non-empty JSON preset list with IDs, got %+v", items)
+	}
 
-	if err := runWadsTUI(newWadsCmd(), nil); err != nil {
-		t.Fatalf("runWadsTUI single-shot execution failed: %v", err)
+	// `wads show doom-ii --json` returns structured JSON with launch-cmd.
+	out.Reset()
+	wadsCmd = newWadsCmd()
+	wadsCmd.SetOut(&out)
+	wadsCmd.SetArgs([]string{"show", "doom-ii", "--json"})
+	if err := wadsCmd.Execute(); err != nil {
+		t.Fatalf("wads show doom-ii --json failed: %v", err)
 	}
-
-	data, err := os.ReadFile(logPath)
-	if err != nil {
-		t.Fatalf("expected fake engine to write %s: %v", logPath, err)
+	var shown presetShowJSON
+	if err := json.Unmarshal(out.Bytes(), &shown); err != nil {
+		t.Fatalf("wads show --json invalid JSON: %v\n%s", err, out.String())
 	}
-	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
-	if len(lines) != 1 || lines[0] != "launched" {
-		t.Errorf("expected exactly 1 engine launch in single-shot mode, got %d (%v)", len(lines), lines)
+	if shown.ID != "doom-ii" || shown.LaunchCmd == "" {
+		t.Errorf("unexpected wads show --json payload: %+v", shown)
 	}
 }
 
@@ -436,6 +456,7 @@ func TestWadsListAndShowTaxonomyMetadata(t *testing.T) {
 	}
 	showOut := showBuf.String()
 	for _, want := range []string{
+		"ID:            auger-zenith",
 		"Game:          Doom",
 		"Genre:         Cyberpunk Adventure",
 		"Difficulty:    Moderate",
@@ -463,7 +484,7 @@ func TestWadsListAndShowTaxonomyMetadata(t *testing.T) {
 
 func TestRootExecFlag_BuildLauncherNilCfg_ThemeDirReject_And_FetchBehavior(t *testing.T) {
 	tempDir := t.TempDir()
-	isolateMockSearchRoots(t, tempDir)
+	deps := mockCLIDeps(tempDir)
 	wadsDir := filepath.Join(tempDir, "wads")
 	binDir := filepath.Join(tempDir, "bin")
 	for _, d := range []string{wadsDir, binDir} {
@@ -488,11 +509,11 @@ func TestRootExecFlag_BuildLauncherNilCfg_ThemeDirReject_And_FetchBehavior(t *te
 
 	// 1. buildLauncherOptions does not panic when cfg or paths is nil.
 	paths := resolveAppPaths()
-	theme, _, opts := buildLauncherOptions(paths, nil, nil, 0)
+	theme, _, opts := buildLauncherOptions(context.Background(), paths, nil, nil, 0)
 	if theme.Name == "" || opts.ThemeSource != "default" {
 		t.Errorf("unexpected buildLauncherOptions(paths, nil) result: theme=%q src=%q", theme.Name, opts.ThemeSource)
 	}
-	theme2, _, _ := buildLauncherOptions(nil, nil, nil, 0)
+	theme2, _, _ := buildLauncherOptions(context.Background(), nil, nil, nil, 0)
 	if theme2.Name == "" {
 		t.Errorf("unexpected empty theme for buildLauncherOptions(nil, nil)")
 	}
@@ -508,36 +529,37 @@ func TestRootExecFlag_BuildLauncherNilCfg_ThemeDirReject_And_FetchBehavior(t *te
 
 	// 3. doom wads fetch <commercial> returns non-zero error when missing from
 	// local and Steam libraries.
-	var fetchOut bytes.Buffer
-	wadsCmd := newWadsCmd()
+	var fetchOut, fetchErr bytes.Buffer
+	wadsCmd := newWadsCmdWithDeps(deps)
 	wadsCmd.SetOut(&fetchOut)
-	wadsCmd.SetErr(&fetchOut)
+	wadsCmd.SetErr(&fetchErr)
 	wadsCmd.SetArgs([]string{"fetch", "doom-ii"})
 	if err := wadsCmd.Execute(); err == nil {
 		t.Fatal("expected wads fetch doom-ii to return error when DOOM2.WAD is missing")
 	}
-	if !strings.Contains(fetchOut.String(), "is a commercial game") {
-		t.Errorf("expected commercial game message for missing doom-ii, got:\n%s", fetchOut.String())
+	if !strings.Contains(fetchErr.String(), "is a commercial game") {
+		t.Errorf("expected commercial game message on stderr for missing doom-ii, got:\n%s", fetchErr.String())
 	}
 
 	// 4. doom wads fetch <custom> returns non-zero error with non-commercial
 	// message when required file is missing.
-	addCmd := newWadsCmd()
+	addCmd := newWadsCmdWithDeps(deps)
 	addCmd.SetArgs([]string{"add", "LocalMap", "--files", "missing-local.wad"})
 	if err := addCmd.Execute(); err != nil {
 		t.Fatalf("wads add LocalMap failed: %v", err)
 	}
 	fetchOut.Reset()
-	wadsCmd = newWadsCmd()
+	fetchErr.Reset()
+	wadsCmd = newWadsCmdWithDeps(deps)
 	wadsCmd.SetOut(&fetchOut)
-	wadsCmd.SetErr(&fetchOut)
+	wadsCmd.SetErr(&fetchErr)
 	wadsCmd.SetArgs([]string{"fetch", "LocalMap"})
 	if err := wadsCmd.Execute(); err == nil {
 		t.Fatal("expected wads fetch LocalMap to return error when required files are missing")
 	}
-	if strings.Contains(fetchOut.String(), "is a commercial game") ||
-		!strings.Contains(fetchOut.String(), "has no download sources configured") {
-		t.Errorf("expected custom no-sources message for LocalMap, got:\n%s", fetchOut.String())
+	if strings.Contains(fetchErr.String(), "is a commercial game") ||
+		!strings.Contains(fetchErr.String(), "has no download sources configured") {
+		t.Errorf("expected custom no-sources message on stderr for LocalMap, got:\n%s", fetchErr.String())
 	}
 
 	// 5. doom -exec autoexec.cfg -errorlog err.txt --dry-run forwards -exec and
@@ -585,7 +607,7 @@ func TestRootExecFlag_BuildLauncherNilCfg_ThemeDirReject_And_FetchBehavior(t *te
 	}
 
 	fetchOut.Reset()
-	wadsCmd = newWadsCmd()
+	wadsCmd = newWadsCmdWithDeps(deps)
 	wadsCmd.SetOut(&fetchOut)
 	wadsCmd.SetErr(&fetchOut)
 	wadsCmd.SetArgs([]string{"fetch", "doom-ii"})
@@ -616,7 +638,7 @@ func TestRootExecFlag_BuildLauncherNilCfg_ThemeDirReject_And_FetchBehavior(t *te
 
 func TestWadsFetchScopingUninstallScanAndArgHints(t *testing.T) {
 	tempDir := t.TempDir()
-	isolateMockSearchRoots(t, tempDir)
+	deps := mockCLIDeps(tempDir)
 	wadsDir := filepath.Join(tempDir, "wads")
 	if err := os.MkdirAll(wadsDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -676,7 +698,7 @@ func TestWadsFetchScopingUninstallScanAndArgHints(t *testing.T) {
 		}
 	}
 
-	root := newRootCmd()
+	root := newRootCmdWithDeps(deps)
 	root.SetOut(&bytes.Buffer{})
 	root.SetErr(&bytes.Buffer{})
 	root.SetArgs([]string{"wads", "fetch", "doom-ii"})
@@ -688,7 +710,7 @@ func TestWadsFetchScopingUninstallScanAndArgHints(t *testing.T) {
 	}
 
 	// Reject --games on named wads fetch
-	root = newRootCmd()
+	root = newRootCmdWithDeps(deps)
 	root.SetOut(&bytes.Buffer{})
 	root.SetErr(&bytes.Buffer{})
 	root.SetArgs([]string{"wads", "fetch", "doom-ii", "--games", "all"})
@@ -697,7 +719,7 @@ func TestWadsFetchScopingUninstallScanAndArgHints(t *testing.T) {
 	}
 
 	// Explicit wads fetch heretic extracts HERETIC.WAD
-	root = newRootCmd()
+	root = newRootCmdWithDeps(deps)
 	root.SetOut(&bytes.Buffer{})
 	root.SetErr(&bytes.Buffer{})
 	root.SetArgs([]string{"wads", "fetch", "heretic"})
@@ -708,12 +730,20 @@ func TestWadsFetchScopingUninstallScanAndArgHints(t *testing.T) {
 		t.Errorf("expected wads fetch heretic to extract HERETIC.WAD: %v", err)
 	}
 
-	// 3. wads uninstall removes Sunder PWAD while protecting DOOM2.WAD
+	// 3. wads uninstall removes Sunder PWAD while protecting DOOM2.WAD, and
+	// rejects fuzzy/ambiguous names.
 	sunderWad := filepath.Join(wadsDir, "Sunder 2512.wad")
 	if err := os.WriteFile(sunderWad, []byte("PWAD"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	root = newRootCmd()
+	root = newRootCmdWithDeps(deps)
+	root.SetOut(&bytes.Buffer{})
+	root.SetErr(&bytes.Buffer{})
+	root.SetArgs([]string{"wads", "uninstall", "sun"})
+	if err := root.Execute(); err == nil {
+		t.Errorf("expected wads uninstall sun to reject non-exact/ambiguous match")
+	}
+	root = newRootCmdWithDeps(deps)
 	root.SetOut(&bytes.Buffer{})
 	root.SetErr(&bytes.Buffer{})
 	root.SetArgs([]string{"wads", "uninstall", "sunder"})

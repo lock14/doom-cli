@@ -11,14 +11,13 @@ import (
 
 	"github.com/lock14/doom-cli/internal/catalog"
 	"github.com/lock14/doom-cli/internal/config"
+	"github.com/lock14/doom-cli/internal/engine"
 	"github.com/lock14/doom-cli/internal/steam"
 )
 
-var defaultSearchRoots = steam.GetSearchRoots
-
-func resolveScanRoots(fromFlag []string, fromChanged bool) ([]string, error) {
+func resolveScanRoots(deps cliDeps, fromFlag []string, fromChanged bool) ([]string, error) {
 	if !fromChanged {
-		roots := defaultSearchRoots()
+		roots := deps.getSearchRoots()
 		if roots == nil {
 			return []string{}, nil
 		}
@@ -66,17 +65,15 @@ func parseEngineArgsFlags(entries []string) (map[string][]string, error) {
 				raw,
 			)
 		}
-		var parsed []string
 		if strings.TrimSpace(rawFlags) != "" {
-			var err error
-			parsed, err = splitCommandArgs(rawFlags)
+			parsed, err := engine.SplitCommandArgs(rawFlags)
 			if err != nil {
 				return nil, fmt.Errorf("invalid --engine-args for %q: %w", engKey, err)
 			}
+			out[engKey] = append(out[engKey], parsed...)
 		} else {
-			parsed = []string{}
+			out[engKey] = []string{}
 		}
-		out[engKey] = parsed
 	}
 	return out, nil
 }
@@ -278,6 +275,7 @@ func parsePresetTargetList(
 	cat *catalog.Catalog,
 	raw string,
 	allowAll bool,
+	exactOnly bool,
 ) (bool, []catalog.Preset, error) {
 	tokens := splitCSVTokens([]string{raw})
 	if len(tokens) == 0 {
@@ -307,7 +305,7 @@ func parsePresetTargetList(
 	for _, tok := range tokens {
 		p, exactErr := cat.FindExact(tok)
 		if exactErr != nil {
-			if strings.Contains(exactErr.Error(), "is ambiguous") {
+			if errors.Is(exactErr, catalog.ErrAmbiguousPreset) || exactOnly {
 				return false, nil, exactErr
 			}
 			p = cat.Find(tok)

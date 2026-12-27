@@ -53,8 +53,8 @@ func TestDeployConfigs_And_Diff(t *testing.T) {
 	}
 
 	var diffOut bytes.Buffer
-	if err := DiffConfigs(paths, &diffOut); err != nil {
-		t.Fatalf("DiffConfigs failed: %v", err)
+	if hasDiff, err := DiffConfigs(paths, &diffOut); err != nil || hasDiff {
+		t.Fatalf("DiffConfigs = (%v, %v), want (false, nil)", hasDiff, err)
 	}
 	if !strings.Contains(diffOut.String(), "is in sync with system") {
 		t.Errorf("expected 'is in sync', got:\n%s", diffOut.String())
@@ -275,8 +275,8 @@ func TestRenderWindowsBackslashAndCRLFNormalization(t *testing.T) {
 	}
 
 	var diffBuf bytes.Buffer
-	if err := DiffConfigsWithDisplay(paths, "2560x1440", 144, &diffBuf); err != nil {
-		t.Fatalf("DiffConfigsWithDisplay: %v", err)
+	if hasDiff, err := DiffConfigsWithDisplay(paths, "2560x1440", 144, &diffBuf); err != nil || hasDiff {
+		t.Fatalf("DiffConfigsWithDisplay = (%v, %v), want (false, nil)", hasDiff, err)
 	}
 	if !strings.Contains(diffBuf.String(), "dsda-doom.cfg is in sync with system") {
 		t.Errorf("expected CRLF dsda-doom.cfg to report in sync, got:\n%s", diffBuf.String())
@@ -352,8 +352,8 @@ func TestUserPortOverlays_SaveDeployDiffResetAndSyncIsolation(t *testing.T) {
 	// Verify LCS diff shows only the modified lines (not 400+ shifted lines on
 	// an inserted line)
 	var diffOut bytes.Buffer
-	if err := DiffConfigsWithDisplay(paths, "1920x1080", 60, &diffOut); err != nil {
-		t.Fatalf("DiffConfigsWithDisplay before save: %v", err)
+	if hasDiff, err := DiffConfigsWithDisplay(paths, "1920x1080", 60, &diffOut); err != nil || !hasDiff {
+		t.Fatalf("DiffConfigsWithDisplay before save = (%v, %v), want (true, nil)", hasDiff, err)
 	}
 	if strings.Contains(diffOut.String(), "more line differences") {
 		t.Errorf("expected concise LCS diff without cascading shifts, got:\n%s", diffOut.String())
@@ -406,8 +406,8 @@ func TestUserPortOverlays_SaveDeployDiffResetAndSyncIsolation(t *testing.T) {
 	}
 
 	diffOut.Reset()
-	if err := DiffConfigsWithDisplay(paths, "3840x2160", 240, &diffOut); err != nil {
-		t.Fatalf("DiffConfigsWithDisplay after redeploy: %v", err)
+	if hasDiff, err := DiffConfigsWithDisplay(paths, "3840x2160", 240, &diffOut); err != nil || hasDiff {
+		t.Fatalf("DiffConfigsWithDisplay after redeploy = (%v, %v), want (false, nil)", hasDiff, err)
 	}
 	if strings.Count(diffOut.String(), "is in sync with system") != 2 {
 		t.Errorf("expected both configs in sync with overlay active, got:\n%s", diffOut.String())
@@ -437,5 +437,46 @@ func TestUserPortOverlays_SaveDeployDiffResetAndSyncIsolation(t *testing.T) {
 	}
 	if uz, ds := UserOverlayCounts(paths); uz != 0 || ds != 0 {
 		t.Errorf("expected (0, 0) overlay counts after reset, got (%d, %d)", uz, ds)
+	}
+}
+
+func TestExtractDSDAUserDiffLastWinsAndSyncWhitespace(t *testing.T) {
+	t.Parallel()
+	base := "sfx_volume 8\nmusic_volume 12\n"
+	live := "sfx_volume 4\nsfx_volume 8\nmusic_volume 5\nmusic_volume 9\n"
+	diffs := extractDSDAUserDiff(base, live)
+	if len(diffs) != 1 || !strings.Contains(diffs[0], "music_volume") || !strings.Contains(diffs[0], "9") {
+		t.Fatalf("expected only last-wins music_volume 9, got %v", diffs)
+	}
+
+	tmpDir := t.TempDir()
+	ovDir := filepath.Join(tmpDir, "portcfg")
+	if err := os.MkdirAll(ovDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ovDir, "autoexec.cfg"), []byte("bind \"l\" \"+left\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	paths := &config.Paths{PortCfgDir: ovDir}
+	liveAuto := "vid_maxfps 144\n\nbind \"l\" \"+left\"   \n"
+	stripped := stripAutoexecOverlayForSync(liveAuto, paths)
+	if strings.Contains(stripped, "bind") {
+		t.Errorf("expected stripAutoexecOverlayForSync to remove overlay with trailing spaces, got %q", stripped)
+	}
+
+	// Unreadable overlay directory-as-file returns error instead of silently
+	// deploying stock defaults.
+	badOvDir := filepath.Join(tmpDir, "bad-portcfg")
+	if err := os.MkdirAll(filepath.Join(badOvDir, "autoexec.cfg"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	badPaths := &config.Paths{
+		PortCfgDir:    badOvDir,
+		UZDoomDir:     filepath.Join(tmpDir, "uzdoom"),
+		DSDADir:       filepath.Join(tmpDir, "dsda"),
+		SoundFontFile: filepath.Join(tmpDir, "sf.sf2"),
+	}
+	if _, err := RenderAutoexecWithRateE(badPaths, 60); err == nil {
+		t.Fatal("expected RenderAutoexecWithRateE to fail on unreadable overlay path")
 	}
 }

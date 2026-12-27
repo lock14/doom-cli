@@ -2,11 +2,15 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/lock14/doom-cli/internal/engine"
 )
 
 func TestParseRootLaunchArgs(t *testing.T) {
@@ -537,23 +541,23 @@ func TestRootDirectLauncherDryRunAndEngineOverride(t *testing.T) {
 	out.Reset()
 	rootCmd = newRootCmd()
 	rootCmd.SetOut(&out)
-	rootCmd.SetArgs([]string{"-ve", "--help"})
+	rootCmd.SetArgs([]string{"-h"})
 	if err := rootCmd.Execute(); err != nil {
-		t.Fatalf("doom -ve --help failed: %v", err)
+		t.Fatalf("doom -h failed: %v", err)
 	}
 	if !strings.Contains(out.String(), "Usage:") {
-		t.Errorf("expected help output for doom -ve --help, got:\n%s", out.String())
+		t.Errorf("expected help output for doom -h, got:\n%s", out.String())
 	}
 
 	out.Reset()
 	rootCmd = newRootCmd()
 	rootCmd.SetOut(&out)
-	rootCmd.SetArgs([]string{"-he", "--version"})
+	rootCmd.SetArgs([]string{"--version"})
 	if err := rootCmd.Execute(); err != nil {
-		t.Fatalf("doom -he --version failed: %v", err)
+		t.Fatalf("doom --version failed: %v", err)
 	}
 	if !strings.Contains(out.String(), "doom version") {
-		t.Errorf("expected version output for doom -he --version, got:\n%s", out.String())
+		t.Errorf("expected version output for doom --version, got:\n%s", out.String())
 	}
 
 	// 4d. Overridden engine DisplayName is reflected in `doom wads show doom`
@@ -653,12 +657,12 @@ func TestSplitCommandArgsAndQuotedCLIFlags(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := splitCommandArgs(tt.input)
+			got, err := engine.SplitCommandArgs(tt.input)
 			if (err != nil) != tt.wantErr {
-				t.Fatalf("splitCommandArgs(%q) error = %v, wantErr = %v", tt.input, err, tt.wantErr)
+				t.Fatalf("engine.SplitCommandArgs(%q) error = %v, wantErr = %v", tt.input, err, tt.wantErr)
 			}
 			if !tt.wantErr && !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("splitCommandArgs(%q) = %#v, want %#v", tt.input, got, tt.want)
+				t.Errorf("engine.SplitCommandArgs(%q) = %#v, want %#v", tt.input, got, tt.want)
 			}
 		})
 	}
@@ -737,5 +741,85 @@ func TestSplitCommandArgsAndQuotedCLIFlags(t *testing.T) {
 	}
 	if strings.Contains(showAfter.String(), "[Disabled]") || !strings.Contains(showAfter.String(), "[Optional]") {
 		t.Errorf("expected [Optional] instead of [Disabled] after --include-file, got:\n%s", showAfter.String())
+	}
+}
+
+func TestDispatchBypassAndExitCodes(t *testing.T) {
+	t.Parallel()
+
+	bypassCases := []struct {
+		args []string
+		want bool
+	}{
+		{args: []string{"-record", "setup", "--dry-run"}, want: true},
+		{args: []string{"-engine", "uzdoom", "--dry-run"}, want: true},
+		{args: []string{"-engine", "setup"}, want: true},
+		{args: []string{"-e", "uzdoom", "setup"}, want: true},
+		{args: []string{"--", "setup"}, want: true},
+		{args: []string{"--dry-run", "wads"}, want: true},
+		{args: []string{"--help=false", "--help"}, want: false},
+		{args: []string{"wads", "--help"}, want: false},
+		{args: []string{"__complete", "wads"}, want: false},
+	}
+	for _, tc := range bypassCases {
+		if got := shouldBypassSubcommandDispatch(tc.args); got != tc.want {
+			t.Errorf("shouldBypassSubcommandDispatch(%v) = %v, want %v", tc.args, got, tc.want)
+		}
+	}
+
+	// --help=false --help ends with help=true
+	invHelp, err := parseRootInvocationDetailed([]string{"doom", "--help=false", "--help"})
+	if err != nil || !invHelp.help {
+		t.Fatalf("parseRootInvocationDetailed(--help=false --help) = %+v, err=%v; want help=true", invHelp, err)
+	}
+
+	// sunlust -v --dry-run forwards -v instead of printing version
+	invVerFwd, err := parseRootInvocationDetailed([]string{"doom", "sunlust", "-v", "--dry-run"})
+	if err != nil || invVerFwd.version || !reflect.DeepEqual(invVerFwd.extraArgs, []string{"-v"}) {
+		t.Fatalf("parseRootInvocationDetailed(sunlust -v --dry-run) = %+v, err=%v", invVerFwd, err)
+	}
+
+	// bare -v prints version
+	invVer, err := parseRootInvocationDetailed([]string{"doom", "-v"})
+	if err != nil || !invVer.version {
+		t.Fatalf("parseRootInvocationDetailed(-v) = %+v, err=%v; want version=true", invVer, err)
+	}
+
+	// -engine uzdoom is rejected cleanly
+	var out, errOut bytes.Buffer
+	execErr := executeRoot(
+		context.Background(),
+		[]string{"-engine", "uzdoom", "--dry-run"},
+		defaultCLIDeps(),
+		&out,
+		&errOut,
+	)
+	if execErr == nil || !strings.Contains(errOut.String(), "unknown flag: -engine") {
+		t.Fatalf("executeRoot(-engine uzdoom) err=%v stderr=%q", execErr, errOut.String())
+	}
+	if code := exitCodeForError(context.Background(), execErr); code != 2 {
+		t.Errorf("exitCodeForError(-engine) = %d, want 2", code)
+	}
+
+	// -exec=foo is forwarded to engine rather than misparsed
+	invExecEq, err := parseRootInvocationDetailed([]string{"doom", "-exec=foo.cfg", "--dry-run"})
+	if err != nil || !reflect.DeepEqual(invExecEq.extraArgs, []string{"-exec=foo.cfg"}) {
+		t.Fatalf("parseRootInvocationDetailed(-exec=foo.cfg) = %+v, err=%v", invExecEq, err)
+	}
+
+	// exitCodeForError edge cases
+	if got := exitCodeForError(context.Background(), nil); got != 0 {
+		t.Errorf("exitCodeForError(nil) = %d, want 0", got)
+	}
+	if got := exitCodeForError(context.Background(), &exitError{code: 7}); got != 7 {
+		t.Errorf("exitCodeForError(exitError{7}) = %d, want 7", got)
+	}
+	canceledCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if got := exitCodeForError(canceledCtx, errors.New("interrupted")); got != 130 {
+		t.Errorf("exitCodeForError(canceledCtx) = %d, want 130", got)
+	}
+	if got := exitCodeForError(context.Background(), errors.New("unknown command \"foo\"")); got != 2 {
+		t.Errorf("exitCodeForError(unknown command) = %d, want 2", got)
 	}
 }

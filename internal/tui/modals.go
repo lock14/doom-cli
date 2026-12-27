@@ -82,7 +82,7 @@ func (m model) buildHelpContent(fromMode int) string {
 	}
 	browserSection := []string{
 		h(browserTitle),
-		row("↑/↓, Ctrl+P/Ctrl+N", "Move selection up or down"),
+		row("↑/↓, Ctrl+P/N/K/J", "Move selection up or down"),
 		row("PgUp/PgDn, Ctrl+U/D", "Page up or down"),
 		row("Home/End", "Move filter text cursor to start or end"),
 		row("Tab, Ctrl+R", "Open README Viewer for selected preset"),
@@ -107,7 +107,7 @@ func (m model) buildHelpContent(fromMode int) string {
 	launchSection := []string{
 		h(launchTitle),
 		row("↑/↓, Tab/Shift+Tab", "Move between active option fields"),
-		row("←/→", "Cycle spin selector values (Engine, Skill, Complevel)"),
+		row("←/→, Space", "Cycle spin selectors (Engine, Skill, Complevel)"),
 		row("Space", "Toggle checkboxes (-pistolstart, -fast, Optional WADs)"),
 		row("Enter", "Ephemeral one-shot launch with current options"),
 		row("Ctrl+S", "Save persistent preset override to catalog.d"),
@@ -123,13 +123,13 @@ func (m model) buildHelpContent(fromMode int) string {
 	cfgSection := []string{
 		h(cfgTitle),
 		row("1/2/3, [/]", "Switch between tabs (1. CLI, 2. Engines, 3. Ports)"),
-		row("↑/↓, Tab/Shift+Tab", "Move between settings fields"),
+		row("↑/↓, Ctrl+K/J, Tab", "Move between settings fields"),
 		row("←/→", "Cycle spin selectors or Port Config action buttons"),
 		row("Space, Enter", "Toggle checkboxes or trigger Port Config action"),
 		row("Ctrl+S", "Save active tab changes or personal port overrides"),
 		row("Ctrl+R", "Reset selected engine or port override (Tab 2 / Tab 3)"),
 		row("g/G, PgUp/PgDn", "Scroll Configuration Diff viewer (Tab 3)"),
-		row("F1, ?", "Open Contextual Help (? on non-text fields and Diff)"),
+		row("F1, Alt+?, ?", "Open Contextual Help (? on non-text fields and Diff)"),
 		row("Esc", "Close Config Manager or Diff and revert unsaved previews"),
 	}
 

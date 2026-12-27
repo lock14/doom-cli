@@ -462,3 +462,35 @@ func TestListCustomThemes(t *testing.T) {
 		t.Fatalf("ListCustomThemes = %+v, want single 'synthwave' theme", got)
 	}
 }
+
+func TestTheme_ValidationAndTraversalSafety(t *testing.T) {
+	t.Parallel()
+	tmpDir := t.TempDir()
+	outside := filepath.Join(tmpDir, "outside.json")
+	if err := os.WriteFile(outside, []byte(`{"name":"outside","description":"escape"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	themesDir := filepath.Join(tmpDir, "themes")
+	if err := os.MkdirAll(themesDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := ResolveTheme("../outside", themesDir); got.Name != ClassicTheme.Name {
+		t.Fatalf("expected path traversal theme to fall back to classic, got %q", got.Name)
+	}
+
+	badColor := filepath.Join(themesDir, "badcolor.json")
+	if err := os.WriteFile(badColor, []byte(`{"name":"bad","brand-bg":"not-a-color"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateThemeFile(badColor); err == nil {
+		t.Fatal("expected ValidateThemeFile to reject invalid color value")
+	}
+
+	tooBig := filepath.Join(themesDir, "huge.json")
+	if err := os.WriteFile(tooBig, make([]byte, maxThemeFileBytes+1), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateThemeFile(tooBig); err == nil {
+		t.Fatal("expected ValidateThemeFile to reject oversized theme file")
+	}
+}

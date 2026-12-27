@@ -317,3 +317,32 @@ func TestConfigManager_CtrlJKAndDiffHelpAndWidth90Footer(t *testing.T) {
 			m.viewingHelp, m.helpMode)
 	}
 }
+
+func TestConfigManager_BracketsInTextInputAndAsyncDisplay(t *testing.T) {
+	t.Parallel()
+	cat, err := catalog.LoadCurated()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := initialModel(cat, nil, ClassicTheme, false)
+	m.openConfigManager()
+	m.cfgMgr.activeTab = configTabCLI
+	m.cfgMgr.focusIdx = cliFieldWadsDir
+	m.cfgMgr.syncFocus()
+
+	for _, r := range []rune{'[', ']'} {
+		newM, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = newM.(model)
+		if m.cfgMgr.activeTab != configTabCLI {
+			t.Fatalf("typing %q in text field switched tab to %d", string(r), m.cfgMgr.activeTab)
+		}
+	}
+
+	newM, _ := m.Update(displayDetectedMsg{res: "3440x1440", rate: 165})
+	m = newM.(model)
+	if m.detectedRes != "3440x1440" || m.detectedRate != 165 ||
+		m.cfgMgr.detectedRes != "3440x1440" || m.cfgMgr.detectedRate != 165 {
+		t.Fatalf("displayDetectedMsg did not update cached/cfgMgr display: %s@%d",
+			m.cfgMgr.detectedRes, m.cfgMgr.detectedRate)
+	}
+}

@@ -86,7 +86,7 @@ func LintCatalog(rootDir, userDir string) ([]catalog.Diagnostic, error) {
 			uEnts, uDiags, _ := catalog.ScanFS(os.DirFS(userDir), catalog.ScanOptions{
 				DisplayPrefix:      filepath.ToSlash(userDir),
 				Strict:             false,
-				CheckPersonalPaths: true,
+				CheckPersonalPaths: false,
 				Severity:           "error",
 			})
 			userEnts = uEnts
@@ -235,6 +235,9 @@ func LintCatalog(rootDir, userDir string) ([]catalog.Diagnostic, error) {
 					}
 					if err := catalog.ValidateSHA256(pr.Pinned.SHA256); err != nil {
 						addErr(where, "pinned sha256 for %s: %v", plat, err)
+					} else if te.curated && strings.TrimSpace(pr.Pinned.SHA256) == "" {
+						addErr(where, "curated engine %s platform %s pinned release requires a non-empty sha256",
+							eng.ID, plat)
 					}
 				}
 			}
@@ -247,7 +250,7 @@ func LintCatalog(rootDir, userDir string) ([]catalog.Diagnostic, error) {
 		}
 		p := te.ent.Preset
 		where := te.ent.Path
-		if prev, exists := presetIDs[p.ID]; exists && te.curated {
+		if prev, exists := presetIDs[p.ID]; exists {
 			addErr(where, "duplicate preset id %q (already in %s)", p.ID, prev)
 		}
 		presetIDs[p.ID] = where
@@ -418,7 +421,7 @@ func LintCatalog(rootDir, userDir string) ([]catalog.Diagnostic, error) {
 			} else if strings.TrimSpace(matches[2]) != strings.TrimSpace(wantTable) {
 				addErr(
 					filepath.ToSlash(refPath),
-					"docs/reference.md preset table is out of sync with catalog/; run 'doom wads build'",
+					"docs/reference.md preset table is out of sync with catalog/; run 'go run ./cmd/doom-dev build .'",
 				)
 			}
 		}

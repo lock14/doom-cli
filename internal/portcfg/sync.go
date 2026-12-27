@@ -14,26 +14,31 @@ import (
 	"github.com/lock14/doom-cli/internal/fsutil"
 )
 
-var (
-	reFluidPatchset = regexp.MustCompile(`(?m)^(\s*fluid_patchset\s+)"[^"\r\n]*"`)
-	reVidMaxFPS     = regexp.MustCompile(`(?m)^(\s*vid_maxfps\s+)\d+`)
-	reScreenRes     = regexp.MustCompile(`(?m)^(\s*screen_resolution\s+)"[0-9]+x[0-9]+"`)
-	reSndSoundfont  = regexp.MustCompile(`(?m)^(\s*snd_soundfont\s+)"[^"\r\n]*"`)
+const (
+	maxDiffFileBytes = 4 << 20
+	maxLCSLines      = 4000
 )
 
-// DiffConfigs compares installed system configs against rendered templates and
-// prints differences.
-func DiffConfigs(paths *config.Paths, out io.Writer) error {
+var (
+	reFluidPatchset = regexp.MustCompile(`(?mi)^(\s*fluid_patchset\s+)"[^"\r\n]*"`)
+	reVidMaxFPS     = regexp.MustCompile(`(?mi)^(\s*vid_maxfps\s+)\d+`)
+	reScreenRes     = regexp.MustCompile(`(?mi)^(\s*screen_resolution\s+)"[0-9]+x[0-9]+"`)
+	reSndSoundfont  = regexp.MustCompile(`(?mi)^(\s*snd_soundfont\s+)"[^"\r\n]*"`)
+)
+
+// DiffConfigs compares installed system configs against rendered templates,
+// prints differences, and reports whether any drift or missing file was found.
+func DiffConfigs(paths *config.Paths, out io.Writer) (bool, error) {
 	res, rate := display.DetectDisplay()
 	return DiffConfigsWithDisplay(paths, res, rate, out)
 }
 
 // DiffConfigsWithDisplay compares installed system configs against rendered
 // templates using pre-detected display parameters to avoid redundant display
-// probes.
-func DiffConfigsWithDisplay(paths *config.Paths, res string, rate int, out io.Writer) error {
+// probes. It returns hasDiff == true when either file is missing or differs.
+func DiffConfigsWithDisplay(paths *config.Paths, res string, rate int, out io.Writer) (bool, error) {
 	if paths == nil {
-		return errors.New("nil configuration paths")
+		return false, errors.New("nil configuration paths")
 	}
 	if out == nil {
 		out = os.Stdout
@@ -45,15 +50,24 @@ func DiffConfigsWithDisplay(paths *config.Paths, res string, rate int, out io.Wr
 		rate = 60
 	}
 
+	autoExpected, err := RenderAutoexecWithRateE(paths, rate)
+	if err != nil {
+		return false, err
+	}
+	dsdaExpected, err := RenderDSDADoomWithResE(paths, res)
+	if err != nil {
+		return false, err
+	}
+
 	fmt.Fprintln(out, "=== UZDoom Diff ===")
 	autoDest := filepath.Join(paths.UZDoomDir, "autoexec.cfg")
-	printDiff("autoexec.cfg", RenderAutoexecWithRate(paths, rate), autoDest, out)
+	autoDiff := printDiff("autoexec.cfg", autoExpected, autoDest, out)
 
 	fmt.Fprintln(out, "\n=== DSDA-Doom Diff ===")
 	dsdaDest := filepath.Join(paths.DSDADir, "dsda-doom.cfg")
-	printDiff("dsda-doom.cfg", RenderDSDADoomWithRes(paths, res), dsdaDest, out)
+	dsdaDiff := printDiff("dsda-doom.cfg", dsdaExpected, dsdaDest, out)
 
-	return nil
+	return autoDiff || dsdaDiff, nil
 }
 
 type diffEdit struct {
@@ -64,6 +78,24 @@ type diffEdit struct {
 func computeLineDiff(expLines, actLines []string) []diffEdit {
 	n := len(expLines)
 	m := len(actLines)
+	if n > maxLCSLines || m > maxLCSLines {
+		var edits []diffEdit
+		limit := n
+		if m > limit {
+			limit = m
+		}
+		for i := 0; i < limit; i++ {
+			switch {
+			case i >= n:
+				edits = append(edits, diffEdit{op: '+', line: actLines[i]})
+			case i >= m:
+				edits = append(edits, diffEdit{op: '-', line: expLines[i]})
+			case expLines[i] != actLines[i]:
+				edits = append(edits, diffEdit{op: '-', line: expLines[i]}, diffEdit{op: '+', line: actLines[i]})
+			}
+		}
+		return edits
+	}
 	cols := m + 1
 	dp := make([]int, (n+1)*cols)
 	for i := n - 1; i >= 0; i-- {
@@ -101,18 +133,33 @@ func computeLineDiff(expLines, actLines []string) []diffEdit {
 	return edits
 }
 
-func printDiff(title, expected, diskPath string, out io.Writer) {
-	diskData, err := os.ReadFile(diskPath)
+func printDiff(title, expected, diskPath string, out io.Writer) bool {
+	f, err := os.Open(diskPath)
 	if err != nil {
-		fmt.Fprintf(out, "File not installed on disk: %s\n", diskPath)
-		return
+		if os.IsNotExist(err) {
+			fmt.Fprintf(out, "File not installed on disk: %s\n", diskPath)
+		} else {
+			fmt.Fprintf(out, "Error reading %s: %v\n", diskPath, err)
+		}
+		return true
+	}
+	defer f.Close()
+
+	diskData, err := io.ReadAll(io.LimitReader(f, maxDiffFileBytes+1))
+	if err != nil {
+		fmt.Fprintf(out, "Error reading %s: %v\n", diskPath, err)
+		return true
+	}
+	if len(diskData) > maxDiffFileBytes {
+		fmt.Fprintf(out, "File exceeds diff size limit (%d bytes): %s\n", maxDiffFileBytes, diskPath)
+		return true
 	}
 
 	normExp := strings.TrimSpace(normalizeLineEndings(expected))
 	normAct := strings.TrimSpace(normalizeLineEndings(string(diskData)))
 	if normExp == normAct {
 		fmt.Fprintf(out, "✓ %s is in sync with system (%s)\n", title, diskPath)
-		return
+		return false
 	}
 
 	edits := computeLineDiff(strings.Split(normExp, "\n"), strings.Split(normAct, "\n"))
@@ -129,11 +176,12 @@ func printDiff(title, expected, diskPath string, out io.Writer) {
 	}
 	if shown == 0 {
 		fmt.Fprintf(out, "✓ %s is in sync with system (%s)\n", title, diskPath)
-		return
+		return false
 	}
 	if shown > maxShown {
 		fmt.Fprintf(out, "... and %d more line differences\n", shown-maxShown)
 	}
+	return true
 }
 
 func stripAutoexecOverlayForSync(text string, paths *config.Paths) string {
@@ -148,12 +196,28 @@ func stripAutoexecOverlayForSync(text string, paths *config.Paths) string {
 	if len(kept) == 0 {
 		return text
 	}
-	suffix := "\n\n" + strings.Join(kept, "\n")
-	trimmed := strings.TrimRight(text, "\n")
-	if strings.HasSuffix(trimmed, suffix) {
-		return strings.TrimSuffix(trimmed, suffix) + "\n"
+	ovSet := make(map[string]bool, len(kept))
+	for _, k := range kept {
+		if trimmed := strings.TrimSpace(k); trimmed != "" {
+			ovSet[trimmed] = true
+		}
 	}
-	return text
+	lines := strings.Split(normalizeLineEndings(text), "\n")
+	var outLines []string
+	for _, raw := range lines {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed != "" && ovSet[trimmed] {
+			continue
+		}
+		outLines = append(outLines, strings.TrimRight(raw, " \t"))
+	}
+	for len(outLines) > 0 && strings.TrimSpace(outLines[len(outLines)-1]) == "" {
+		outLines = outLines[:len(outLines)-1]
+	}
+	if len(outLines) == 0 {
+		return ""
+	}
+	return strings.Join(outLines, "\n") + "\n"
 }
 
 func stripDSDAOverlayForSync(text string, paths *config.Paths) string {

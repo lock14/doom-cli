@@ -15,8 +15,13 @@ import (
 
 // newSetupCmd creates the turnkey automated setup command.
 func newSetupCmd() *cobra.Command {
+	return newSetupCmdWithDeps(defaultCLIDeps())
+}
+
+func newSetupCmdWithDeps(deps cliDeps) *cobra.Command {
 	var (
 		force     bool
+		latest    bool
 		fromFlag  []string
 		gamesFlag []string
 		wadsFlag  []string
@@ -43,7 +48,7 @@ func newSetupCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			scanRoots, err := resolveScanRoots(fromFlag, cmd.Flags().Changed("from"))
+			scanRoots, err := resolveScanRoots(deps, fromFlag, cmd.Flags().Changed("from"))
 			if err != nil {
 				return err
 			}
@@ -77,6 +82,7 @@ func newSetupCmd() *cobra.Command {
 			installer := engine.NewInstaller(paths.BinDir, out)
 			installer.Ctx = ctx
 			installer.Force = force
+			installer.Latest = latest
 			if err := installer.InstallCatalog(cat); err != nil {
 				if ctx.Err() != nil {
 					return ctx.Err()
@@ -152,9 +158,9 @@ func newSetupCmd() *cobra.Command {
 
 			if len(failedSteps) > 0 {
 				summary := strings.Join(failedSteps, ", ")
-				fmt.Fprintln(out, "============================================================")
-				fmt.Fprintf(out, "  ! Doom setup finished with errors in: %s\n", summary)
-				fmt.Fprintln(out, "============================================================")
+				fmt.Fprintln(errOut, "============================================================")
+				fmt.Fprintf(errOut, "  ! Doom setup finished with errors in: %s\n", summary)
+				fmt.Fprintln(errOut, "============================================================")
 				return fmt.Errorf("setup completed with errors in: %s", summary)
 			}
 
@@ -183,6 +189,12 @@ func newSetupCmd() *cobra.Command {
 		},
 	}
 	setupCmd.Flags().BoolVar(&force, "force", false, "Force re-download and overwrite existing files")
+	setupCmd.Flags().BoolVar(
+		&latest,
+		"latest",
+		false,
+		"Download latest GitHub Release instead of pinned release (fails closed if digest missing)",
+	)
 	setupCmd.Flags().StringSliceVar(
 		&fromFlag,
 		"from",

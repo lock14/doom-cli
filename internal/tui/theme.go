@@ -9,10 +9,18 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/lock14/doom-cli/internal/fsutil"
 )
+
+const maxThemeFileBytes = 256 << 10
+
+var reHexColor = regexp.MustCompile(`^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$`)
 
 // Theme defines the semantic color palette for the launcher TUI.
 type Theme struct {
@@ -142,12 +150,35 @@ func CompileStyles(t Theme) ThemeStyles {
 	}
 }
 
+// ValidateThemeFile verifies that path points to a readable, valid JSON
+// custom theme file within the size limit.
+func ValidateThemeFile(path string) error {
+	_, err := LoadThemeFile(path)
+	return err
+}
+
 // LoadThemeFile parses a JSON custom theme file, falling back to ClassicTheme
 // for missing properties.
 func LoadThemeFile(path string) (Theme, error) {
-	data, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if err != nil {
 		return Theme{}, fmt.Errorf("reading theme file: %w", err)
+	}
+	defer f.Close()
+
+	fi, err := f.Stat()
+	if err != nil {
+		return Theme{}, fmt.Errorf("reading theme file: %w", err)
+	}
+	if !fi.Mode().IsRegular() {
+		return Theme{}, fmt.Errorf("theme path %q is not a regular file", path)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxThemeFileBytes+1))
+	if err != nil {
+		return Theme{}, fmt.Errorf("reading theme file: %w", err)
+	}
+	if len(data) > maxThemeFileBytes {
+		return Theme{}, fmt.Errorf("theme file %q exceeds maximum size (%d bytes)", path, maxThemeFileBytes)
 	}
 
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
@@ -175,35 +206,59 @@ func LoadThemeFile(path string) (Theme, error) {
 	}
 	theme.Type = "Custom"
 
-	assignColor(&theme.BrandCap, c.BrandCap)
-	assignColor(&theme.BrandText, c.BrandText)
-	assignColor(&theme.BrandBg, c.BrandBg)
-	assignColor(&theme.StatsCap, c.StatsCap)
-	assignColor(&theme.StatsText, c.StatsText)
-	assignColor(&theme.StatsBg, c.StatsBg)
-	assignColor(&theme.Prompt, c.Prompt)
-	assignColor(&theme.CursorBar, c.CursorBar)
-	assignColor(&theme.CursorText, c.CursorText)
-	assignColor(&theme.BorderActive, c.BorderActive)
-	assignColor(&theme.BorderInactive, c.BorderInactive)
-	assignColor(&theme.TitleActive, c.TitleActive)
-	assignColor(&theme.TitleInactive, c.TitleInactive)
-	assignColor(&theme.Label, c.Label)
-	assignColor(&theme.Keycap, c.Keycap)
-	assignColor(&theme.KeyDesc, c.KeyDesc)
-	assignColor(&theme.TagDSDA, c.TagDSDA)
-	assignColor(&theme.TagUZDoom, c.TagUZDoom)
-	assignColor(&theme.StatusReady, c.StatusReady)
-	assignColor(&theme.StatusMissing, c.StatusMissing)
-	assignColor(&theme.Muted, c.Muted)
+	colorFields := []struct {
+		target *lipgloss.TerminalColor
+		name   string
+		val    string
+	}{
+		{&theme.BrandCap, "brand-cap", c.BrandCap},
+		{&theme.BrandText, "brand-text", c.BrandText},
+		{&theme.BrandBg, "brand-bg", c.BrandBg},
+		{&theme.StatsCap, "stats-cap", c.StatsCap},
+		{&theme.StatsText, "stats-text", c.StatsText},
+		{&theme.StatsBg, "stats-bg", c.StatsBg},
+		{&theme.Prompt, "prompt", c.Prompt},
+		{&theme.CursorBar, "cursor-bar", c.CursorBar},
+		{&theme.CursorText, "cursor-text", c.CursorText},
+		{&theme.BorderActive, "border-active", c.BorderActive},
+		{&theme.BorderInactive, "border-inactive", c.BorderInactive},
+		{&theme.TitleActive, "title-active", c.TitleActive},
+		{&theme.TitleInactive, "title-inactive", c.TitleInactive},
+		{&theme.Label, "label", c.Label},
+		{&theme.Keycap, "keycap", c.Keycap},
+		{&theme.KeyDesc, "key-desc", c.KeyDesc},
+		{&theme.TagDSDA, "tag-dsda", c.TagDSDA},
+		{&theme.TagUZDoom, "tag-uzdoom", c.TagUZDoom},
+		{&theme.StatusReady, "status-ready", c.StatusReady},
+		{&theme.StatusMissing, "status-missing", c.StatusMissing},
+		{&theme.Muted, "muted", c.Muted},
+	}
+	for _, cf := range colorFields {
+		if err := assignColor(cf.target, cf.val); err != nil {
+			return Theme{}, fmt.Errorf("parsing theme JSON: field %q: %w", cf.name, err)
+		}
+	}
 
 	return theme, nil
 }
 
-func assignColor(target *lipgloss.TerminalColor, val string) {
-	if val != "" {
-		*target = lipgloss.Color(val)
+func isValidColorValue(val string) bool {
+	if reHexColor.MatchString(val) {
+		return true
 	}
+	n, err := strconv.Atoi(val)
+	return err == nil && n >= 0 && n <= 255
+}
+
+func assignColor(target *lipgloss.TerminalColor, val string) error {
+	if val == "" {
+		return nil
+	}
+	if !isValidColorValue(val) {
+		return fmt.Errorf("invalid color %q (expected #RGB, #RRGGBB, or ANSI 0..255)", val)
+	}
+	*target = lipgloss.Color(val)
+	return nil
 }
 
 // ResolveTheme resolves a Theme from configTheme across built-in themes and
@@ -225,9 +280,10 @@ func ResolveTheme(configTheme, themesDir string) Theme {
 	}
 
 	if themesDir != "" {
-		themePath := filepath.Join(themesDir, candidate+".json")
-		if t, err := LoadThemeFile(themePath); err == nil {
-			return t
+		if themePath, joinErr := fsutil.SafeJoin(themesDir, candidate+".json"); joinErr == nil {
+			if t, err := LoadThemeFile(themePath); err == nil {
+				return t
+			}
 		}
 	}
 

@@ -149,4 +149,26 @@ func TestResolveFor_DOOMConfigDirAndIgnoredEnvVars(t *testing.T) {
 	if p.SoundFontsDir == "/ignored/env/sf" {
 		t.Errorf("expected DOOM_SF_DIR to be ignored, got SoundFontsDir=%q", p.SoundFontsDir)
 	}
+
+	// Nil receiver setters do not panic.
+	var nilPaths *Paths
+	nilPaths.SetConfigDir("/x")
+	nilPaths.SetBinDir("/x")
+	nilPaths.SetBinDirForOS("windows", "/x")
+	nilPaths.SetSoundFontsDir("/x")
+}
+
+func TestResolveFor_IgnoresRelativeXDGAndTrimsConfigDir(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", "relative/config")
+	t.Setenv("XDG_DATA_HOME", "relative/data")
+	custom := filepath.Join(t.TempDir(), "trimmed-cfg")
+	t.Setenv("DOOM_CONFIG_DIR", "  "+custom+"  ")
+
+	p := ResolveFor("linux")
+	if p.ConfigDir != custom {
+		t.Errorf("expected trimmed ConfigDir=%q, got %q", custom, p.ConfigDir)
+	}
+	if !filepath.IsAbs(p.UZDoomDir) || !filepath.IsAbs(p.WadsDir) {
+		t.Errorf("expected relative XDG vars to be ignored, got UZDoomDir=%q WadsDir=%q", p.UZDoomDir, p.WadsDir)
+	}
 }

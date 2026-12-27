@@ -16,13 +16,13 @@ func (c *Catalog) FindEngine(key string) (EngineConfig, bool) {
 	}
 	if c != nil && len(c.Engines) > 0 {
 		if eng, ok := findEngineInMap(c.Engines, clean); ok {
-			return eng, true
+			return cloneEngineConfig(eng), true
 		}
 	}
 	_, curated, err := loadEmbeddedCurated()
 	if err == nil && curated != nil && curated != c {
 		if eng, ok := findEngineInMap(curated.Engines, clean); ok {
-			return eng, true
+			return cloneEngineConfig(eng), true
 		}
 	}
 	return EngineConfig{}, false
@@ -36,21 +36,35 @@ func findEngineInMap(engines map[string]EngineConfig, clean string) (EngineConfi
 	for k := range engines {
 		keys = append(keys, k)
 	}
-	sort.Strings(keys)
+	sort.SliceStable(keys, func(i, j int) bool {
+		li, lj := engines[keys[i]].Layer, engines[keys[j]].Layer
+		if li != lj {
+			return li < lj
+		}
+		return keys[i] < keys[j]
+	})
 
 	slug := Slug(clean)
+	// Pass 1: exact ID and alias matches (curated preferred over user).
 	for _, k := range keys {
 		eng := engines[k]
 		if strings.EqualFold(k, clean) ||
 			strings.EqualFold(eng.ID, clean) ||
-			strings.EqualFold(eng.DisplayName, clean) ||
-			(slug != "" && (strings.EqualFold(eng.ID, slug) || strings.EqualFold(Slug(eng.DisplayName), slug))) {
+			(slug != "" && strings.EqualFold(eng.ID, slug)) {
 			return eng, true
 		}
 		for _, alias := range eng.Aliases {
 			if strings.EqualFold(alias, clean) || (slug != "" && strings.EqualFold(Slug(alias), slug)) {
 				return eng, true
 			}
+		}
+	}
+	// Pass 2: DisplayName matches (curated preferred over user).
+	for _, k := range keys {
+		eng := engines[k]
+		if strings.EqualFold(eng.DisplayName, clean) ||
+			(slug != "" && strings.EqualFold(Slug(eng.DisplayName), slug)) {
+			return eng, true
 		}
 	}
 	return EngineConfig{}, false
@@ -455,10 +469,10 @@ func (c *Catalog) Find(target string) *Preset {
 // safe for mutating commands.
 func (c *Catalog) FindExact(target string) (*Preset, error) {
 	if c == nil {
-		return nil, fmt.Errorf("preset %q not found", target)
+		return nil, fmt.Errorf("%w: %q", ErrPresetNotFound, target)
 	}
 	if strings.TrimSpace(target) == "" {
-		return nil, fmt.Errorf("empty preset name")
+		return nil, fmt.Errorf("%w: empty preset name", ErrPresetNotFound)
 	}
 	matches := c.findMatches(target, false)
 	if len(matches) == 1 {
@@ -469,7 +483,7 @@ func (c *Catalog) FindExact(target string) (*Preset, error) {
 		for i, idx := range matches {
 			ids[i] = c.Presets[idx].ID
 		}
-		return nil, fmt.Errorf("preset name %q is ambiguous; specify id (%s)", target, strings.Join(ids, ", "))
+		return nil, fmt.Errorf("%w: %q; specify id (%s)", ErrAmbiguousPreset, target, strings.Join(ids, ", "))
 	}
-	return nil, fmt.Errorf("preset %q not found", target)
+	return nil, fmt.Errorf("%w: %q", ErrPresetNotFound, target)
 }

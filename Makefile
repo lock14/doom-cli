@@ -6,7 +6,7 @@ COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo "none")
 DATE ?= $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
 LDFLAGS ?= -s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.date=$(DATE)
 
-.PHONY: all build install test bench check lint docs-lint format tidy clean help format-check tidy-check
+.PHONY: all build build-docs install test bench check lint docs-lint format tidy clean help format-check tidy-check
 
 all: build
 
@@ -17,7 +17,8 @@ help:
 	@echo "  make test         - Run full Go test suite with -race and -shuffle=on"
 	@echo "  make bench        - Run performance benchmarks with allocation tracking"
 	@echo "  make lint         - Run go vet and revive static analysis"
-	@echo "  make docs-lint    - Run doom wads lint and optional tw-lint docs verification"
+	@echo "  make docs-lint    - Run doom-dev lint and optional tw-lint docs verification"
+	@echo "  make build-docs   - Regenerate docs/reference.md preset table from catalog/*.json"
 	@echo "  make format       - Run gofmt -s to format all Go source files"
 	@echo "  make format-check - Verify Go source files are formatted cleanly"
 	@echo "  make tidy         - Verify module checksums and download dependencies"
@@ -59,7 +60,7 @@ lint:
 
 docs-lint:
 	@echo "Running catalog and documentation lint..."
-	@go run ./cmd/doom wads lint
+	@go run ./cmd/doom-dev lint .
 	@if command -v $(TW_LINT) >/dev/null 2>&1; then \
 		echo "Running tw-lint..."; \
 		$(TW_LINT) docs .; \
@@ -67,19 +68,19 @@ docs-lint:
 		echo "Skipping tw-lint (not found on PATH; set TW_LINT=/path/to/tw-lint to enable)"; \
 	fi
 
+build-docs:
+	@echo "Synchronizing docs/reference.md preset table..."
+	@go run ./cmd/doom-dev build .
+
 test:
 	go test -v -race -shuffle=on ./...
 
 bench:
 	go test -run='^$$' -bench=. -benchmem ./...
 
-check: format-check tidy-check lint test
+check: format-check tidy-check lint docs-lint test
 	@echo "Auditing path invariants..."
 	@! grep -rE '/home/[a-zA-Z0-9_-]+' internal/ catalog/ configs/ cmd/ skills/
-	@if command -v $(TW_LINT) >/dev/null 2>&1; then \
-		echo "Running tw-lint..."; \
-		$(TW_LINT) docs .; \
-	fi
 	@echo "✓ All checks, linters, and tests passed!"
 
 format-check:

@@ -10,23 +10,20 @@ import (
 	"github.com/lock14/doom-cli/internal/steam"
 )
 
-func isolateMockSearchRoots(t *testing.T, tempDir string) {
-	t.Helper()
-	prev := defaultSearchRoots
-	defaultSearchRoots = func() []string {
-		return steam.ExpandSearchRoots([]string{
-			filepath.Join(tempDir, "GOG Games"),
-			filepath.Join(tempDir, "Saved Games", "Nightdive Studios", "DOOM"),
-		})
+func mockCLIDeps(tempDir string) cliDeps {
+	return cliDeps{
+		searchRoots: func() []string {
+			return steam.ExpandSearchRoots([]string{
+				filepath.Join(tempDir, "GOG Games"),
+				filepath.Join(tempDir, "Saved Games", "Nightdive Studios", "DOOM"),
+			})
+		},
 	}
-	t.Cleanup(func() {
-		defaultSearchRoots = prev
-	})
 }
 
 func TestSetupCommandPartialFailure(t *testing.T) {
 	tempDir := t.TempDir()
-	isolateMockSearchRoots(t, tempDir)
+	deps := mockCLIDeps(tempDir)
 	t.Setenv("HOME", tempDir)
 	t.Setenv("USERPROFILE", tempDir)
 	t.Setenv("XDG_CONFIG_HOME", tempDir)
@@ -62,7 +59,10 @@ func TestSetupCommandPartialFailure(t *testing.T) {
 	}
 
 	var outBuf, errBuf bytes.Buffer
-	setupCmd := newSetupCmd()
+	setupCmd := newSetupCmdWithDeps(deps)
+	if setupCmd.Flags().Lookup("latest") == nil {
+		t.Fatal("expected setup command to expose --latest flag")
+	}
 	setupCmd.SetOut(&outBuf)
 	setupCmd.SetErr(&errBuf)
 	err := setupCmd.Execute()
@@ -75,14 +75,14 @@ func TestSetupCommandPartialFailure(t *testing.T) {
 	if !strings.Contains(errBuf.String(), "Warning: soundfont installer encountered:") {
 		t.Errorf("expected stderr to contain soundfont warning, got:\n%s", errBuf.String())
 	}
-	if !strings.Contains(outBuf.String(), "! Doom setup finished with errors in: soundfont") {
-		t.Errorf("expected stdout to contain partial failure summary, got:\n%s", outBuf.String())
+	if !strings.Contains(errBuf.String(), "! Doom setup finished with errors in: soundfont") {
+		t.Errorf("expected stderr to contain partial failure summary, got:\n%s", errBuf.String())
 	}
 }
 
 func TestSetupCommand_CoreStepsGamesAndWadsSelection(t *testing.T) {
 	tempDir := t.TempDir()
-	isolateMockSearchRoots(t, tempDir)
+	deps := mockCLIDeps(tempDir)
 	t.Setenv("HOME", tempDir)
 	t.Setenv("USERPROFILE", tempDir)
 	t.Setenv("XDG_CONFIG_HOME", tempDir)
@@ -146,7 +146,7 @@ func TestSetupCommand_CoreStepsGamesAndWadsSelection(t *testing.T) {
 		{"--from", filepath.Join(tempDir, "missing-scan-dir")},
 		{"--from", notADir},
 	} {
-		cmd := newSetupCmd()
+		cmd := newSetupCmdWithDeps(deps)
 		cmd.SetOut(&bytes.Buffer{})
 		cmd.SetErr(&bytes.Buffer{})
 		cmd.SetArgs(badArgs)
@@ -164,7 +164,7 @@ func TestSetupCommand_CoreStepsGamesAndWadsSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	var fromOut, fromErr bytes.Buffer
-	fromSetup := newSetupCmd()
+	fromSetup := newSetupCmdWithDeps(deps)
 	fromSetup.SetOut(&fromOut)
 	fromSetup.SetErr(&fromErr)
 	fromSetup.SetArgs([]string{"--from", customFromDir})
@@ -180,7 +180,7 @@ func TestSetupCommand_CoreStepsGamesAndWadsSelection(t *testing.T) {
 
 	// 2. Default setup runs 4 core steps (Doom-only, --wads none)
 	var outBuf, errBuf bytes.Buffer
-	setupCmd := newSetupCmd()
+	setupCmd := newSetupCmdWithDeps(deps)
 	setupCmd.SetOut(&outBuf)
 	setupCmd.SetErr(&errBuf)
 	if err := setupCmd.Execute(); err != nil {
@@ -202,7 +202,7 @@ func TestSetupCommand_CoreStepsGamesAndWadsSelection(t *testing.T) {
 	// 3. --games heretic extracts HERETIC.WAD while skipping HEXEN.WAD and
 	// STRIFE1.WAD
 	outBuf.Reset()
-	setupCmd = newSetupCmd()
+	setupCmd = newSetupCmdWithDeps(deps)
 	setupCmd.SetOut(&outBuf)
 	setupCmd.SetErr(&errBuf)
 	setupCmd.SetArgs([]string{"--games", "heretic"})
@@ -219,7 +219,7 @@ func TestSetupCommand_CoreStepsGamesAndWadsSelection(t *testing.T) {
 	// 4. --games all extracts remaining optional IWADs, and --wads doom-ii
 	// expands to 5 steps
 	outBuf.Reset()
-	setupCmd = newSetupCmd()
+	setupCmd = newSetupCmdWithDeps(deps)
 	setupCmd.SetOut(&outBuf)
 	setupCmd.SetErr(&errBuf)
 	setupCmd.SetArgs([]string{"--games", "all", "--wads", "doom-ii"})

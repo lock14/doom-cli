@@ -11,6 +11,7 @@ import (
 
 	"github.com/lock14/doom-cli/internal/catalog"
 	"github.com/lock14/doom-cli/internal/config"
+	"github.com/lock14/doom-cli/internal/engine"
 	"github.com/lock14/doom-cli/internal/portcfg"
 )
 
@@ -68,7 +69,10 @@ func (m *model) activatePortConfigAction() {
 	switch s.focusIdx {
 	case portFieldViewDiff:
 		var buf bytes.Buffer
-		_ = portcfg.DiffConfigsWithDisplay(m.paths, s.detectedRes, s.detectedRate, &buf)
+		if _, err := portcfg.DiffConfigsWithDisplay(m.paths, s.detectedRes, s.detectedRate, &buf); err != nil {
+			s.statusMsg = fmt.Sprintf("✗ Diff failed: %v", err)
+			return
+		}
 		_, vpWidth, vpHeight := calculateReadmeDimensions(m.width, m.height)
 		s.diffViewport = viewport.New(vpWidth, vpHeight)
 		s.diffViewport.SetContent(buf.String())
@@ -141,18 +145,27 @@ func (m *model) saveActiveConfigTab() tea.Cmd {
 
 	switch s.activeTab {
 	case configTabCLI:
+		stagedCfg := *m.appConfig
+		stagedPaths := *m.paths
+		newThemeSrc := s.themeSource
+		newNerdSrc := s.nerdFontsSource
+		newWadsSrc := s.wadsDirSource
+		newExtraSrc := s.extraDirsSource
+		newBinSrc := s.binDirSource
+		newSFSrc := s.sfDirSource
+
 		themeChanged := !strings.EqualFold(m.theme.Name, s.initialThemeName)
-		if themeChanged || s.themeSource == "config" {
-			m.appConfig.Theme = m.theme.Name
-			if themeChanged && s.themeSource == "default" {
-				s.themeSource = "config"
+		if themeChanged || newThemeSrc == "config" {
+			stagedCfg.Theme = m.theme.Name
+			if themeChanged && newThemeSrc == "default" {
+				newThemeSrc = "config"
 			}
 		}
 		nerdChanged := m.nerdFonts != s.initialNerdFonts
-		if nerdChanged || s.nerdFontsSource == "config" {
-			m.appConfig.SetNerdFonts(m.nerdFonts)
-			if nerdChanged && s.nerdFontsSource == "default" {
-				s.nerdFontsSource = "config"
+		if nerdChanged || newNerdSrc == "config" {
+			stagedCfg.SetNerdFonts(m.nerdFonts)
+			if nerdChanged && newNerdSrc == "default" {
+				newNerdSrc = "config"
 			}
 		}
 
@@ -163,68 +176,77 @@ func (m *model) saveActiveConfigTab() tea.Cmd {
 		sfVal := strings.TrimSpace(s.sfDirInput.Value())
 
 		if wadsVal != strings.TrimSpace(s.initialWadsDir) {
-			m.appConfig.WadsDir = wadsVal
+			stagedCfg.WadsDir = wadsVal
 			if wadsVal != "" {
-				m.paths.WadsDir = wadsVal
-				if s.wadsDirSource == "default" {
-					s.wadsDirSource = "config"
+				stagedPaths.WadsDir = wadsVal
+				if newWadsSrc == "default" {
+					newWadsSrc = "config"
 				}
 			} else {
-				m.paths.WadsDir = defPaths.WadsDir
-				s.wadsDirInput.SetValue(defPaths.WadsDir)
+				stagedPaths.WadsDir = defPaths.WadsDir
 				wadsVal = defPaths.WadsDir
-				if s.wadsDirSource == "config" {
-					s.wadsDirSource = "default"
+				if newWadsSrc == "config" {
+					newWadsSrc = "default"
 				}
 			}
 		}
 		if extraVal != strings.TrimSpace(s.initialExtraDirs) {
 			parsed := config.ParsePathList(extraVal)
-			m.appConfig.WadsDirs = parsed
-			m.paths.WadsDirs = parsed
-			if len(parsed) > 0 && s.extraDirsSource == "default" {
-				s.extraDirsSource = "config"
-			} else if len(parsed) == 0 && s.extraDirsSource == "config" {
-				s.extraDirsSource = "default"
+			stagedCfg.WadsDirs = parsed
+			stagedPaths.WadsDirs = parsed
+			if len(parsed) > 0 && newExtraSrc == "default" {
+				newExtraSrc = "config"
+			} else if len(parsed) == 0 && newExtraSrc == "config" {
+				newExtraSrc = "default"
 			}
 		}
 		if binVal != strings.TrimSpace(s.initialBinDir) {
-			m.appConfig.BinDir = binVal
+			stagedCfg.BinDir = binVal
 			if binVal != "" {
-				m.paths.SetBinDir(binVal)
-				if s.binDirSource == "default" {
-					s.binDirSource = "config"
+				stagedPaths.SetBinDir(binVal)
+				if newBinSrc == "default" {
+					newBinSrc = "config"
 				}
 			} else {
-				m.paths.SetBinDir(defPaths.BinDir)
-				s.binDirInput.SetValue(defPaths.BinDir)
+				stagedPaths.SetBinDir(defPaths.BinDir)
 				binVal = defPaths.BinDir
-				if s.binDirSource == "config" {
-					s.binDirSource = "default"
+				if newBinSrc == "config" {
+					newBinSrc = "default"
 				}
 			}
 		}
 		if sfVal != strings.TrimSpace(s.initialSFDir) {
-			m.appConfig.SoundFontsDir = sfVal
+			stagedCfg.SoundFontsDir = sfVal
 			if sfVal != "" {
-				m.paths.SetSoundFontsDir(sfVal)
-				if s.sfDirSource == "default" {
-					s.sfDirSource = "config"
+				stagedPaths.SetSoundFontsDir(sfVal)
+				if newSFSrc == "default" {
+					newSFSrc = "config"
 				}
 			} else {
-				m.paths.SetSoundFontsDir(defPaths.SoundFontsDir)
-				s.sfDirInput.SetValue(defPaths.SoundFontsDir)
+				stagedPaths.SetSoundFontsDir(defPaths.SoundFontsDir)
 				sfVal = defPaths.SoundFontsDir
-				if s.sfDirSource == "config" {
-					s.sfDirSource = "default"
+				if newSFSrc == "config" {
+					newSFSrc = "default"
 				}
 			}
 		}
 
-		if err := config.SaveConfig(m.paths, m.appConfig); err != nil {
+		if err := config.SaveConfig(&stagedPaths, &stagedCfg); err != nil {
 			s.statusMsg = fmt.Sprintf("✗ Save failed: %v", err)
 			return nil
 		}
+
+		*m.appConfig = stagedCfg
+		*m.paths = stagedPaths
+		s.wadsDirInput.SetValue(wadsVal)
+		s.binDirInput.SetValue(binVal)
+		s.sfDirInput.SetValue(sfVal)
+		s.themeSource = newThemeSrc
+		s.nerdFontsSource = newNerdSrc
+		s.wadsDirSource = newWadsSrc
+		s.extraDirsSource = newExtraSrc
+		s.binDirSource = newBinSrc
+		s.sfDirSource = newSFSrc
 
 		s.savedTheme = m.theme
 		s.savedNerdFonts = m.nerdFonts
@@ -263,8 +285,16 @@ func (m *model) saveActiveConfigTab() tea.Cmd {
 		eng := s.engines[s.engineIdx]
 		bin := strings.TrimSpace(s.engBinaryInput.Value())
 		style := strings.TrimSpace(s.engArgsStyle)
-		defArgs := strings.Fields(s.engDefaultInput.Value())
-		prefArgs := strings.Fields(s.engPrefixInput.Value())
+		defArgs, defErr := engine.SplitCommandArgs(s.engDefaultInput.Value())
+		if defErr != nil {
+			s.statusMsg = fmt.Sprintf("✗ Default args error: %v", defErr)
+			return nil
+		}
+		prefArgs, prefErr := engine.SplitCommandArgs(s.engPrefixInput.Value())
+		if prefErr != nil {
+			s.statusMsg = fmt.Sprintf("✗ Prefix args error: %v", prefErr)
+			return nil
+		}
 		badge := strings.TrimSpace(s.engBadgeInput.Value())
 		dispName := strings.TrimSpace(s.engDisplayInput.Value())
 		emptyAppend := []string{}
@@ -276,11 +306,11 @@ func (m *model) saveActiveConfigTab() tea.Cmd {
 		if style != strings.TrimSpace(s.initialEngStyle) {
 			opts.ArgsStyle = &style
 		}
-		if strings.Join(defArgs, " ") != strings.Join(strings.Fields(s.initialEngDefault), " ") {
+		if engine.JoinCommandArgs(defArgs) != strings.TrimSpace(s.initialEngDefault) {
 			opts.DefaultArgs = &defArgs
 			opts.AppendArgs = &emptyAppend
 		}
-		if strings.Join(prefArgs, " ") != strings.Join(strings.Fields(s.initialEngPrefix), " ") {
+		if engine.JoinCommandArgs(prefArgs) != strings.TrimSpace(s.initialEngPrefix) {
 			opts.PrefixArgs = &prefArgs
 		}
 		if badge != strings.TrimSpace(s.initialEngBadge) {
@@ -290,18 +320,20 @@ func (m *model) saveActiveConfigTab() tea.Cmd {
 			opts.DisplayName = &dispName
 		}
 
-		catDir := m.catalogDir()
-		if opts.Binary != nil ||
+		changed := opts.Binary != nil ||
 			opts.ArgsStyle != nil ||
 			opts.DefaultArgs != nil ||
 			opts.PrefixArgs != nil ||
 			opts.Badge != nil ||
-			opts.DisplayName != nil ||
-			eng.Overridden {
-			if _, err := catalog.ConfigEngine(catDir, m.catalog, eng.ID, opts); err != nil {
-				s.statusMsg = fmt.Sprintf("✗ Save failed: %v", err)
-				return nil
-			}
+			opts.DisplayName != nil
+		if !changed && !eng.Overridden {
+			s.statusMsg = "ℹ No engine changes to save"
+			return nil
+		}
+		catDir := m.catalogDir()
+		if _, err := catalog.ConfigEngine(catDir, m.catalog, eng.ID, opts); err != nil {
+			s.statusMsg = fmt.Sprintf("✗ Save failed: %v", err)
+			return nil
 		}
 		m.reloadCatalogAndIndex()
 		s.engines = m.availableEngines()

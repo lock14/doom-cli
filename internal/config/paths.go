@@ -37,6 +37,9 @@ func ResolveFor(targetOS string) *Paths {
 	if home == "" {
 		home = os.Getenv("HOME")
 	}
+	if home == "" {
+		home = os.Getenv("USERPROFILE")
+	}
 
 	p := &Paths{}
 
@@ -67,11 +70,11 @@ func ResolveFor(targetOS string) *Paths {
 
 	default: // "linux" and other Unix-like systems following XDG
 		xdgConfig := os.Getenv("XDG_CONFIG_HOME")
-		if xdgConfig == "" {
+		if xdgConfig == "" || !filepath.IsAbs(xdgConfig) {
 			xdgConfig = filepath.Join(home, ".config")
 		}
 		xdgData := os.Getenv("XDG_DATA_HOME")
-		if xdgData == "" {
+		if xdgData == "" || !filepath.IsAbs(xdgData) {
 			xdgData = filepath.Join(home, ".local", "share")
 		}
 
@@ -85,7 +88,7 @@ func ResolveFor(targetOS string) *Paths {
 
 	p.SetConfigDir(p.ConfigDir)
 
-	if envConfig := os.Getenv("DOOM_CONFIG_DIR"); envConfig != "" {
+	if envConfig := strings.TrimSpace(os.Getenv("DOOM_CONFIG_DIR")); envConfig != "" {
 		p.SetConfigDir(envConfig)
 	}
 
@@ -97,6 +100,9 @@ func ResolveFor(targetOS string) *Paths {
 // SetConfigDir updates ConfigDir and synchronizes ConfigFile, CatalogDir,
 // ThemesDir, and PortCfgDir.
 func (p *Paths) SetConfigDir(dir string) {
+	if p == nil {
+		return
+	}
 	p.ConfigDir = dir
 	p.ConfigFile = filepath.Join(dir, "config.json")
 	p.CatalogDir = filepath.Join(dir, "catalog.d")
@@ -112,6 +118,9 @@ func (p *Paths) SetBinDir(dir string) {
 // SetBinDirForOS updates BinDir and, when targetOS is windows, synchronizes
 // UZDoomDir and DSDADir.
 func (p *Paths) SetBinDirForOS(targetOS, dir string) {
+	if p == nil {
+		return
+	}
 	p.BinDir = dir
 	if targetOS == "windows" {
 		p.UZDoomDir = dir
@@ -121,6 +130,9 @@ func (p *Paths) SetBinDirForOS(targetOS, dir string) {
 
 // SetSoundFontsDir updates SoundFontsDir and synchronizes SoundFontFile.
 func (p *Paths) SetSoundFontsDir(dir string) {
+	if p == nil {
+		return
+	}
 	p.SoundFontsDir = dir
 	p.SoundFontFile = filepath.Join(dir, "GeneralUser-GS.sf2")
 }

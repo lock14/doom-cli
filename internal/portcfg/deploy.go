@@ -53,14 +53,20 @@ func DeployConfigsWithDisplay(paths *config.Paths, res string, rate int, force b
 		if _, err := os.Stat(autoexecDest); err == nil {
 			fmt.Fprintf(out, "✓ UZDoom config already installed -> %s\n", autoexecDest)
 		} else {
-			autoexecContent := RenderAutoexecWithRate(paths, rate)
+			autoexecContent, renderErr := RenderAutoexecWithRateE(paths, rate)
+			if renderErr != nil {
+				return renderErr
+			}
 			if _, err := fsutil.WriteFileAtomic(autoexecDest, []byte(autoexecContent), 0o644); err != nil {
 				return err
 			}
 			fmt.Fprintf(out, "✓ Installed UZDoom config -> %s (Refresh: %dHz)\n", autoexecDest, rate)
 		}
 	} else {
-		autoexecContent := RenderAutoexecWithRate(paths, rate)
+		autoexecContent, renderErr := RenderAutoexecWithRateE(paths, rate)
+		if renderErr != nil {
+			return renderErr
+		}
 		bkp, err := fsutil.WriteFileAtomic(autoexecDest, []byte(autoexecContent), 0o644)
 		if err != nil {
 			return err
@@ -80,14 +86,20 @@ func DeployConfigsWithDisplay(paths *config.Paths, res string, rate int, force b
 		if _, err := os.Stat(dsdaDest); err == nil {
 			fmt.Fprintf(out, "✓ DSDA-Doom config already installed -> %s\n", dsdaDest)
 		} else {
-			dsdaContent := RenderDSDADoomWithRes(paths, res)
+			dsdaContent, renderErr := RenderDSDADoomWithResE(paths, res)
+			if renderErr != nil {
+				return renderErr
+			}
 			if _, err := fsutil.WriteFileAtomic(dsdaDest, []byte(dsdaContent), 0o644); err != nil {
 				return err
 			}
 			fmt.Fprintf(out, "✓ Installed DSDA-Doom config -> %s (Resolution: %s)\n", dsdaDest, res)
 		}
 	} else {
-		dsdaContent := RenderDSDADoomWithRes(paths, res)
+		dsdaContent, renderErr := RenderDSDADoomWithResE(paths, res)
+		if renderErr != nil {
+			return renderErr
+		}
 		bkp, err := fsutil.WriteFileAtomic(dsdaDest, []byte(dsdaContent), 0o644)
 		if err != nil {
 			return err

@@ -107,6 +107,6 @@ Follow these rules when adding, modifying, linting, extracting, or launching cur
     Prefer full `.zip` releases that bundle `.txt` manuals as the primary mirror, and place Doomworld web pages in
     `links[]` using `"rel": "idgames"`. Every `LayerCurated` source must declare a verified lowercase 64-character hex
     `sha256` digest (`sha256` stays optional on `LayerUser` presets in `catalog.d/`).
-*   **Build and lint parity**: After editing any file in `catalog/`, run `go run ./cmd/doom wads build` to regenerate
-    the preset table in [docs/reference.md](../../docs/reference.md). Then run `go run ./cmd/doom wads lint` to verify
+*   **Build and lint parity**: After editing any file in `catalog/`, run `go run ./cmd/doom-dev build .` to regenerate
+    the preset table in [docs/reference.md](../../docs/reference.md). Then run `go run ./cmd/doom-dev lint .` to verify
     schema, engine reference, digest, and table parity invariants.

@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -155,5 +156,35 @@ func TestLookupNormalization_EngineDisplayName_And_RemovePresetCurated(t *testin
 	if _, err := RemovePreset(userDir, nil, catWithOv, "doom2"); err == nil ||
 		!strings.Contains(err.Error(), "cannot remove built-in curated preset") {
 		t.Errorf("expected RemovePreset with nil curated catalog to reject LayerCurated preset, got %v", err)
+	}
+
+	// 4. Sentinel error checks, DisplayName hijack protection, and deep-clone
+	// isolation of cached curated InstallRecipe.
+	if _, err := curated.FindExact("btsx"); !errors.Is(err, ErrAmbiguousPreset) {
+		t.Errorf("expected ErrAmbiguousPreset for 'btsx', got %v", err)
+	}
+	if _, err := curated.FindExact("nonexistent-wad-xyz"); !errors.Is(err, ErrPresetNotFound) {
+		t.Errorf("expected ErrPresetNotFound for unknown preset, got %v", err)
+	}
+
+	catHijack := curated.Clone()
+	catHijack.Engines["aaa"] = EngineConfig{
+		ID:          "aaa",
+		DisplayName: "dsda",
+		Layer:       LayerUser,
+	}
+	if got, ok := catHijack.FindEngine("dsda"); !ok || got.ID != "dsda-doom" {
+		t.Errorf("expected curated alias 'dsda' to win over user DisplayName, got (%+v, %v)", got, ok)
+	}
+
+	engA, ok := curated.FindEngine("dsda-doom")
+	if !ok || engA.Install == nil || engA.Install.Platforms["linux/amd64"].Pinned == nil {
+		t.Fatal("missing curated dsda-doom install recipe")
+	}
+	origURL := engA.Install.Platforms["linux/amd64"].Pinned.URL
+	engA.Install.Platforms["linux/amd64"].Pinned.URL = "https://mutated.example/evil"
+	engB, _ := curated.FindEngine("dsda-doom")
+	if engB.Install.Platforms["linux/amd64"].Pinned.URL != origURL {
+		t.Errorf("mutating FindEngine result leaked into curated InstallRecipe")
 	}
 }

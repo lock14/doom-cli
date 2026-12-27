@@ -2,6 +2,7 @@ package fsutil
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -330,5 +332,80 @@ func TestSafeJoin_FilesystemRootAndBoundsAndRedirectDowngrade(t *testing.T) {
 	if _, err := DownloadVerified(httpsRedirect.Client(), httpsRedirect.URL, dlDest, "", 0o644); err == nil ||
 		!strings.Contains(err.Error(), "downgrade") {
 		t.Fatalf("expected HTTPS-to-HTTP redirect downgrade error, got %v", err)
+	}
+}
+
+func TestSafeJoinDotRootAndValidateURLAndCopyLimitedAndConcurrentBackups(t *testing.T) {
+	t.Parallel()
+
+	joined, err := SafeJoin(".", "AV.WAD")
+	if err != nil || joined != "AV.WAD" {
+		t.Fatalf("SafeJoin(\".\", \"AV.WAD\") = (%q, %v), want (\"AV.WAD\", nil)", joined, err)
+	}
+	if _, err := SafeJoin(".", "../escape.wad"); err == nil {
+		t.Fatal("expected SafeJoin(\".\", \"../escape.wad\") to fail")
+	}
+
+	if err := ValidateDownloadURL("http://example.com/file.zip"); err == nil {
+		t.Fatal("expected remote http:// URL to be rejected")
+	}
+	if err := ValidateDownloadURL("file:///etc/passwd"); err == nil {
+		t.Fatal("expected file:// URL to be rejected")
+	}
+	if err := ValidateDownloadURL("https://example.com/file.zip"); err != nil {
+		t.Fatalf("expected https:// URL to be accepted, got %v", err)
+	}
+	if err := ValidateDownloadURL("http://127.0.0.1:8080/file.zip"); err != nil {
+		t.Fatalf("expected loopback http:// URL to be accepted, got %v", err)
+	}
+
+	dir := t.TempDir()
+	dst := filepath.Join(dir, "out.bin")
+	if _, _, err := CopyFileLimitedContext(context.Background(), dir, dst, 1024, 0o644); err == nil {
+		t.Fatal("expected CopyFileLimitedContext to reject directory")
+	}
+	src := filepath.Join(dir, "src.bin")
+	if err := os.WriteFile(src, []byte("0123456789abcdef"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := CopyFileLimitedContext(context.Background(), src, dst, 8, 0o644); err == nil {
+		t.Fatal("expected CopyFileLimitedContext to enforce maxBytes")
+	}
+	if _, _, err := CopyFileLimitedContext(context.Background(), src, dst, 64, 0o644); err != nil {
+		t.Fatalf("CopyFileLimitedContext valid copy failed: %v", err)
+	}
+
+	target := filepath.Join(dir, "race.txt")
+	if err := os.WriteFile(target, []byte("base"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	errs := make(chan error, 8)
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := createBackupUnpruned(target); err != nil {
+				errs <- err
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatalf("concurrent createBackupUnpruned error: %v", err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	backups := 0
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), "race.txt.bak.") {
+			backups++
+		}
+	}
+	if backups != 8 {
+		t.Fatalf("expected 8 unique backups from concurrent backup calls, got %d", backups)
 	}
 }

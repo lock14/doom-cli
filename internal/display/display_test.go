@@ -82,4 +82,33 @@ func TestParseDisplayOutputs(t *testing.T) {
 	if res, rate := parseWindowsDisplay(winMulti); res != "2560x1440" || rate != 165 {
 		t.Errorf("parseWindowsDisplay = (%q, %d), want (\"2560x1440\", 165)", res, rate)
 	}
+
+	// wlr-randr real-world "(preferred, current)" flag format.
+	wlrPref := "DP-1 \"Monitor\"\n  Modes:\n    2560x1440 px, 143.998001 Hz (preferred, current)\n"
+	if res, rate := parseWlrDisplay(wlrPref); res != "2560x1440" || rate != 144 {
+		t.Errorf("parseWlrDisplay(preferred, current) = (%q, %d), want (\"2560x1440\", 144)", res, rate)
+	}
+
+	// Windows secondary 4K@60Hz before primary 1440p@240Hz keeps primary.
+	winPrimary := "3840x2160@60\n2560x1440@240\n2560x1440\n"
+	if res, rate := parseWindowsDisplay(winPrimary); res != "2560x1440" || rate != 240 {
+		t.Errorf("parseWindowsDisplay(primary 1440p@240) = (%q, %d), want (\"2560x1440\", 240)", res, rate)
+	}
+
+	// macOS multi-display prefers "Main Display: Yes" and rounds fractional Hz.
+	darwinMulti := "Displays:\n" +
+		"        External:\n" +
+		"          Resolution: 3840 x 2160\n" +
+		"          UI Looks like: 1920 x 1080 @ 59.94Hz\n" +
+		"        Built-in:\n" +
+		"          Resolution: 3024 x 1964\n" +
+		"          UI Looks like: 1512 x 982 @ 120.00Hz\n" +
+		"          Main Display: Yes\n"
+	if res, rate := parseDarwinDisplay(darwinMulti); res != "3024x1964" || rate != 120 {
+		t.Errorf("parseDarwinDisplay(multi) = (%q, %d), want (\"3024x1964\", 120)", res, rate)
+	}
+	darwinFrac := "Displays:\n  External:\n    Resolution: 1920 x 1080 @ 59.94Hz\n"
+	if _, rate := parseDarwinDisplay(darwinFrac); rate != 60 {
+		t.Errorf("parseDarwinDisplay(59.94Hz) rate = %d, want 60", rate)
+	}
 }

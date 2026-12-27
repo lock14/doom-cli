@@ -10,7 +10,8 @@ All contributions must respect the core repository invariants:
 *   **Declarative entity catalog and single source of truth**: Curated engine and preset definitions live one entity
     per file in [`catalog/`](catalog/) (`engine.<id>.json` and `preset.<id>.json`) and embed via root
     [`embed.go`](embed.go). Each file declares its IWAD mapping, PWAD list, DeHackEd order, metadata, and download URLs.
-    Use `doom wads lint` to validate schema invariants and `doom wads build` to update `docs/reference.md`.
+    Use `doom wads lint` to validate user `catalog.d/` files, `go run ./cmd/doom-dev lint .` for repository lint, and
+    `go run ./cmd/doom-dev build .` to update `docs/reference.md`.
 *   **Portability and path invariants**:
     *   **Never commit machine-specific settings**: Keep personal user paths (`/home/<username>/`), display
         resolutions, and refresh rates out of tracked configurations, presets, and code.
@@ -23,7 +24,7 @@ All contributions must respect the core repository invariants:
     *   **Atomic writes and bounded backups**: Every CLI and TUI configuration or catalog write creates a
         non-clobbering timestamped backup (`.bak.<timestamp>`, keeping at most `MaxBackupsPerFile = 3` per file) before
         overwriting an existing user file. `fsutil.RemoveBackups` cleans up orphaned backups on entity deletion,
-        uninstall, in-TUI `Ctrl+R` resets, and `doom engines cfg sync`.
+        uninstall, in-TUI `Ctrl+R` resets, and `doom-dev cfg sync`.
     *   **Post-validation rename**: `fsutil.WriteFileAtomic`, `fsutil.WriteReaderAtomic`, `fsutil.CopyFileAtomic`, and
         `fsutil.DownloadVerified` share `writeReaderTempAndRename`. It streams to a same-directory `.doom-tmp-*` file,
         applies `Chmod`, `Sync`, and `Close`, and runs validation callbacks (including SHA-256 checks) before calling
@@ -189,7 +190,7 @@ doom-cli/
 │   ├── repolint/           # Maintainer catalog, documentation, and reference table synchronization tooling
 │   │   ├── lint_catalog.go # Schema, reference, digest, personal-path, and template linter
 │   │   ├── lint_docs.go    # Documentation typography, relative link, anchor, and JSON block linter
-│   │   └── reference.go    # Synchronizes curated catalog/*.json into docs/reference.md (doom wads build)
+│   │   └── reference.go    # Synchronizes curated catalog/*.json into docs/reference.md (doom-dev build)
 │   ├── steam/              # Storefront discovery, catalog target synthesis, and idkfa 2024.wad synthesis
 │   │   ├── vdf.go          # VDF, Windows Registry, Steam and Proton, GOG, Xbox, Epic, Flatpak, and macOS roots
 │   │   ├── discover.go     # Pre-walk readiness checks, symlink-safe traversal, and rerelease-first extraction
@@ -204,7 +205,6 @@ doom-cli/
 │   │   ├── layout.go       # Dynamic viewport and responsive pane geometry calculations
 │   │   ├── render.go       # Split-pane UI rendering, badges, status lines, and ANSI truncation helpers
 │   │   ├── modals.go       # Expanded CP437 README viewer (Tab or Ctrl+R) and contextual help (F1) modals
-│   │   ├── menu.go         # Fallback numbered terminal menu for basic or non-TTY environments
 │   │   ├── theme.go        # Theme loading, custom JSON theme decoding, and ANSI and TrueColor styles
 │   │   └── builtin_themes.go # Curated color palettes adhering to the 60-30-10 design principle
 │   ├── wad/                # WAD downloading, archive extraction, uninstallation, and SoundFont deployment
@@ -278,10 +278,10 @@ Because user entities in `<ConfigDir>/catalog.d/preset.<id>.json` share the exac
    - **Source URLs and digests**: Every `sources[].url` must use `https://` and end in `.zip`, `.wad`, or `.pk3`.
      Curated sources in `catalog/preset.<id>.json` also require a lowercase 64-character hex `sources[].sha256` digest
      (`sha256` stays optional in `catalog.d/`). Place Doomworld web pages in `links[]` with `"rel": "idgames"`.
-2. Synchronize the `docs/reference.md` preset table and run the catalog linter:
+2. Synchronize the `docs/reference.md` preset table and run the repository linter:
    ```bash
-   go run ./cmd/doom wads build
-   go run ./cmd/doom wads lint
+   go run ./cmd/doom-dev build .
+   go run ./cmd/doom-dev lint .
    ```
 3. Verify catalog invariant tests pass:
    ```bash
@@ -293,7 +293,7 @@ Because user entities in `<ConfigDir>/catalog.d/preset.<id>.json` share the exac
 1. Create `catalog/engine.<id>.json` (or copy from `~/.config/doom-cli/catalog.d/engine.<id>.json`) with
    `kind: "engine"`, `id`, `display-name`, `description`, and `family`. Also configure `args-style` (`"boom"` or
    `"zdoom"`), `binary`, `badge`, and an optional `install` recipe.
-2. Run `go run ./cmd/doom wads lint` and `go test -v -race ./...`.
+2. Run `go run ./cmd/doom-dev lint .` and `go test -v -race ./...`.
 
 ### Adding a built-in theme
 
@@ -317,7 +317,7 @@ Because user entities in `<ConfigDir>/catalog.d/preset.<id>.json` share the exac
 ### Synchronizing engine configuration templates
 
 When refining the curated engine configurations (`configs/uzdoom/autoexec.cfg` and `configs/dsda-doom/dsda-doom.cfg`)
-after testing in-game settings on a local machine, use the hidden maintainer command `doom engines cfg sync`:
+after testing in-game settings on a local machine, use the maintainer command `doom-dev cfg sync`:
 
 1. Inspect differences between the repository templates and your installed system configurations:
    ```bash
@@ -326,11 +326,11 @@ after testing in-game settings on a local machine, use the hidden maintainer com
 2. Pull live tweaks back into `configs/uzdoom/autoexec.cfg` and `configs/dsda-doom/dsda-doom.cfg` (automatically
    restoring `__RESOLUTION__`, `__REFRESH_RATE__`, and `__SOUNDFONT__` placeholder tokens):
    ```bash
-   go run ./cmd/doom engines cfg sync
+   go run ./cmd/doom-dev cfg sync
    ```
 3. Verify the change introduces zero personal paths:
    ```bash
-   go run ./cmd/doom wads lint
+   go run ./cmd/doom-dev lint .
    ```
 
 ### Archive security (Zip Slip and path containment)
@@ -358,7 +358,8 @@ The repository includes a `Makefile` for developer verification and local builds
 | `make test` | `go test -v -race -shuffle=on ./...` | Runs test suite under race detector with randomized order |
 | `make bench` | `go test -bench=. -benchmem ./...` | Runs performance benchmarks with allocation tracking |
 | `make lint` | `go vet && revive` | Performs static analysis via `go vet` and Revive |
-| `make docs-lint` | `doom wads lint` and `tw-lint` | Runs catalog and doc lint plus optional `tw-lint docs .` using `.tw-lint.yaml` |
+| `make docs-lint` | `doom-dev lint` and `tw-lint` | Runs repo lint plus optional `tw-lint docs .` using `.tw-lint.yaml` |
+| `make build-docs` | `doom-dev build .` | Synchronizes curated `catalog/*.json` preset table into `docs/reference.md` |
 | `make format` | `gofmt -s -w .` | Simplifies and formats all Go source files |
 | `make format-check` | `gofmt -s -l .` | Verifies Go source formatting without modifying files |
 | `make tidy` | `go mod verify && go mod download` | Verifies module checksums and downloads Go dependencies |
@@ -419,7 +420,7 @@ The repository includes a `Makefile` for developer verification and local builds
 *   **Mandatory synchronization and linting**: Whenever presets, engine settings, build targets, or CLI mechanics
     change, update Go doc comments and coupled Markdown docs in the same pull request. Synchronize player docs
     (`README.md`, `docs/`, `skills/doom-cli/SKILL.md`) alongside contributor and index surfaces (`CONTRIBUTING.md`,
-    `AGENTS.md`, `.agents/`, and `llms.txt`). Run `make docs-lint` to execute `doom wads lint` and optional `tw-lint`
+    `AGENTS.md`, `.agents/`, and `llms.txt`). Run `make docs-lint` to execute `go run ./cmd/doom-dev lint .` and optional `tw-lint`
     checks (from [lock14/agent-skills](https://github.com/lock14/agent-skills)) using [`.tw-lint.yaml`](.tw-lint.yaml).
 
 ## Pre-completion verification checklist
