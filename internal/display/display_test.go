@@ -95,6 +95,20 @@ func TestParseDisplayOutputs(t *testing.T) {
 		t.Errorf("parseWindowsDisplay(primary 1440p@240) = (%q, %d), want (\"2560x1440\", 240)", res, rate)
 	}
 
+	// Windows DPI-scaled PrimaryScreen.Bounds does not override physical
+	// Win32_VideoController mode when the logical size does not match.
+	winDPIScaled := "2560x1440@59\n2048x1152\n"
+	if res, rate := parseWindowsDisplay(winDPIScaled); res != "2560x1440" || rate != 59 {
+		t.Errorf("parseWindowsDisplay(DPI-scaled 125%%) = (%q, %d), want (\"2560x1440\", 59)", res, rate)
+	}
+
+	// Windows falls back to PrimaryScreen.Bounds when Win32_VideoController
+	// returns no active mode.
+	winFallbackOnly := "2048x1152\n"
+	if res, rate := parseWindowsDisplay(winFallbackOnly); res != "2048x1152" || rate != 0 {
+		t.Errorf("parseWindowsDisplay(fallback-only) = (%q, %d), want (\"2048x1152\", 0)", res, rate)
+	}
+
 	// macOS multi-display prefers "Main Display: Yes" and rounds fractional Hz.
 	darwinMulti := "Displays:\n" +
 		"        External:\n" +
