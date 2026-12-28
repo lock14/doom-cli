@@ -294,9 +294,11 @@ func parseWindowsDisplay(out string) (string, int) {
 			best = md
 		}
 	}
-	res := primaryRes
+	// Prefer a physical hardware mode over an unmatched primaryRes, which holds
+	// DPI-scaled logical bounds when Windows display scaling exceeds 100%.
+	res := best.res
 	if res == "" {
-		res = best.res
+		res = primaryRes
 	}
 	rate := best.rate
 	if rate <= 0 {
@@ -314,6 +316,10 @@ func detectDisplayOS(ctx context.Context, goos string) (string, int) {
 		return "1920x1080", 60
 
 	case "windows":
+		res, rate := detectWindowsNativeDisplay()
+		if res != "" && rate > 0 {
+			return res, rate
+		}
 		winScript := "Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | " +
 			"ForEach-Object { \"$($_.CurrentHorizontalResolution)x$($_.CurrentVerticalResolution)" +
 			"@$($_.CurrentRefreshRate)\" }; " +
@@ -321,16 +327,21 @@ func detectDisplayOS(ctx context.Context, goos string) (string, int) {
 			"[System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width.ToString() + 'x' + " +
 			"[System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height.ToString()"
 		if out, err := runProbe(ctx, "powershell", "-NoProfile", "-NonInteractive", "-Command", winScript); err == nil {
-			res, rate := parseWindowsDisplay(string(out))
+			fbRes, fbRate := parseWindowsDisplay(string(out))
 			if res == "" {
-				res = "1920x1080"
+				res = fbRes
 			}
 			if rate <= 0 {
-				rate = 60
+				rate = fbRate
 			}
-			return res, rate
 		}
-		return "1920x1080", 60
+		if res == "" {
+			res = "1920x1080"
+		}
+		if rate <= 0 {
+			rate = 60
+		}
+		return res, rate
 
 	default: // linux and unix
 		var res string
