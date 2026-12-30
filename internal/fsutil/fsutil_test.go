@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -408,4 +409,153 @@ func TestSafeJoinDotRootAndValidateURLAndCopyLimitedAndConcurrentBackups(t *test
 	if backups != 8 {
 		t.Fatalf("expected 8 unique backups from concurrent backup calls, got %d", backups)
 	}
+}
+
+func TestHardening_PathsLimitsRedirectsAndBackupOrdering(t *testing.T) {
+	t.Parallel()
+
+	// CleanRel & SafeJoin edge cases.
+	if _, err := CleanRel(".CON"); err != nil {
+		t.Fatalf("expected leading-dot .CON to be accepted, got %v", err)
+	}
+	for _, bad := range []string{"\x00foo.wad", "CON.txt", "C:", "foo:bar"} {
+		if _, err := CleanRel(bad); err == nil {
+			t.Errorf("expected CleanRel(%q) to fail", bad)
+		}
+	}
+	if _, err := SafeJoin("   ", "AV.WAD"); err == nil {
+		t.Fatal("expected SafeJoin with blank root to fail")
+	}
+
+	dir := t.TempDir()
+	// WriteLimitedReaderAtomic exact boundary, zero maxBytes, empty path.
+	if _, _, err := WriteLimitedReaderAtomic("", bytes.NewReader([]byte("x")), 4, 0o644); err == nil {
+		t.Fatal("expected empty path error")
+	}
+	exactPath := filepath.Join(dir, "exact.bin")
+	if _, _, err := WriteLimitedReaderAtomic(exactPath, bytes.NewReader([]byte("1234")), 4, 0o644); err != nil {
+		t.Fatalf("expected exact maxBytes=4 to succeed: %v", err)
+	}
+	if _, _, err := WriteLimitedReaderAtomic(exactPath, bytes.NewReader([]byte("12345")), 4, 0o644); err == nil {
+		t.Fatal("expected maxBytes+1 to fail")
+	}
+	if _, _, err := WriteLimitedReaderAtomic(exactPath, bytes.NewReader([]byte("ok")), 0, 0o644); err != nil {
+		t.Fatalf("expected maxBytes=0 default to succeed: %v", err)
+	}
+
+	// CopyFileLimitedContext nil ctx and pre-cancelled ctx.
+	src := filepath.Join(dir, "copy_src.bin")
+	dst := filepath.Join(dir, "copy_dst.bin")
+	if err := os.WriteFile(src, []byte("abc"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	//nolint:staticcheck // Deliberately verifying nil-ctx fallback.
+	if _, _, err := CopyFileLimitedContext(nil, src, dst, 16, 0o644); err != nil {
+		t.Fatalf("CopyFileLimitedContext(nil ctx) failed: %v", err)
+	}
+	cancelledCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, _, err := CopyFileLimitedContext(cancelledCtx, src, dst, 16, 0o644); err == nil {
+		t.Fatal("expected cancelled context to fail CopyFileLimitedContext")
+	}
+
+	// WrapSafeRedirect nil client, valid https->https redirect, 9 vs 10 cap.
+	safeNil := WrapSafeRedirect(nil)
+	if safeNil == nil || safeNil.CheckRedirect == nil {
+		t.Fatal("WrapSafeRedirect(nil) returned nil client or CheckRedirect")
+	}
+	httpsReq := &http.Request{URL: mustParseURL(t, "https://example.com/final")}
+	via9 := make([]*http.Request, 9)
+	for i := range via9 {
+		via9[i] = &http.Request{URL: mustParseURL(t, "https://example.com/hop")}
+	}
+	if err := safeNil.CheckRedirect(httpsReq, via9); err != nil {
+		t.Fatalf("expected 9 https redirects to succeed, got %v", err)
+	}
+	via10 := append(via9, &http.Request{URL: mustParseURL(t, "https://example.com/hop")})
+	if err := safeNil.CheckRedirect(httpsReq, via10); err == nil ||
+		!strings.Contains(err.Error(), "stopped after 10 redirects") {
+		t.Fatalf("expected 10-redirect error, got %v", err)
+	}
+	// Valid http -> http loopback redirect is allowed.
+	httpReq := &http.Request{URL: mustParseURL(t, "http://127.0.0.1/next")}
+	viaHTTP := []*http.Request{{URL: mustParseURL(t, "http://127.0.0.1/start")}}
+	if err := safeNil.CheckRedirect(httpReq, viaHTTP); err != nil {
+		t.Fatalf("expected http->http loopback redirect to succeed, got %v", err)
+	}
+
+	// ValidateDownloadURL loopback localhost vs remote IP.
+	if err := ValidateDownloadURL("http://localhost:9000/a.zip"); err != nil {
+		t.Fatalf("expected localhost http URL accepted, got %v", err)
+	}
+	if err := ValidateDownloadURL("http://8.8.8.8/a.zip"); err == nil {
+		t.Fatal("expected non-loopback IP http URL rejected")
+	}
+
+	// DownloadVerifiedContext empty target path, HTTP 404, and nil ctx.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/missing" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte("ok"))
+	}))
+	defer srv.Close()
+	if _, err := DownloadVerifiedContext(context.Background(), srv.Client(), srv.URL, "", "", 0o644); err == nil {
+		t.Fatal("expected empty targetPath error")
+	}
+	if _, err := DownloadVerifiedContext(
+		context.Background(), srv.Client(), srv.URL+"/missing", filepath.Join(dir, "404.bin"), "", 0o644,
+	); err == nil {
+		t.Fatal("expected HTTP 404 error")
+	}
+	//nolint:staticcheck // Deliberately verifying nil-ctx fallback.
+	if _, err := DownloadVerifiedContext(
+		nil, srv.Client(), srv.URL, filepath.Join(dir, "nilctx.bin"), "", 0o644,
+	); err != nil {
+		t.Fatalf("DownloadVerifiedContext(nil ctx) failed: %v", err)
+	}
+
+	// pruneBackups and RemoveBackups preserve directories and sort numeric seq.
+	tracked := filepath.Join(dir, "tracked.json")
+	bakDir := tracked + ".bak.20260101000000"
+	if err := os.MkdirAll(bakDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	bakNames := []string{
+		"tracked.json.bak.20260101000001",
+		"tracked.json.bak.20260102000000-2",
+		"tracked.json.bak.20260102000000-3",
+		"tracked.json.bak.20260102000000-9",
+		"tracked.json.bak.20260102000000-10",
+	}
+	for _, name := range bakNames {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(name), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pruneBackups(tracked, MaxBackupsPerFile)
+	for _, gone := range bakNames[:2] {
+		if _, err := os.Stat(filepath.Join(dir, gone)); !os.IsNotExist(err) {
+			t.Errorf("expected older backup %s to be pruned", gone)
+		}
+	}
+	for _, keep := range bakNames[2:] {
+		if _, err := os.Stat(filepath.Join(dir, keep)); err != nil {
+			t.Errorf("expected newer backup %s to be retained: %v", keep, err)
+		}
+	}
+	RemoveBackups(tracked)
+	if _, err := os.Stat(bakDir); err != nil {
+		t.Fatalf("expected backup-named directory %s to remain untouched: %v", bakDir, err)
+	}
+}
+
+func mustParseURL(t *testing.T, raw string) *url.URL {
+	t.Helper()
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		t.Fatalf("url.Parse(%q): %v", raw, err)
+	}
+	return parsed
 }

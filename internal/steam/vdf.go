@@ -55,7 +55,7 @@ func ParseLibraryFolders(vdfPath string) []string {
 	if err != nil {
 		return nil
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	var paths []string
 	for _, p := range ParseVDFPaths(io.LimitReader(f, maxVDFBytes)) {
@@ -96,6 +96,7 @@ func queryWindowsRegPaths(args ...string) []string {
 			regBin = cand
 		}
 	}
+	//nolint:gosec // regBin resolves to System32\reg.exe with static query args.
 	out, err := exec.CommandContext(ctx, regBin, args...).Output()
 	if err != nil {
 		return nil

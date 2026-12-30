@@ -170,7 +170,7 @@ func (ins *Installer) resolveRecipeAsset(repo string, recipe catalog.PlatformRec
 			client := fsutil.WrapSafeRedirect(ins.Client)
 			resp, doErr := client.Do(req)
 			if doErr == nil {
-				defer resp.Body.Close()
+				defer func() { _ = resp.Body.Close() }()
 				if resp.StatusCode == http.StatusOK {
 					var release GitHubRelease
 					if decErr := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&release); decErr == nil {
@@ -332,7 +332,7 @@ func (ins *Installer) deployAsset(targetName, url, expectedSHA256 string) error 
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(tmpDir)
+	defer func() { _ = os.RemoveAll(tmpDir) }()
 
 	tmpFile := filepath.Join(tmpDir, "downloaded.bin")
 	if err := ins.DownloadFileVerified(url, tmpFile, expectedSHA256); err != nil {
@@ -367,7 +367,7 @@ func (ins *Installer) extractZipBinary(zipPath, targetName, dest string) error {
 	if err != nil {
 		return err
 	}
-	defer zr.Close()
+	defer func() { _ = zr.Close() }()
 
 	var binMatch *zip.File
 	cleanTarget := strings.TrimSuffix(strings.ToLower(targetName), ".exe")
@@ -516,7 +516,7 @@ func extractZipEntry(zf *zip.File, destDir, destPath string, perm os.FileMode) (
 	if err != nil {
 		return 0, err
 	}
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 
 	written, _, err := fsutil.WriteLimitedReaderAtomic(cleanDest, rc, fsutil.MaxExtractFileBytes, perm)
 	return written, err

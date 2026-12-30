@@ -140,7 +140,6 @@ func TestTruncateANSI(t *testing.T) {
 }
 
 func TestModel_80x24_AllCuratedPresetsShowIWADAndFiles(t *testing.T) {
-
 	cat, err := catalog.LoadCurated()
 	if err != nil {
 		t.Fatalf("LoadCurated: %v", err)
@@ -247,7 +246,6 @@ func TestRenderBoxWithTitle_WideCharactersAndEngineBadge(t *testing.T) {
 }
 
 func TestModel_80x24_CustomPresetLongFilenamesAndManyFiles(t *testing.T) {
-
 	tmpDir := t.TempDir()
 	longFirst := "very_long_custom_megawad_episode_one_final_v2.wad"
 	if err := os.WriteFile(filepath.Join(tmpDir, longFirst), []byte("PWAD"), 0o644); err != nil {

@@ -489,11 +489,6 @@ func fileNoun(count int) string {
 	return "files"
 }
 
-func copyFile(src, dst string) error {
-	_, err := fsutil.CopyFileAtomic(src, dst, 0o644)
-	return err
-}
-
 func rereleasePriority(filePath string) int {
 	dir := filepath.ToSlash(filepath.Dir(filePath))
 	parts := strings.Split(dir, "/")

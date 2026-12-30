@@ -3,8 +3,9 @@
 ## Commands and workflow
 
 *   **Verify before completion**: Run `make format-check`, `make tidy-check`, `make lint`, `make docs-lint`, and
-    `make check`. `make check` runs `go vet`, `revive`, `go test -v -race -shuffle=on ./...`, doc parity, path audits,
-    and optional `tw-lint docs .`. Also run `govulncheck ./...` when installed.
+    `make check`. `make lint` runs `golangci-lint` (`.golangci.yml`) with `go vet` and `revive` fallback;
+    `make check` adds `go test -v -race -shuffle=on ./...`, doc parity, path audits, and optional `tw-lint docs .`.
+    Also run `govulncheck ./...` when installed.
 *   **Catalog and template maintenance**: After editing `catalog/*.json`, run `go run ./cmd/doom-dev build .` (or
     `make build-docs`) to regenerate the preset table in `docs/reference.md`. Run `make docs-lint`
     (`go run ./cmd/doom-dev lint .` plus optional `tw-lint` with `.tw-lint.yaml`) to verify schemas, digests, docs,
@@ -110,6 +111,8 @@ matching domain file before editing its area:
     *   Use singular domain package names (`portcfg`, `wadfmt`, `fsutil`), and share binary `IWAD` and `PWAD` lump
         parsing and building in `internal/wadfmt` (`MaxLumps = 65536`, `io.ReaderAt`).
     *   Split `.go` and co-located `*_test.go` files before roughly `900` to `1,000` lines, wrap Go comments at 80
-        columns, and enforce the 120-column code limit (`revive.toml`) without shadowing Go built-ins.
+        columns, and enforce the 120-column code limit (`.golangci.yml`, `revive.toml`) without shadowing Go built-ins.
+    *   Maintain native `Fuzz*` suites for parsers and containment invariants, run `gremlins` selectively on `fsutil`,
+        `wadfmt`, `portcfg`, `wad`, and `catalog`, and stop clean-room audits once Critical and High findings hit zero.
     *   Never combine `t.Parallel()` with `t.Setenv`, and bind untrusted `${{ github.event.* }}` values through `env:`
         in `.github/workflows/*.yml`.

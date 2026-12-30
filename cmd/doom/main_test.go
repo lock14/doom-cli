@@ -171,7 +171,7 @@ func TestParseRootInvocation(t *testing.T) {
 					tt.wantPreset, tt.wantExtra, tt.wantEngine, tt.wantDryRun,
 				)
 			}
-			if !(len(gotExtra) == 0 && len(tt.wantExtra) == 0) && !reflect.DeepEqual(gotExtra, tt.wantExtra) {
+			if (len(gotExtra) != 0 || len(tt.wantExtra) != 0) && !reflect.DeepEqual(gotExtra, tt.wantExtra) {
 				t.Errorf("parseRootInvocation(%v) extra = %v, want %v", tt.rawArgs, gotExtra, tt.wantExtra)
 			}
 		})

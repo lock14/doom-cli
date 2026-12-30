@@ -213,6 +213,7 @@ func NewStreamingPWADReader(payloads []SectionPayload) (io.Reader, int, error) {
 
 	var hdr [12]byte
 	copy(hdr[0:4], "PWAD")
+	//nolint:gosec // len(dirEntries) is bounded by MaxLumps above.
 	binary.LittleEndian.PutUint32(hdr[4:8], uint32(len(dirEntries)))
 	binary.LittleEndian.PutUint32(hdr[8:12], uint32(curOffset))
 	readers[0] = bytes.NewReader(hdr[:])
@@ -251,6 +252,7 @@ func BuildBytes(ident string, lumps []Lump) ([]byte, error) {
 		if int64(buf.Len())+int64(len(l.Data)) > math.MaxInt32 {
 			return nil, errors.New("WAD payload exceeds 32-bit limit")
 		}
+		//nolint:gosec // buf.Len() is bounded by math.MaxInt32 above.
 		offset := uint32(buf.Len())
 		if len(l.Data) > 0 {
 			buf.Write(l.Data)
@@ -259,14 +261,16 @@ func BuildBytes(ident string, lumps []Lump) ([]byte, error) {
 		copy(nameBytes[:], strings.ToUpper(strings.TrimSpace(l.Name)))
 		entries[i] = entry{
 			offset: offset,
-			size:   uint32(len(l.Data)),
-			name:   nameBytes,
+			//nolint:gosec // len(l.Data) is bounded by math.MaxInt32 above.
+			size: uint32(len(l.Data)),
+			name: nameBytes,
 		}
 	}
 
 	if int64(buf.Len())+int64(len(entries))*16 > math.MaxInt32 {
 		return nil, errors.New("WAD directory exceeds 32-bit limit")
 	}
+	//nolint:gosec // buf.Len() is bounded by math.MaxInt32 above.
 	dirOffset := uint32(buf.Len())
 	for _, e := range entries {
 		var raw [16]byte
@@ -278,6 +282,7 @@ func BuildBytes(ident string, lumps []Lump) ([]byte, error) {
 
 	out := buf.Bytes()
 	copy(out[0:4], ident)
+	//nolint:gosec // len(entries) is bounded by MaxLumps above.
 	binary.LittleEndian.PutUint32(out[4:8], uint32(len(entries)))
 	binary.LittleEndian.PutUint32(out[8:12], dirOffset)
 	return out, nil

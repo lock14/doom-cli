@@ -40,7 +40,7 @@ func isZip(filePath string) bool {
 	if err != nil {
 		return false
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	var buf [4]byte
 	if _, err := io.ReadFull(f, buf[:]); err != nil {
@@ -72,7 +72,7 @@ func (d *Downloader) extractFromZip(
 	if err != nil {
 		return fmt.Errorf("failed opening zip: %w", err)
 	}
-	defer zr.Close()
+	defer func() { _ = zr.Close() }()
 
 	cleanWadsDir := filepath.Clean(d.WadsDir)
 	aliasCat := &catalog.Catalog{Presets: presets}
@@ -369,7 +369,7 @@ func extractZipFile(zf *zip.File, targetDir, destPath string, maxBytes int64) (i
 	if err != nil {
 		return 0, err
 	}
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 
 	written, _, err := fsutil.WriteLimitedReaderAtomic(cleanDest, rc, maxBytes, 0o644)
 	return written, err

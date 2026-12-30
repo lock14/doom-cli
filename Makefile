@@ -1,5 +1,6 @@
 BIN ?= bin/doom
 PREFIX ?= $(HOME)/.local/bin
+GOLANGCI_LINT ?= golangci-lint
 TW_LINT ?= tw-lint
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
 COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo "none")
@@ -16,7 +17,7 @@ help:
 	@echo "  make install      - Install binary to $(PREFIX)/doom"
 	@echo "  make test         - Run full Go test suite with -race and -shuffle=on"
 	@echo "  make bench        - Run performance benchmarks with allocation tracking"
-	@echo "  make lint         - Run go vet and revive static analysis"
+	@echo "  make lint         - Run golangci-lint (or go vet and revive fallback)"
 	@echo "  make docs-lint    - Run doom-dev lint and optional tw-lint docs verification"
 	@echo "  make build-docs   - Regenerate docs/reference.md preset table from catalog/*.json"
 	@echo "  make format       - Run gofmt -s to format all Go source files"
@@ -51,11 +52,16 @@ tidy:
 	@go mod download
 
 lint:
-	@echo "Running go vet..."
-	@go vet ./...
-	@if command -v revive >/dev/null 2>&1; then \
-		echo "Running revive..."; \
-		revive -config revive.toml -formatter friendly -set_exit_status ./...; \
+	@if command -v $(GOLANGCI_LINT) >/dev/null 2>&1; then \
+		echo "Running golangci-lint..."; \
+		$(GOLANGCI_LINT) run ./...; \
+	else \
+		echo "Running go vet..."; \
+		go vet ./...; \
+		if command -v revive >/dev/null 2>&1; then \
+			echo "Running revive..."; \
+			revive -config revive.toml -formatter friendly -set_exit_status ./...; \
+		fi; \
 	fi
 
 docs-lint:

@@ -25,6 +25,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0 # Full history is required to compare against base branch
+          persist-credentials: false
 
       - name: Determine changed packages
         id: set-matrix
@@ -52,8 +53,8 @@ jobs:
 
           PKGS=()
           for dir in $(echo "$GO_FILES" | xargs -n1 dirname | sort -u); do
-            # Skip root directory if no benchmark files exist in it
-            if [ "$dir" = "." ]; then
+            # Skip directories without benchmark files (such as root or packages without *_bench_test.go)
+            if [ "$dir" = "." ] || ! compgen -G "$dir/*_bench_test.go" >/dev/null; then
               continue
             fi
             # Check if the directory exists in both base branch (to compare against) and current HEAD
@@ -94,6 +95,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0 # Full history is required to compare against base branch
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
@@ -102,8 +104,8 @@ jobs:
 
       - name: Install benchstat and benchdiff
         run: |
-          go install golang.org/x/perf/cmd/benchstat@latest
-          go install filippo.io/mostly-harmless/benchdiff@latest
+          go install golang.org/x/perf/cmd/benchstat@v0.0.0-20261209194708-331cfee220ce
+          go install filippo.io/mostly-harmless/benchdiff@v0.0.0-20261229161507-d814715e66b1
 
       - name: Run benchdiff (Performance Regression Check)
         env:

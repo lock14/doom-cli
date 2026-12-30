@@ -85,7 +85,7 @@ func createBackupUnpruned(path string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("reading %s for backup: %w", path, err)
 	}
-	defer in.Close()
+	defer func() { _ = in.Close() }()
 
 	ts := time.Now().Format("20060102150405")
 	tmpPath, err := writeReaderTemp(path, in, info.Mode().Perm(), nil)
@@ -293,7 +293,7 @@ func WriteLimitedReaderAtomic(
 	if maxBytes <= 0 {
 		maxBytes = MaxExtractFileBytes
 	}
-	if maxBytes >= math.MaxInt64 {
+	if maxBytes == math.MaxInt64 {
 		maxBytes = math.MaxInt64 - 1
 	}
 	lr := &io.LimitedReader{R: r, N: maxBytes + 1}
@@ -343,7 +343,7 @@ func CopyFileLimitedContext(
 	if err != nil {
 		return 0, "", err
 	}
-	defer in.Close()
+	defer func() { _ = in.Close() }()
 
 	return WriteLimitedReaderAtomic(dst, contextReader{ctx: ctx, r: in}, maxBytes, perm)
 }
@@ -355,7 +355,7 @@ func CopyFileAtomic(src, dst string, perm os.FileMode) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer in.Close()
+	defer func() { _ = in.Close() }()
 
 	_, backupPath, err := WriteReaderAtomic(dst, in, perm)
 	return backupPath, err
@@ -625,7 +625,7 @@ func DownloadVerifiedContext(
 	if err != nil {
 		return 0, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
