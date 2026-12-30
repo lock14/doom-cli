@@ -6,7 +6,6 @@
 [![Benchmarks](https://img.shields.io/github/actions/workflow/status/lock14/doom-cli/benchmark.yml?branch=main&label=Benchmarks)](https://github.com/lock14/doom-cli/actions/workflows/benchmark.yml)
 [![Security](https://img.shields.io/github/actions/workflow/status/lock14/doom-cli/security.yml?branch=main&label=Security)](https://github.com/lock14/doom-cli/actions/workflows/security.yml)
 [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/lock14/doom-cli?label=OpenSSF%20Scorecard)](https://scorecard.dev/viewer/?uri=github.com/lock14/doom-cli)
-[![Coverage](https://img.shields.io/codecov/c/github/lock14/doom-cli)](https://codecov.io/gh/lock14/doom-cli)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 `doom-cli` is a cross-platform command-line launcher and curated preset manager for classic Doom source ports
