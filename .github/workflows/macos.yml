@@ -1,0 +1,60 @@
+name: macOS CI
+
+on:
+  pull_request:
+    branches: [ main ]
+    paths-ignore:
+      - 'README.md'
+      - 'CONTRIBUTING.md'
+      - 'AGENTS.md'
+      - 'SECURITY.md'
+      - 'llms.txt'
+      - 'docs/**'
+      - '.agents/**'
+      - 'skills/**'
+      - 'assets/**'
+  schedule:
+    # Weekly off-peak check on latest macOS runner (Mondays 06:00 UTC)
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  macos-test:
+    name: Test and Build (${{ github.event_name == 'pull_request' && 'macos-15' || 'macos-latest' }})
+    runs-on: ${{ github.event_name == 'pull_request' && 'macos-15' || 'macos-latest' }}
+    timeout-minutes: 25
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: 'stable'
+
+      - name: Run tests (macOS with race detector)
+        run: go test -v -race -shuffle=on ./...
+
+      - name: Build binary
+        run: |
+          mkdir -p bin
+          go build -o bin/doom ./cmd/doom
+
+      - name: Verify CLI commands
+        run: |
+          ./bin/doom --version
+          ./bin/doom --help
+          ./bin/doom engines list
+          ./bin/doom wads list
+          ./bin/doom wads lint
+          ./bin/doom config show
+          ./bin/doom setup --help
