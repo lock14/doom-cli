@@ -165,7 +165,7 @@ func LoadThemeFile(path string) (Theme, error) {
 	if err != nil {
 		return Theme{}, fmt.Errorf("reading theme file: %w", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	fi, err := f.Stat()
 	if err != nil {

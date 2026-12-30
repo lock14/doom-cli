@@ -93,7 +93,7 @@ func UninstallPreset(
 		return 0, openRootErr
 	}
 	if primaryRoot != nil {
-		defer primaryRoot.Close()
+		defer func() { _ = primaryRoot.Close() }()
 	}
 
 	removed := 0

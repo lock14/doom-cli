@@ -247,7 +247,7 @@ func TestRenderWindowsBackslashAndCRLFNormalization(t *testing.T) {
 	winPaths := &config.Paths{
 		SoundFontFile: `D:\Games\Doom\soundfonts\GeneralUser-GS.sf2`,
 	}
-	renderedAuto := string(RenderAutoexecWithRate(winPaths, 165))
+	renderedAuto := RenderAutoexecWithRate(winPaths, 165)
 	if !strings.Contains(renderedAuto, `fluid_patchset "D:/Games/Doom/soundfonts/GeneralUser-GS.sf2"`) {
 		t.Fatalf("expected forward-slash fluid_patchset on Windows, got:\n%s", renderedAuto)
 	}
@@ -478,5 +478,97 @@ func TestExtractDSDAUserDiffLastWinsAndSyncWhitespace(t *testing.T) {
 	}
 	if _, err := RenderAutoexecWithRateE(badPaths, 60); err == nil {
 		t.Fatal("expected RenderAutoexecWithRateE to fail on unreadable overlay path")
+	}
+}
+
+func TestHardening_SanitizeDefaultsTargetsAndMissingDiff(t *testing.T) {
+	t.Parallel()
+
+	// SoundFont sanitization strips quotes, CR, LF, and NUL; defaults apply.
+	dirtyPaths := &config.Paths{
+		SoundFontFile: "C:\\sf\\\"bad\r\n\x00.sf2",
+	}
+	auto := RenderAutoexecWithRate(dirtyPaths, 0)
+	if !strings.Contains(auto, "vid_maxfps 60") {
+		t.Errorf("expected rate<=0 to default to 60 in autoexec.cfg")
+	}
+	if !strings.Contains(auto, `fluid_patchset "C:/sf/bad.sf2"`) {
+		t.Errorf("expected sanitized fluid_patchset, got:\n%s", auto)
+	}
+	dsda := RenderDSDADoomWithRes(dirtyPaths, "")
+	if !strings.Contains(dsda, `screen_resolution               "1920x1080"`) {
+		t.Errorf("expected empty res to default to 1920x1080 in dsda-doom.cfg")
+	}
+	if !strings.Contains(dsda, `snd_soundfont                   "C:\sf\bad.sf2"`) {
+		t.Errorf("expected sanitized snd_soundfont, got:\n%s", dsda)
+	}
+
+	// applyDSDAOverlay appends unknown keys; filterAutoexecOverlayLines trims blanks.
+	appended := applyDSDAOverlay("sfx_volume 8\n", "custom_extra_key 42\n")
+	if !strings.Contains(appended, "custom_extra_key") || !strings.Contains(appended, "42") {
+		t.Errorf("expected applyDSDAOverlay to append new key, got:\n%s", appended)
+	}
+	kept := filterAutoexecOverlayLines("\n\n  bind \"k\" \"+left\"  \n\n")
+	if len(kept) != 1 || kept[0] != "  bind \"k\" \"+left\"" {
+		t.Errorf("unexpected filterAutoexecOverlayLines result: %q", kept)
+	}
+
+	// Single-target SaveUserConfigs / ResetUserConfigs and missing diff files.
+	tmpDir := t.TempDir()
+	paths := &config.Paths{
+		SoundFontFile: filepath.Join(tmpDir, "GeneralUser-GS.sf2"),
+		UZDoomDir:     filepath.Join(tmpDir, "uzdoom"),
+		DSDADir:       filepath.Join(tmpDir, "dsda"),
+		PortCfgDir:    filepath.Join(tmpDir, "portcfg"),
+	}
+	var diffBuf bytes.Buffer
+	if hasDiff, err := DiffConfigsWithDisplay(paths, "1920x1080", 60, &diffBuf); err != nil || !hasDiff {
+		t.Fatalf("DiffConfigsWithDisplay on missing files = (%v, %v), want (true, nil)", hasDiff, err)
+	}
+	if err := SaveUserConfigs(paths, "bogus", io.Discard); err == nil {
+		t.Fatal("expected unknown target error from SaveUserConfigs")
+	}
+	if _, err := ResetUserConfigs(paths, "bogus", io.Discard); err == nil {
+		t.Fatal("expected unknown target error from ResetUserConfigs")
+	}
+	if removed, err := ResetUserConfigs(paths, "all", io.Discard); err != nil || removed {
+		t.Fatalf("ResetUserConfigs on empty dir = (%v, %v), want (false, nil)", removed, err)
+	}
+
+	if err := DeployConfigsWithDisplay(paths, "1920x1080", 60, true, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	autoPath := filepath.Join(paths.UZDoomDir, "autoexec.cfg")
+	rawAuto, _ := os.ReadFile(autoPath)
+	_ = os.WriteFile(autoPath, append(rawAuto, []byte("\nbind \"k\" \"+left\"\n")...), 0o644)
+
+	var out bytes.Buffer
+	if err := SaveUserConfigs(paths, "uzdoom", &out); err != nil {
+		t.Fatalf("SaveUserConfigs(uzdoom) failed: %v", err)
+	}
+	if !strings.Contains(out.String(), "1 UZDoom override line") {
+		t.Errorf("expected singular '1 UZDoom override line', got %q", out.String())
+	}
+
+	// Revert live autoexec.cfg to stock defaults; SaveUserConfigs clears overlay.
+	_ = os.WriteFile(autoPath, rawAuto, 0o644)
+	out.Reset()
+	if err := SaveUserConfigs(paths, "uzdoom", &out); err != nil {
+		t.Fatalf("SaveUserConfigs(uzdoom reset) failed: %v", err)
+	}
+	if !strings.Contains(out.String(), "Cleared") {
+		t.Errorf("expected overlay cleared message, got %q", out.String())
+	}
+
+	// DSDA single-key singular message.
+	dsdaPath := filepath.Join(paths.DSDADir, "dsda-doom.cfg")
+	rawDSDA, _ := os.ReadFile(dsdaPath)
+	_ = os.WriteFile(dsdaPath, append(rawDSDA, []byte("\nmy_single_key 7\n")...), 0o644)
+	out.Reset()
+	if err := SaveUserConfigs(paths, "dsda-doom", &out); err != nil {
+		t.Fatalf("SaveUserConfigs(dsda-doom) failed: %v", err)
+	}
+	if !strings.Contains(out.String(), "1 DSDA-Doom override key") {
+		t.Errorf("expected singular '1 DSDA-Doom override key', got %q", out.String())
 	}
 }

@@ -60,7 +60,7 @@ func swapDirectoryAtomic(stagedDir, appDest string) error {
 	if err != nil {
 		return fmt.Errorf("creating backup staging directory for %s: %w", appDest, err)
 	}
-	defer os.RemoveAll(backupParent)
+	defer func() { _ = os.RemoveAll(backupParent) }()
 	backupDir := filepath.Join(backupParent, filepath.Base(appDest))
 
 	hadExisting := false
@@ -189,7 +189,7 @@ func (ins *Installer) extractZipMacAppBundle(
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(stageParent)
+	defer func() { _ = os.RemoveAll(stageParent) }()
 
 	stagedApp, err := fsutil.SafeJoin(stageParent, appBundleName)
 	if err != nil {
@@ -203,7 +203,7 @@ func (ins *Installer) extractZipMacAppBundle(
 	if err != nil {
 		return err
 	}
-	defer appRoot.Close()
+	defer func() { _ = appRoot.Close() }()
 
 	var symlinks []*zip.File
 	var symlinkRels []string
@@ -312,7 +312,7 @@ func extractRootZipEntry(appRoot *os.Root, zf *zip.File, cleanRel string, perm o
 	if err != nil {
 		return 0, err
 	}
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 
 	outFile, err := appRoot.OpenFile(cleanRel, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, perm)
 	if err != nil {
@@ -389,7 +389,7 @@ func extractSafeBundleSymlink(
 	if err != nil {
 		return err
 	}
-	defer rc.Close()
+	defer func() { _ = rc.Close() }()
 
 	linkBytes, err := io.ReadAll(io.LimitReader(rc, 4097))
 	if err != nil {
@@ -409,7 +409,7 @@ func copyDirConfinedToRoot(ctx context.Context, srcDir, stagedApp string) error 
 	if err != nil {
 		return err
 	}
-	defer appRoot.Close()
+	defer func() { _ = appRoot.Close() }()
 
 	type pendingLink struct {
 		rel    string
@@ -472,6 +472,7 @@ func copyDirConfinedToRoot(ctx context.Context, srcDir, stagedApp string) error 
 				return mkErr
 			}
 		}
+		//nolint:gosec // Reads from read-only source; writes stay in appRoot.
 		in, openErr := os.Open(srcPath)
 		if openErr != nil {
 			return openErr
@@ -534,7 +535,7 @@ func (ins *Installer) extractDMGBinary(dmgPath, targetName, dest string) error {
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(mountPoint)
+	defer func() { _ = os.RemoveAll(mountPoint) }()
 
 	detach := func() {
 		dCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -594,7 +595,7 @@ func (ins *Installer) extractDMGBinary(dmgPath, targetName, dest string) error {
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(stageParent)
+	defer func() { _ = os.RemoveAll(stageParent) }()
 
 	stagedApp, err := fsutil.SafeJoin(stageParent, appBundleName)
 	if err != nil {

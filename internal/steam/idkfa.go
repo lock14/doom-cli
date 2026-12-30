@@ -57,7 +57,7 @@ func SynthesizeIDKFAWAD(srcExtrasPath, dstPath string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	_, entries, err := wadfmt.ReadDirectory(f, fileSize)
 	if err != nil {

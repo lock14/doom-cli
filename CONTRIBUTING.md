@@ -357,7 +357,7 @@ The repository includes a `Makefile` for developer verification and local builds
 | `make install` | `cp bin/doom $(PREFIX)/doom` | Builds and installs binary to `~/.local/bin/doom` |
 | `make test` | `go test -v -race -shuffle=on ./...` | Runs test suite under race detector with randomized order |
 | `make bench` | `go test -bench=. -benchmem ./...` | Runs performance benchmarks with allocation tracking |
-| `make lint` | `go vet && revive` | Performs static analysis via `go vet` and Revive |
+| `make lint` | `golangci-lint` (or `go vet` and `revive`) | Runs `.golangci.yml` checks with `go vet` and Revive fallback |
 | `make docs-lint` | `doom-dev lint` and `tw-lint` | Runs repo lint plus optional `tw-lint docs .` using `.tw-lint.yaml` |
 | `make build-docs` | `doom-dev build .` | Synchronizes curated `catalog/*.json` preset table into `docs/reference.md` |
 | `make format` | `gofmt -s -w .` | Simplifies and formats all Go source files |
@@ -386,8 +386,9 @@ The repository includes a `Makefile` for developer verification and local builds
     maintainer-only `internal/repolint`, use singular domain package names (`portcfg`, `wadfmt`, `fsutil`), and share
     binary WAD lump primitives via `internal/wadfmt`. Split `.go` and `*_test.go` files before they exceed roughly
     `900` to `1,000` lines.
-*   **Static analysis**: Code must pass `go vet ./...` and `revive -config revive.toml -formatter friendly ./...`
-    with zero warnings.
+*   **Static analysis**: Code must pass `golangci-lint run ./...` (configured in `.golangci.yml`) with zero warnings.
+    Without `golangci-lint` installed, `make lint` falls back to `go vet ./...` and
+    `revive -config revive.toml -formatter friendly -set_exit_status ./...`.
 
 ## Testing conventions
 
@@ -396,6 +397,15 @@ The repository includes a `Makefile` for developer verification and local builds
     `-shuffle=on` (test order randomization).
 *   **Filesystem isolation**: File resolution, deployment, and extraction tests must execute within isolated
     temporary directories (`t.TempDir()` or `os.MkdirTemp`) and clean up completely.
+*   **Native Go fuzzing**: Keep `Fuzz*` targets (with built-in round-trip and containment invariants) in
+    `*_fuzz_test.go` for parsers, path confinement, archive extraction, and shell-argument round-trips. Run smoke
+    checks with `go test -fuzz=<Name> -fuzztime=3s ./internal/<pkg>` and deeper runs with `-fuzztime=30s`.
+*   **Selective mutation testing**: Run
+    `go run github.com/go-gremlins/gremlins/cmd/gremlins@latest unleash --output-statuses=l ./internal/<pkg>` on
+    high-stakes invariant cores (`fsutil`, `wadfmt`, `portcfg`, `wad`, and `catalog`) to expose assertion blind spots.
+    Ignore benign equivalent mutants and avoid overfitting tests to internal layout.
+*   **Clean-room audit stopping rule**: Run one full repository audit plus at most one narrow diff-scoped verification
+    pass on the resulting fixes, stopping once Critical and High findings reach zero.
 *   **Catalog lint, doc parity, and path invariant tests**: Every test run includes automated validation that:
     1. Curated entities in `catalog/*.json` pass strict schema validation and synchronize with `docs/reference.md`.
     2. Public Cobra commands, flags, `config.json` keys, and built-in themes appear in `docs/reference.md` tables,
@@ -420,8 +430,9 @@ The repository includes a `Makefile` for developer verification and local builds
 *   **Mandatory synchronization and linting**: Whenever presets, engine settings, build targets, or CLI mechanics
     change, update Go doc comments and coupled Markdown docs in the same pull request. Synchronize player docs
     (`README.md`, `docs/`, `skills/doom-cli/SKILL.md`) alongside contributor and index surfaces (`CONTRIBUTING.md`,
-    `AGENTS.md`, `.agents/`, and `llms.txt`). Run `make docs-lint` to execute `go run ./cmd/doom-dev lint .` and optional `tw-lint`
-    checks (from [lock14/agent-skills](https://github.com/lock14/agent-skills)) using [`.tw-lint.yaml`](.tw-lint.yaml).
+    `AGENTS.md`, `.agents/`, and `llms.txt`). Run `make docs-lint` to execute `go run ./cmd/doom-dev lint .` and
+    optional `tw-lint` checks (from [lock14/agent-skills](https://github.com/lock14/agent-skills)) using
+    [`.tw-lint.yaml`](.tw-lint.yaml).
 
 ## Pre-completion verification checklist
 
@@ -451,9 +462,10 @@ make check
 
 ## Releasing
 
-Pushing an annotated `vX.Y.Z` tag on `main` triggers [`.github/workflows/release.yml`](.github/workflows/release.yml)
-and publishes cross-platform archives (`linux`, `darwin`, and `windows` for `amd64` and `arm64`) plus `checksums.txt`
-via GoReleaser (`.goreleaser.yaml`):
+Pushing an annotated `vX.Y.Z` tag on `main` triggers [`.github/workflows/release.yml`](.github/workflows/release.yml).
+The workflow runs a pre-release `verify` gate (`golangci-lint`, `doom-dev lint`, `-race` tests, and `govulncheck`),
+builds cross-platform archives (`linux`, `darwin`, and `windows` for `amd64` and `arm64`) with per-archive SPDX SBOMs
+and `checksums.txt` via GoReleaser (`.goreleaser.yaml`) and Syft, and attaches GitHub build provenance attestations:
 
 ```bash
 git checkout main && git pull --ff-only origin main

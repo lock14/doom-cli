@@ -256,6 +256,6 @@ archetypes:
 ### [P4] non-TTY fallback to plain text list output
 
 *   **Project rule**: When standard input or output is non-interactive, `doom wads`, `doom engines`, and `doom config`
-    fall back to their plain text list/show commands (`wads list`, `engines list`, `config show`) matching Unix
+    fall back to their plain text list and show commands (`wads list`, `engines list`, `config show`) matching Unix
     piping conventions.
 *   **Reason**: Keeps scripted and piped invocations non-blocking and consistent across all three interactive pillars.

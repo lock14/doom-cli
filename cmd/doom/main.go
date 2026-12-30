@@ -333,6 +333,7 @@ func parseRootInvocationDetailed(rawArgs []string) (rootInvocation, error) {
 			if i+1 >= len(rawArgs) {
 				return rootInvocation{}, fmt.Errorf("flag needs an argument: %s", arg)
 			}
+			//nolint:gosec // i+1 < len(rawArgs) is verified above.
 			engineVal := strings.TrimSpace(rawArgs[i+1])
 			if engineVal == "" {
 				return rootInvocation{}, fmt.Errorf("engine name cannot be empty")

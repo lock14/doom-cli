@@ -145,3 +145,183 @@ func TestReadAtExactEOFAndStreamingValidation(t *testing.T) {
 		t.Fatal("expected error when section reader yields fewer bytes than Size")
 	}
 }
+
+type shortEOFReaderAt struct {
+	data []byte
+}
+
+func (s shortEOFReaderAt) ReadAt(p []byte, off int64) (int, error) {
+	if off >= int64(len(s.data)) {
+		return 0, io.EOF
+	}
+	n := copy(p, s.data[off:])
+	return n, io.EOF
+}
+
+func TestReadDirectoryAndExtractLump_Boundaries(t *testing.T) {
+	t.Parallel()
+
+	// nil ReaderAt with sufficient dataLen fails.
+	if _, _, err := ReadDirectory(nil, 128); err == nil {
+		t.Fatal("expected error for nil ReaderAt")
+	}
+	// Exact 12-byte header with no directory space fails.
+	if _, _, err := ReadDirectory(bytes.NewReader(make([]byte, 12)), 12); err == nil {
+		t.Fatal("expected error for 12-byte buffer")
+	}
+	// Short read returning io.EOF fails.
+	if _, _, err := ReadDirectory(shortEOFReaderAt{data: []byte("PWAD")}, 64); err == nil {
+		t.Fatal("expected error for short EOF read")
+	}
+
+	// Build a 1-lump PWAD (12 header + 16 dir = 28 bytes).
+	pwad, err := BuildBytes("PWAD", []Lump{{Name: "EMPTY", Data: nil}})
+	if err != nil {
+		t.Fatalf("BuildBytes failed: %v", err)
+	}
+	if len(pwad) != 28 {
+		t.Fatalf("expected 28-byte PWAD, got %d", len(pwad))
+	}
+	// Exact directory boundary succeeds; one byte short fails.
+	if _, _, err := ReadDirectory(bytes.NewReader(pwad), 28); err != nil {
+		t.Fatalf("expected exact boundary 28 to succeed: %v", err)
+	}
+	if _, _, err := ReadDirectory(bytes.NewReader(pwad), 27); err == nil {
+		t.Fatal("expected boundary 27 to fail")
+	}
+	// dirOffset == 11 fails.
+	badOffset := append([]byte(nil), pwad...)
+	badOffset[8] = 11
+	if _, _, err := ReadDirectory(bytes.NewReader(badOffset), int64(len(badOffset))); err == nil {
+		t.Fatal("expected dirOffset 11 to fail")
+	}
+	// numLumps == MaxLumps + 1 fails.
+	tooManyHdr := []byte("PWAD\x01\x00\x01\x00\x0c\x00\x00\x00")
+	if _, _, err := ReadDirectory(bytes.NewReader(tooManyHdr), int64(12+(MaxLumps+1)*16)); err == nil {
+		t.Fatal("expected MaxLumps+1 to fail")
+	}
+
+	// ExtractLump exact maxBytes boundary and empty/whitespace name.
+	payloadWad, err := BuildBytes("PWAD", []Lump{{Name: "DATA", Data: []byte("12345")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := ExtractLump(bytes.NewReader(payloadWad), int64(len(payloadWad)), "DATA", 5); !ok ||
+		string(got) != "12345" {
+		t.Fatalf("ExtractLump exact maxBytes=5 = (%q, %v), want (\"12345\", true)", string(got), ok)
+	}
+	if _, ok := ExtractLump(bytes.NewReader(payloadWad), int64(len(payloadWad)), "DATA", 4); ok {
+		t.Fatal("expected ExtractLump maxBytes=4 to fail")
+	}
+	if _, ok := ExtractLump(bytes.NewReader(payloadWad), int64(len(payloadWad)), "   ", 10); ok {
+		t.Fatal("expected ExtractLump with blank name to fail")
+	}
+
+	// Leading-NUL lump name truncates to empty string.
+	nulNameWad := []byte("PWAD\x01\x00\x00\x00\x0c\x00\x00\x00\x0c\x00\x00\x00\x00\x00\x00\x00\x00ABCDEFG")
+	_, nulEntries, err := ReadDirectory(bytes.NewReader(nulNameWad), int64(len(nulNameWad)))
+	if err != nil {
+		t.Fatalf("ReadDirectory leading-NUL lump failed: %v", err)
+	}
+	if len(nulEntries) != 1 || nulEntries[0].Name != "" {
+		t.Fatalf("expected leading-NUL lump name to truncate to empty, got %+v", nulEntries)
+	}
+
+	// Corrupt lump bounds: Offset+Size > dataLen and Offset < 12 are skipped.
+	badSizeWad := []byte("PWAD\x01\x00\x00\x00\x0c\x00\x00\x00\x0c\x00\x00\x00\x64\x00\x00\x00BAD\x00\x00\x00\x00\x00")
+	if _, ok := ExtractLump(bytes.NewReader(badSizeWad), int64(len(badSizeWad)), "BAD", 1024); ok {
+		t.Fatal("expected ExtractLump to skip lump with Offset+Size > dataLen")
+	}
+	badOffWad := []byte("PWAD\x01\x00\x00\x00\x0c\x00\x00\x00\x04\x00\x00\x00\x04\x00\x00\x00BAD\x00\x00\x00\x00\x00")
+	if _, ok := ExtractLump(bytes.NewReader(badOffWad), int64(len(badOffWad)), "BAD", 1024); ok {
+		t.Fatal("expected ExtractLump to skip lump with Offset < 12")
+	}
+}
+
+type singleCallEOFReader struct {
+	data []byte
+	done bool
+}
+
+func (s *singleCallEOFReader) Read(p []byte) (int, error) {
+	if s.done {
+		return 0, io.EOF
+	}
+	n := copy(p, s.data)
+	s.done = true
+	return n, io.EOF
+}
+
+func TestBuildBytesAndStreamingPWAD_Boundaries(t *testing.T) {
+	t.Parallel()
+
+	// Empty slice and empty Names-only payloads fail.
+	if _, _, err := NewStreamingPWADReader(nil); err == nil {
+		t.Fatal("expected error for nil payloads")
+	}
+	if _, _, err := NewStreamingPWADReader([]SectionPayload{{Names: nil, Size: 0}}); err == nil {
+		t.Fatal("expected error for payload with no names")
+	}
+
+	// Zero-byte marker lump with nil reader succeeds; extra bytes from reader
+	// are truncated cleanly at Size.
+	stream, count, err := NewStreamingPWADReader([]SectionPayload{
+		{Reader: nil, Size: 0, Names: []string{"MARKER"}},
+		{Reader: bytes.NewReader([]byte("abcdef")), Size: 3, Names: []string{"TRIM"}},
+	})
+	if err != nil || count != 2 {
+		t.Fatalf("NewStreamingPWADReader = (%d, %v), want (2, nil)", count, err)
+	}
+	// Read in 1-byte chunks to exercise exactSizeReader partial buffer path.
+	var out bytes.Buffer
+	one := make([]byte, 1)
+	for {
+		n, rErr := stream.Read(one)
+		if n > 0 {
+			out.Write(one[:n])
+		}
+		if rErr == io.EOF {
+			break
+		}
+		if rErr != nil {
+			t.Fatalf("1-byte stream read error: %v", rErr)
+		}
+	}
+	got, ok := ExtractLump(bytes.NewReader(out.Bytes()), int64(out.Len()), "TRIM", 16)
+	if !ok || string(got) != "abc" {
+		t.Fatalf("ExtractLump(TRIM) = (%q, %v), want (\"abc\", true)", string(got), ok)
+	}
+
+	// BuildBytes validates ident and MaxLumps.
+	if _, err := BuildBytes("ZWAD", nil); err == nil {
+		t.Fatal("expected error for invalid ident ZWAD")
+	}
+	if _, err := BuildBytes("PWAD", make([]Lump, MaxLumps+1)); err == nil {
+		t.Fatal("expected error for MaxLumps+1 in BuildBytes")
+	}
+	iwad, err := BuildBytes("IWAD", []Lump{{Name: "PLAYPAL", Data: []byte{1, 2, 3}}})
+	if err != nil {
+		t.Fatalf("BuildBytes IWAD failed: %v", err)
+	}
+	hdr, _, err := ReadDirectory(bytes.NewReader(iwad), int64(len(iwad)))
+	if err != nil || hdr.Ident != "IWAD" {
+		t.Fatalf("expected IWAD header, got %+v err=%v", hdr, err)
+	}
+
+	// Reader returning (n, io.EOF) on the exact final byte succeeds.
+	eofPayload := []byte("exact-eof")
+	eofStream, eofCount, err := NewStreamingPWADReader([]SectionPayload{
+		{Reader: &singleCallEOFReader{data: eofPayload}, Size: uint32(len(eofPayload)), Names: []string{"EXACT"}},
+	})
+	if err != nil || eofCount != 1 {
+		t.Fatalf("NewStreamingPWADReader exact-EOF = (%d, %v), want (1, nil)", eofCount, err)
+	}
+	eofOut, err := io.ReadAll(eofStream)
+	if err != nil {
+		t.Fatalf("ReadAll on single-call EOF reader failed: %v", err)
+	}
+	gotEOF, ok := ExtractLump(bytes.NewReader(eofOut), int64(len(eofOut)), "EXACT", 64)
+	if !ok || !bytes.Equal(gotEOF, eofPayload) {
+		t.Fatalf("ExtractLump(EXACT) = (%q, %v), want (%q, true)", string(gotEOF), ok, string(eofPayload))
+	}
+}

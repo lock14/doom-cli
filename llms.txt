@@ -167,8 +167,8 @@ Settings resolve in two-tier precedence order (`config.json` takes precedence ov
 - **Archive and download security**: Prevents Zip Slip and path traversal via `fsutil.CleanRel`, `fsutil.SafeJoin`, and
   `fsutil.WriteLimitedReaderAtomic`. Rejects HTTPS-to-HTTP downgrades and enforces streaming SHA-256 verification via
   `fsutil.DownloadVerifiedContext` (`fsutil.UserAgent` `"doom-cli/2.0"`) on curated sources and `GeneralUser-GS.sf2`.
-- **Strict line limits**: Enforces 120 columns on Go code and Markdown (`revive.toml`, `.editorconfig`, `.tw-lint.yaml`)
-  and 80 columns on Go source comments.
+- **Strict line limits**: Enforces 120 columns on Go code and Markdown (`.golangci.yml`, `revive.toml`, `.editorconfig`,
+  `.tw-lint.yaml`) and 80 columns on Go source comments.
 
 ## References
 

@@ -20,6 +20,55 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check commit identities
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          ACTOR: ${{ github.actor }}
+          REPO_OWNER: ${{ github.repository_owner }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            RANGE="origin/${BASE_REF}..HEAD"
+          else
+            RANGE="HEAD"
+          fi
+
+          STATUS=0
+          check_identity() {
+            local sha="$1" role="$2" name="$3" email="$4"
+            local domain="${email##*@}"
+
+            if [[ ! "$email" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || \
+               [[ "${domain,,}" =~ (^|\.)(corp|internal|intranet|local|lan|localhost)(\.|$) ]]; then
+              echo "ERROR: Commit $sha has disallowed $role email '$email'."
+              STATUS=1
+            fi
+
+            if { [ "$EVENT_NAME" = "pull_request" ] && [ "$ACTOR" = "$REPO_OWNER" ]; } || \
+               [[ "${name,,}" == "brian bechtel" ]] || [[ "${name,,}" == "${REPO_OWNER,,}" ]]; then
+              if [[ ! "${domain,,}" =~ ^(users\.noreply\.github\.com|noreply\.github\.com|github\.com|gmail\.com|outlook\.com)$ ]]; then
+                echo "ERROR: Commit $sha uses unapproved maintainer $role email '$email'."
+                STATUS=1
+              fi
+            fi
+          }
+
+          while IFS=$'\t' read -r sha an ae cn ce trailers; do
+            [ -z "$sha" ] && continue
+            check_identity "$sha" "author" "$an" "$ae"
+            check_identity "$sha" "committer" "$cn" "$ce"
+
+            while IFS= read -r temail; do
+              [ -z "$temail" ] && continue
+              check_identity "$sha" "trailer" "" "$temail"
+            done < <(printf '%s\n' "$trailers" | grep -oE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' || true)
+          done < <(git log "$RANGE" --format=$'%h\t%an\t%ae\t%cn\t%ce\t%(trailers:only,unfold,separator=%x20)')
+
+          exit "$STATUS"
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
@@ -51,22 +100,21 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version: 'stable'
 
-      - name: Run go vet
-        run: go vet ./...
-
       - name: Run repository lint
         run: go run ./cmd/doom-dev lint .
 
-      - name: Install and run revive
-        run: |
-          go install github.com/mgechev/revive@v1.18.0
-          revive -config revive.toml -formatter friendly -set_exit_status ./...
+      - name: Run golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
+        with:
+          version: v2.15.0
 
   govulncheck:
     name: Vulnerability Scan
@@ -74,6 +122,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
@@ -95,11 +145,20 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version: 'stable'
+
+      - name: Cross-architecture compile check
+        if: runner.os == 'Linux'
+        run: |
+          GOOS=linux GOARCH=arm64 go build -o /dev/null ./cmd/doom
+          GOOS=darwin GOARCH=arm64 go build -o /dev/null ./cmd/doom
+          GOOS=windows GOARCH=arm64 go build -o /dev/null ./cmd/doom
 
       - name: Run tests (Linux with race detector and coverage)
         if: runner.os == 'Linux'

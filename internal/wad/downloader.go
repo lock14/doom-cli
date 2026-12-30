@@ -197,7 +197,7 @@ func (d *Downloader) downloadAndExtract(src catalog.Source, expectedFiles []stri
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(tmpDir)
+	defer func() { _ = os.RemoveAll(tmpDir) }()
 
 	tmpArchive := filepath.Join(tmpDir, "archive.bin")
 	if _, err := fsutil.DownloadVerifiedContext(
@@ -281,7 +281,7 @@ func extractWADLumpFromFile(wadPath, lumpName string) ([]byte, bool, error) {
 	if err != nil {
 		return nil, false, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	fi, err := f.Stat()
 	if err != nil {

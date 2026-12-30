@@ -143,7 +143,7 @@ func printDiff(title, expected, diskPath string, out io.Writer) bool {
 		}
 		return true
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	diskData, err := io.ReadAll(io.LimitReader(f, maxDiffFileBytes+1))
 	if err != nil {
