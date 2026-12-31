@@ -147,3 +147,54 @@ func FuzzBuildAndReadRoundTrip(f *testing.F) {
 		}
 	})
 }
+
+func TestFuzzWadfmt_SeedReachability(t *testing.T) {
+	t.Parallel()
+
+	pwad, err := BuildBytes("PWAD", []Lump{
+		{Name: "MAP01", Data: nil},
+		{Name: "DEHACKED", Data: []byte("Patch File for DeHackEd v3.0\n")},
+	})
+	if err != nil {
+		t.Fatalf("BuildBytes PWAD: %v", err)
+	}
+	iwad, err := BuildBytes("IWAD", []Lump{
+		{Name: "TEST", Data: []byte("hello")},
+	})
+	if err != nil {
+		t.Fatalf("BuildBytes IWAD: %v", err)
+	}
+
+	var sawPWAD, sawIWAD, sawExtracted, sawRejected bool
+	for _, sample := range []struct {
+		data []byte
+		lump string
+	}{
+		{pwad, "DEHACKED"},
+		{iwad, "test"},
+		{[]byte("PWAD"), "TEST"},
+		{[]byte("ZWAD\x01\x00\x00\x00\x0c\x00\x00\x00................"), "TEST"},
+	} {
+		hdr, _, readErr := ReadDirectory(bytes.NewReader(sample.data), int64(len(sample.data)))
+		if readErr != nil {
+			sawRejected = true
+			continue
+		}
+		switch hdr.Ident {
+		case "PWAD":
+			sawPWAD = true
+		case "IWAD":
+			sawIWAD = true
+		}
+		out, ok := ExtractLump(bytes.NewReader(sample.data), int64(len(sample.data)), sample.lump, 1024)
+		if ok && len(out) > 0 {
+			sawExtracted = true
+		}
+	}
+	if !sawPWAD || !sawIWAD || !sawExtracted || !sawRejected {
+		t.Fatalf(
+			"wadfmt seed coverage incomplete: pwad=%v iwad=%v extracted=%v rejected=%v",
+			sawPWAD, sawIWAD, sawExtracted, sawRejected,
+		)
+	}
+}

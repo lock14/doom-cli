@@ -310,3 +310,45 @@ func TestUserDocsConfigKeysAndThemesParity(t *testing.T) {
 		}
 	}
 }
+
+func TestDocParityHelpersCanary(t *testing.T) {
+	t.Parallel()
+
+	if containsFlagToken("use --json-pretty for output", "--json") {
+		t.Fatal("containsFlagToken must reject partial prefix match --json inside --json-pretty")
+	}
+	if !containsFlagToken("use --json for output", "--json") {
+		t.Fatal("containsFlagToken must match standalone --json")
+	}
+	if !containsFlagToken("pass -v to print version", "-v") {
+		t.Fatal("containsFlagToken must match standalone -v")
+	}
+	if containsFlagToken("pass -verbose mode", "-v") {
+		t.Fatal("containsFlagToken must reject partial prefix match -v inside -verbose")
+	}
+
+	if !containsCommandRef("doom config show", "doom config show") {
+		t.Fatal("containsCommandRef must match direct command path")
+	}
+	if !containsCommandRef("doom config [show|get]", "doom config show") {
+		t.Fatal("containsCommandRef must match bracketed alternative")
+	}
+	if containsCommandRef("doom config [show|get]", "doom config reset") {
+		t.Fatal("containsCommandRef must reject missing command")
+	}
+
+	sample := strings.Join([]string{
+		"Intro prose.",
+		"```",
+		"| fenced | row |",
+		"```",
+		"| col1 | col2 |",
+	}, "\n")
+	prose, tables := splitMarkdownProseAndTables(sample)
+	if !strings.Contains(prose, "Intro prose.") || strings.Contains(prose, "col1") {
+		t.Fatalf("unexpected prose split: %q", prose)
+	}
+	if !strings.Contains(tables, "col1") || strings.Contains(tables, "fenced") {
+		t.Fatalf("unexpected tables split: %q", tables)
+	}
+}

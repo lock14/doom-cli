@@ -472,7 +472,9 @@ func TestHardening_PathsLimitsRedirectsAndBackupOrdering(t *testing.T) {
 	if err := safeNil.CheckRedirect(httpsReq, via9); err != nil {
 		t.Fatalf("expected 9 https redirects to succeed, got %v", err)
 	}
-	via10 := append(via9, &http.Request{URL: mustParseURL(t, "https://example.com/hop")})
+	via10 := make([]*http.Request, 10)
+	copy(via10, via9)
+	via10[9] = &http.Request{URL: mustParseURL(t, "https://example.com/hop")}
 	if err := safeNil.CheckRedirect(httpsReq, via10); err == nil ||
 		!strings.Contains(err.Error(), "stopped after 10 redirects") {
 		t.Fatalf("expected 10-redirect error, got %v", err)

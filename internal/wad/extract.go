@@ -86,13 +86,14 @@ func (d *Downloader) extractFromZip(
 			continue
 		}
 		baseLower := strings.ToLower(zipBase(zf.Name))
-		if strings.HasSuffix(baseLower, ".wad") {
+		switch {
+		case strings.HasSuffix(baseLower, ".wad"):
 			wadFiles = append(wadFiles, zf)
-		} else if strings.HasSuffix(baseLower, ".pk3") {
+		case strings.HasSuffix(baseLower, ".pk3"):
 			pk3Files = append(pk3Files, zf)
-		} else if strings.HasSuffix(baseLower, ".deh") || strings.HasSuffix(baseLower, ".bex") {
+		case strings.HasSuffix(baseLower, ".deh") || strings.HasSuffix(baseLower, ".bex"):
 			dehFiles = append(dehFiles, zf)
-		} else if strings.HasSuffix(baseLower, ".txt") {
+		case strings.HasSuffix(baseLower, ".txt"):
 			txtFiles = append(txtFiles, zf)
 		}
 	}
@@ -174,12 +175,13 @@ func (d *Downloader) extractFromZip(
 		// 4. Single-file fallback when the preset expects exactly one file of
 		// that type
 		if match == nil {
-			if strings.HasSuffix(expLower, ".wad") && wadExpCount == 1 && len(wadFiles) == 1 {
+			switch {
+			case strings.HasSuffix(expLower, ".wad") && wadExpCount == 1 && len(wadFiles) == 1:
 				match = wadFiles[0]
-			} else if strings.HasSuffix(expLower, ".pk3") && pk3ExpCount == 1 && len(pk3Files) == 1 {
+			case strings.HasSuffix(expLower, ".pk3") && pk3ExpCount == 1 && len(pk3Files) == 1:
 				match = pk3Files[0]
-			} else if (strings.HasSuffix(expLower, ".deh") || strings.HasSuffix(expLower, ".bex")) &&
-				dehExpCount == 1 && len(dehFiles) == 1 {
+			case (strings.HasSuffix(expLower, ".deh") || strings.HasSuffix(expLower, ".bex")) &&
+				dehExpCount == 1 && len(dehFiles) == 1:
 				match = dehFiles[0]
 			}
 		}

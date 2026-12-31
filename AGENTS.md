@@ -112,7 +112,9 @@ matching domain file before editing its area:
         parsing and building in `internal/wadfmt` (`MaxLumps = 65536`, `io.ReaderAt`).
     *   Split `.go` and co-located `*_test.go` files before roughly `900` to `1,000` lines, wrap Go comments at 80
         columns, and enforce the 120-column code limit (`.golangci.yml`, `revive.toml`) without shadowing Go built-ins.
-    *   Maintain native `Fuzz*` suites for parsers and containment invariants, run `gremlins` selectively on `fsutil`,
-        `wadfmt`, `portcfg`, `wad`, and `catalog`, and stop clean-room audits once Critical and High findings hit zero.
+    *   `doom-dev lint .` enforces AST test-hygiene checks across `*_test.go` files.
+    *   Keep native `Fuzz*` suites with seed-reachability tests for parsers and containment invariants.
+    *   Calibrated mutation floors live in `.gremlins.yaml` and run via `.github/workflows/mutation.yml`.
+    *   Stop clean-room audits once Critical and High findings hit zero.
     *   Never combine `t.Parallel()` with `t.Setenv`, and bind untrusted `${{ github.event.* }}` values through `env:`
         in `.github/workflows/*.yml`.

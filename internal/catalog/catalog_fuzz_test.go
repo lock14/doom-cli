@@ -6,19 +6,48 @@ import (
 	"unicode/utf8"
 )
 
-func FuzzDecodeEntity(f *testing.F) {
-	f.Add([]byte(`{"schema-version":1,"kind":"engine","id":"woof","args-style":"boom"}`))
-	f.Add([]byte(
-		`{"schema-version":1,"kind":"preset","id":"foo","name":"Foo","engine":"dsda-doom","iwad":"DOOM2.WAD"}`,
-	))
-	f.Add([]byte(
+var decodeEntityFuzzSeeds = [][]byte{
+	[]byte(`{"schema-version":1,"kind":"engine","id":"woof","args-style":"boom"}`),
+	[]byte(`{"schema-version":1,"kind":"preset","id":"foo","name":"Foo","engine":"dsda-doom","iwad":"DOOM2.WAD"}`),
+	[]byte(
 		`{"schema-version":1,"kind":"override","target":{"kind":"preset","id":"doom"},"set":{"args":["-skill","4"]}}`,
-	))
-	f.Add([]byte("\xef\xbb\xbf" + `{"schema-version":1,"kind":"engine","id":"crispy"}`))
-	f.Add([]byte(`{"schema-version":1,"kind":"engine","id":"bad"}{}`))
-	f.Add([]byte(`{"schema-version":1,"kind":"engine","id":"bad","unknown":true}`))
-	f.Add([]byte(`{}`))
-	f.Add([]byte(``))
+	),
+	[]byte("\xef\xbb\xbf" + `{"schema-version":1,"kind":"engine","id":"crispy"}`),
+	[]byte(`{"schema-version":1,"kind":"engine","id":"bad"}{}`),
+	[]byte(`{"schema-version":1,"kind":"engine","id":"bad","unknown":true}`),
+	[]byte(`{}`),
+	[]byte(``),
+}
+
+var decodeTextFuzzSeeds = [][]byte{
+	[]byte("Simple ASCII text\r\nLine 2\rLine 3"),
+	[]byte("Valid UTF-8: café ╔═╗"),
+	{0xc9, 0xcd, 0xbb},
+	{'M', 0x81, 'l', 'l', 'e', 'r'},
+	{0x93, 'h', 'i', 0x94},
+	[]byte("\xd8\xa7\xd9\x84"),
+	{},
+}
+
+var normalizeFindFuzzSeeds = []string{
+	"doom",
+	"doom-ii",
+	"Doom II",
+	"2",
+	"btsx1",
+	"av.wad",
+	"d2twid",
+	"eviternity-ii",
+	"Sigil II",
+	"",
+	"---",
+	"!!!",
+}
+
+func FuzzDecodeEntity(f *testing.F) {
+	for _, s := range decodeEntityFuzzSeeds {
+		f.Add(s)
+	}
 
 	f.Fuzz(func(t *testing.T, data []byte) {
 		ent, err := DecodeEntity(data)
@@ -61,13 +90,9 @@ func FuzzDecodeEntity(f *testing.F) {
 }
 
 func FuzzDecodeText(f *testing.F) {
-	f.Add([]byte("Simple ASCII text\r\nLine 2\rLine 3"))
-	f.Add([]byte("Valid UTF-8: café ╔═╗"))
-	f.Add([]byte{0xc9, 0xcd, 0xbb})
-	f.Add([]byte{'M', 0x81, 'l', 'l', 'e', 'r'})
-	f.Add([]byte{0x93, 'h', 'i', 0x94})
-	f.Add([]byte("\xd8\xa7\xd9\x84"))
-	f.Add([]byte{})
+	for _, s := range decodeTextFuzzSeeds {
+		f.Add(s)
+	}
 
 	f.Fuzz(func(t *testing.T, raw []byte) {
 		out := DecodeText(raw)
@@ -85,21 +110,7 @@ func FuzzNormalizeAndFind(f *testing.F) {
 	if err != nil {
 		f.Fatalf("LoadCurated: %v", err)
 	}
-	seeds := []string{
-		"doom",
-		"doom-ii",
-		"Doom II",
-		"2",
-		"btsx1",
-		"av.wad",
-		"d2twid",
-		"eviternity-ii",
-		"Sigil II",
-		"",
-		"---",
-		"!!!",
-	}
-	for _, s := range seeds {
+	for _, s := range normalizeFindFuzzSeeds {
 		f.Add(s)
 	}
 
@@ -117,4 +128,70 @@ func FuzzNormalizeAndFind(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestFuzzCatalog_SeedReachability(t *testing.T) {
+	t.Parallel()
+
+	var sawEngine, sawPreset, sawOverride, sawErr bool
+	for _, data := range decodeEntityFuzzSeeds {
+		ent, err := DecodeEntity(data)
+		if err != nil {
+			sawErr = true
+			continue
+		}
+		switch {
+		case ent.Engine != nil:
+			sawEngine = true
+		case ent.Preset != nil:
+			sawPreset = true
+		case ent.Override != nil:
+			sawOverride = true
+		}
+	}
+	if !sawEngine || !sawPreset || !sawOverride || !sawErr {
+		t.Fatalf(
+			"decodeEntityFuzzSeeds coverage incomplete: engine=%v preset=%v override=%v err=%v",
+			sawEngine, sawPreset, sawOverride, sawErr,
+		)
+	}
+
+	var sawCRLF, sawUTF8, sawNonUTF8 bool
+	for _, raw := range decodeTextFuzzSeeds {
+		if strings.ContainsRune(string(raw), '\r') {
+			sawCRLF = true
+		}
+		if len(raw) > 0 && utf8.Valid(raw) {
+			sawUTF8 = true
+		}
+		if !utf8.Valid(raw) {
+			sawNonUTF8 = true
+		}
+		out := DecodeText(raw)
+		if strings.ContainsRune(out, '\r') || !utf8.ValidString(out) {
+			t.Fatalf("DecodeText(%x) returned invalid output %q", raw, out)
+		}
+	}
+	if !sawCRLF || !sawUTF8 || !sawNonUTF8 {
+		t.Fatalf(
+			"decodeTextFuzzSeeds coverage incomplete: crlf=%v utf8=%v nonUTF8=%v",
+			sawCRLF, sawUTF8, sawNonUTF8,
+		)
+	}
+
+	cat, err := LoadCurated()
+	if err != nil {
+		t.Fatalf("LoadCurated: %v", err)
+	}
+	var sawFound, sawMiss bool
+	for _, q := range normalizeFindFuzzSeeds {
+		if exact, exErr := cat.FindExact(q); exErr == nil && exact != nil {
+			sawFound = true
+		} else {
+			sawMiss = true
+		}
+	}
+	if !sawFound || !sawMiss {
+		t.Fatalf("normalizeFindFuzzSeeds coverage incomplete: found=%v miss=%v", sawFound, sawMiss)
+	}
 }

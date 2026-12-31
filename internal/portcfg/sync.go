@@ -100,11 +100,12 @@ func computeLineDiff(expLines, actLines []string) []diffEdit {
 	dp := make([]int, (n+1)*cols)
 	for i := n - 1; i >= 0; i-- {
 		for j := m - 1; j >= 0; j-- {
-			if expLines[i] == actLines[j] {
+			switch {
+			case expLines[i] == actLines[j]:
 				dp[i*cols+j] = dp[(i+1)*cols+(j+1)] + 1
-			} else if dp[(i+1)*cols+j] >= dp[i*cols+(j+1)] {
+			case dp[(i+1)*cols+j] >= dp[i*cols+(j+1)]:
 				dp[i*cols+j] = dp[(i+1)*cols+j]
-			} else {
+			default:
 				dp[i*cols+j] = dp[i*cols+(j+1)]
 			}
 		}
@@ -113,13 +114,14 @@ func computeLineDiff(expLines, actLines []string) []diffEdit {
 	var edits []diffEdit
 	i, j := 0, 0
 	for i < n && j < m {
-		if expLines[i] == actLines[j] {
+		switch {
+		case expLines[i] == actLines[j]:
 			i++
 			j++
-		} else if dp[(i+1)*cols+j] >= dp[i*cols+(j+1)] {
+		case dp[(i+1)*cols+j] >= dp[i*cols+(j+1)]:
 			edits = append(edits, diffEdit{op: '-', line: expLines[i]})
 			i++
-		} else {
+		default:
 			edits = append(edits, diffEdit{op: '+', line: actLines[j]})
 			j++
 		}

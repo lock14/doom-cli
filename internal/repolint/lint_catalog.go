@@ -427,6 +427,7 @@ func LintCatalog(rootDir, userDir string) ([]catalog.Diagnostic, error) {
 		}
 
 		lintDocumentation(rootDir, addErr)
+		lintTestHygiene(rootDir, addErr)
 	}
 
 	sort.SliceStable(diags, func(i, j int) bool {

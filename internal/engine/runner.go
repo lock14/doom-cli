@@ -127,7 +127,9 @@ func buildEngineArgs(
 				maps = append(maps, r)
 			}
 		}
-		resolved = append(mods, maps...)
+		resolved = make([]resolvedFile, 0, len(mods)+len(maps))
+		resolved = append(resolved, mods...)
+		resolved = append(resolved, maps...)
 	}
 
 	var orderedFiles []string

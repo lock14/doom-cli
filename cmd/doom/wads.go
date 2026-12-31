@@ -413,11 +413,12 @@ func runWadsShow(cmd *cobra.Command, args []string, asJSON bool) error {
 		for _, f := range p.Files {
 			fpath, fFound := idx.ResolveFileSpec(f)
 			fStatus := "[✗ Missing]"
-			if f.Disabled {
+			switch {
+			case f.Disabled:
 				fStatus = "[Disabled]"
-			} else if fFound {
+			case fFound:
 				fStatus = fmt.Sprintf("[✓ Found: %s]", fpath)
-			} else if f.Optional {
+			case f.Optional:
 				fStatus = "[Optional]"
 			}
 			fmt.Fprintf(out, "    - %-20s %s\n", f.Name, fStatus)

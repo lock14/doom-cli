@@ -1,0 +1,55 @@
+unleash:
+  exclude-files:
+    - "testdata/"
+  threshold:
+    # Run-wide floors stay at 0 so --threshold-min-mutants governs small PR
+    # diffs cleanly; every package is governed by packages below.
+    efficacy: 0
+    mutant-coverage: 0
+    min-mutants: 0
+    packages:
+      # Default floor for any newly added package.
+      github.com/lock14/doom-cli/...:
+        efficacy: 50
+        mutant-coverage: 75
+      github.com/lock14/doom-cli/internal/catalog:
+        efficacy: 67
+        mutant-coverage: 86
+      github.com/lock14/doom-cli/internal/config:
+        efficacy: 76
+        mutant-coverage: 98
+      github.com/lock14/doom-cli/internal/display:
+        efficacy: 40
+        mutant-coverage: 75
+      github.com/lock14/doom-cli/internal/engine:
+        efficacy: 59
+        mutant-coverage: 71
+      github.com/lock14/doom-cli/internal/fsutil:
+        efficacy: 75
+        mutant-coverage: 87
+      github.com/lock14/doom-cli/internal/portcfg:
+        efficacy: 71
+        mutant-coverage: 91
+      github.com/lock14/doom-cli/internal/repolint:
+        efficacy: 70
+        mutant-coverage: 92
+      github.com/lock14/doom-cli/internal/steam:
+        efficacy: 66
+        mutant-coverage: 89
+      github.com/lock14/doom-cli/internal/tui:
+        efficacy: 47
+        mutant-coverage: 86
+      github.com/lock14/doom-cli/internal/wad:
+        efficacy: 66
+        mutant-coverage: 93
+      github.com/lock14/doom-cli/internal/wadfmt:
+        efficacy: 76
+        mutant-coverage: 98
+      # Excluded from mutation gates: cmd/doom falls back from schemata and
+      # relinks Cobra/Bubble Tea per mutant; cmd/doom-dev is thin CLI wiring.
+      github.com/lock14/doom-cli/cmd/doom:
+        efficacy: 0
+        mutant-coverage: 0
+      github.com/lock14/doom-cli/cmd/doom-dev:
+        efficacy: 0
+        mutant-coverage: 0
