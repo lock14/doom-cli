@@ -25,56 +25,40 @@ Always resolve rules in this order (higher overrides lower):
 ## Design and implementation workflow
 
 1. **Identify the screen and workflow archetype**:
-   * Map changes in `doom wads`, `doom engines`, and `doom config` to the `§11.5` fuzzy finder and `Master-Detail`
-     split view (`renderPanels`). Place the `Installed` or `Catalog` list on the left (falling back to `Catalog` when
-     zero presets exist on disk) and `Preset Details` on the right (`§12.4` search-act and `§12.2` inspect-configure).
-   * Place modal workflows inside `Expand-to-Focus` full-pane views (`README Viewer`, `Launch Options — <Name>`,
-     `Doom CLI & Engine Configuration`, `Configuration Diff`, and `Keybindings & Features`).
+   * Map `doom wads`, `doom engines`, and `doom config` to the `§11.5` fuzzy finder and split view (`renderPanels`),
+     defaulting to `Catalog` when empty.
+   * Place modal workflows inside `Expand-to-Focus` full-pane views: README viewer, launch options, configuration
+     manager, diff viewer, and help.
 2. **Apply project overrides and glyph hygiene**:
-   * Frame panes via `renderBoxWithTitle` (`internal/tui/render.go`) using `lipgloss.RoundedBorder()` and left-aligned
-     titles (`[OVERRIDE] §6.1`, `§6.3`, and `§6.6`). Pass `focused = true` on active panes (`Presets` and
-     `Expand-to-Focus` views) and `focused = false` on inactive panes (`Preset Details`), applying `BorderFgInactive`
-     across all four edges so `.Faint(true)` (`SGR 2`) dims the full frame in `MonochromeTheme`.
-   * Render list and form cursors (`renderListLines`, `renderLaunchOptionsView`, and `renderConfigManagerView`) with
-     the `2`-column left quarter-block bar (`▎ `, `CursorBar`) plus bold `CursorText` and `ValueBold` (`[OVERRIDE] §7.2
-     and §8.1`). Bind `Complevel` to typed `OverrideSet.Complevel` and `-solonet` to `append-engine-args["dsda-doom"]`,
-     dimming inapplicable `(Boom)` fields via `.Faint(true)` (`SGR 2`) when a ZDoom-family engine is active.
-   * Keep default rendering 100% free of emojis and Unicode Private Use Area (PUA) glyphs (`[P1]`). Gate Nerd Font
-     powerline capsule caps (`U+E0B6` and `U+E0B4`) strictly behind `m.nerdFonts` (`nerd-fonts: true` via
-     `doom config set nerd-fonts on`) across `RenderBrandPill`, `RenderStatsPill`, `RenderScrollPill`,
-     `renderLaunchOptionsView`, and `renderConfigManagerView`.
-   * Use semantic `ThemeStyles` tokens from `internal/tui/theme.go` and `internal/tui/builtin_themes.go`
-     (`[OVERRIDE] §R3.2`). Never hardcode raw ANSI codes or hex colors in view renderers.
+   * Frame panes via `renderBoxWithTitle` with `lipgloss.RoundedBorder()` and left-aligned titles (`[OVERRIDE] §6.1`,
+     `§6.3`). Pass `focused = false` on inactive panes so `BorderFgInactive` dims all edges in `MonochromeTheme`.
+   * Render list and form cursors with `▎ ` (`CursorBar`) and bold text (`CursorText`, `ValueBold`) per
+     `[OVERRIDE] §7.2` and `§8.1`.
+   * Bind `Complevel` to `OverrideSet.Complevel` and `-solonet` to `append-engine-args["dsda-doom"]`, dimming Boom-only
+     fields via `.Faint(true)` when a ZDoom engine is active.
+   * Keep default rendering free of emojis and PUA glyphs (`[P1]`). Gate `U+E0B6` and `U+E0B4` caps behind `m.nerdFonts`
+     across pill renderers, `renderLaunchOptionsView`, and `renderConfigManagerView`.
+   * Use semantic `ThemeStyles` tokens from `theme.go` and `builtin_themes.go` (`[OVERRIDE] §R3.2`). Never hardcode raw
+     ANSI codes or hex colors in view renderers.
 3. **Preserve keyboard ergonomics**:
-   * In the primary launcher view (`!m.viewingReadme && !m.viewingHelp && !m.viewingLaunchOpts && !m.viewingConfigMgr`),
-     all printable characters feed the live fuzzy search input (`m.input`) per `[OVERRIDE] §2.2`.
-   * Keep vertical navigation (`↑`, `↓`, `Ctrl+P`, `Ctrl+N`, `Ctrl+K`, `Ctrl+J`) active regardless of filter text. Keep
-     paging (`PgUp`, `PgDn`, `Ctrl+U`, `Ctrl+D`) and cursor movement (`Home` and `End`) active too. Keep action
-     shortcuts active globally: `Ctrl+O` or `F4`, `Ctrl+G` or `F2`, `Ctrl+F`, and `Tab` or `Ctrl+R`. Also bind `F3` or
-     `Ctrl+T`, `F1` or `Alt+?`, `Enter`, `Esc`, and `Ctrl+C`.
-   * Gate `Ctrl+K`, `Ctrl+J`, `←`, `→`, `Space`, and `?` behind `!isTextField` inside `Launch Options`
-     (`m.viewingLaunchOpts`). That prevents text inputs from swallowing cursor keys, spaces, or `?`.
-   * In `Configuration Manager` (`m.viewingConfigMgr`), bind upward focus keys (`↑`, `Ctrl+P`, `Ctrl+K`, `Shift+Tab`)
-     unconditionally across selector and action rows. Bind downward focus keys (`↓`, `Ctrl+N`, `Ctrl+J`, `Tab`) the same
-     way. Guard unsaved Tab 2 engine edits with `confirmDiscardEng`, and restore unsaved live theme and Nerd Fonts
-     previews on `Esc`.
-   * Bind `g`, `Home`, `G`, and `End` across all viewport overlays. Close `m.viewingReadme` on `q`, `Q`, `Esc`, `Tab`,
-     or `Ctrl+R`. Close `s.viewingDiff` on `q`, `Q`, `Esc`, or `Enter`. Close `m.viewingHelp` on `q`, `Q`, `Esc`, `F1`,
-     `Alt+?`, or `?`.
-   * Keep all six footer key strips (`renderFooter`, `renderReadmeFooter`, `renderHelpFooter`,
-     `renderLaunchOptionsFooter`, `renderConfigManagerFooter`, and the inline `viewingDiff` footer) synchronized with
-     active bindings for the current mode and clamped with `truncateANSI(..., m.width)`.
+   * In the launcher view, printable characters feed the fuzzy search input (`m.input`) per `[OVERRIDE] §2.2`.
+   * Keep navigation and action shortcuts active regardless of filter text (see
+     [monospace-tui.md](../../rules/monospace-tui.md) for the full binding table).
+   * Gate `Ctrl+K`, `Ctrl+J`, arrow keys, `Space`, and `?` behind `!isTextField` inside `Launch Options`.
+   * In `Configuration Manager`, bind upward and downward focus keys unconditionally across rows. Guard Tab 2 edits with
+     `confirmDiscardEng`, and revert live previews on `Esc`.
+   * In viewport overlays, bind `g`, `Home`, `G`, and `End` for jumping. Close overlays with `q` or `Esc`.
+     * Also close `viewingReadme` with `Tab`, `viewingDiff` with `Enter`, and `viewingHelp` with `?`.
+   * Keep all six footer renderers synchronized with active bindings and clamped via `truncateANSI`.
 4. **Enforce defensive rendering and responsive geometry**:
-   * Update `computeLayout` (`layout.go`, budgeting `availHeight := m.height - 6` for `80×24` parity and
-     `sideBySideMinWidth = 90`) and `renderPreviewLines` (`render.go`) when pane heights or margins change (`[P2]` and
-     `[P3]`). Clamp dimensions so small resize events never trigger negative width or height panics and never clip
-     `IWAD:` or `Files:` rows.
+   * Update `computeLayout` (`availHeight := m.height - 6`, `sideBySideMinWidth = 90`) and `renderPreviewLines` when
+     pane heights change (`[P2]` and `[P3]`). Clamp dimensions on small terminals so `IWAD:` and `Files:` stay visible.
    * Measure strings with `lipgloss.Width` (`padOrTruncateName`) and truncate with `truncateANSI` (`…`,
      `[OVERRIDE] §R1.7`).
-   * Query WAD and README availability through `m.dirIndex` (`*catalog.DirIndex`) and `m.readmeCache`, and render the
-     `Launch Options` preview via pure zero-I/O `engine.FormatLaunchPreview`. Render `Configuration Manager` port
-     status summaries using cached `s.detectedRes` and `s.detectedRate` (`portcfg.RenderAutoexecWithRate` and
-     `portcfg.RenderDSDADoomWithRes`) with zero uncached filesystem scans or display subprocess calls inside `View()`.
+   * Query WAD and README availability through `m.dirIndex` and `m.readmeCache`, and preview launches via zero-I/O
+     `engine.FormatLaunchPreview`.
+   * Render port status summaries using cached `s.detectedRes` and `s.detectedRate`, with zero uncached filesystem
+     walks or display subprocess calls inside `View()`.
 5. **Verify with tests and benchmarks**:
    * Add or update table-driven unit tests in `internal/tui/*_test.go` and benchmarks in
      `internal/tui/launcher_bench_test.go`.

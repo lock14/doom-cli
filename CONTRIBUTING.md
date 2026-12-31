@@ -7,81 +7,76 @@ workflow, testing requirements, and pull request conventions for `github.com/loc
 
 All contributions must respect the core repository invariants:
 
-*   **Declarative entity catalog and single source of truth**: Curated engine and preset definitions live one entity
-    per file in [`catalog/`](catalog/) (`engine.<id>.json` and `preset.<id>.json`) and embed via root
-    [`embed.go`](embed.go). Each file declares its IWAD mapping, PWAD list, DeHackEd order, metadata, and download URLs.
-    Use `doom wads lint` to validate user `catalog.d/` files, `go run ./cmd/doom-dev lint .` for repository lint, and
-    `go run ./cmd/doom-dev build .` to update `docs/reference.md`.
+*   **Declarative entity catalog and single source of truth**:
+    *   Curated engines and presets live one entity per file in [`catalog/`](catalog/) (`engine.<id>.json` and
+        `preset.<id>.json`) and embed via root [`embed.go`](embed.go).
+    *   Use `doom wads lint` for user `catalog.d/` files, `go run ./cmd/doom-dev lint .` for repo lint, and
+        `go run ./cmd/doom-dev build .` to update `docs/reference.md`.
 *   **Portability and path invariants**:
     *   **Never commit machine-specific settings**: Keep personal user paths (`/home/<username>/`), display
         resolutions, and refresh rates out of tracked configurations, presets, and code.
     *   **Use placeholder tokens**: Use `__RESOLUTION__`, `__REFRESH_RATE__`, and `__SOUNDFONT__` in
-        engine configuration templates (`configs/dsda-doom/dsda-doom.cfg`, `configs/uzdoom/autoexec.cfg`). The CLI
-        deployment tooling dynamically substitutes these based on runtime display and filesystem detection.
-    *   **Standard directory structures**: Respect platform standard directories (XDG on Linux,
-        `~/Library/Application Support/` on macOS, and `%LOCALAPPDATA%` and `%USERPROFILE%\Games\Doom\` on Windows).
+        `configs/dsda-doom/dsda-doom.cfg` and `configs/uzdoom/autoexec.cfg`. CLI deployment substitutes them at runtime.
+    *   **Standard directory structures**: Respect platform directories: XDG on Linux, `Library/Application Support/`
+        on macOS, and `%LOCALAPPDATA%` with `%USERPROFILE%\Games\Doom\` on Windows.
 *   **Destructive safety and backup policy**:
-    *   **Atomic writes and bounded backups**: Every CLI and TUI configuration or catalog write creates a
-        non-clobbering timestamped backup (`.bak.<timestamp>`, keeping at most `MaxBackupsPerFile = 3` per file) before
-        overwriting an existing user file. `fsutil.RemoveBackups` cleans up orphaned backups on entity deletion,
-        uninstall, in-TUI `Ctrl+R` resets, and `doom-dev cfg sync`.
-    *   **Post-validation rename**: `fsutil.WriteFileAtomic`, `fsutil.WriteReaderAtomic`, `fsutil.CopyFileAtomic`, and
-        `fsutil.DownloadVerified` share `writeReaderTempAndRename`. It streams to a same-directory `.doom-tmp-*` file,
-        applies `Chmod`, `Sync`, and `Close`, and runs validation callbacks (including SHA-256 checks) before calling
-        `fsutil.BackupFile` and `os.Rename` so failed writes never leave spurious `.bak.*` files.
-    *   **Safe preset uninstallation**: `doom wads uninstall` (`wad.UninstallPreset`) removes only preset-exclusive
-        files (PWAD, PK3, DeHackEd, companion `.txt`, and `.bak.*`) inside primary `wads-dir`. It protects base IWADs,
-        shared files (`idkfa 2024.wad` and `VOICES.WAD`), escaping symlinks, and secondary read-only `wads-dirs`.
+    *   **Atomic writes and bounded backups**:
+        *   CLI and TUI writes create `.bak.<timestamp>` backups (max `MaxBackupsPerFile = 3`) before overwriting user
+            files.
+        *   `fsutil.RemoveBackups` cleans orphaned backups on delete, uninstall, `Ctrl+R`, and `doom-dev cfg sync`.
+    *   **Post-validation rename**:
+        *   `WriteFileAtomic`, `WriteReaderAtomic`, `CopyFileAtomic`, and `DownloadVerified` share
+            `writeReaderTempAndRename`.
+        *   It writes to a `.doom-tmp-*` file, runs `Chmod`, `Sync`, `Close`, and validation callbacks before calling
+            `BackupFile` and `os.Rename`.
+    *   **Safe preset uninstallation**: `wad.UninstallPreset` removes only preset-exclusive files (PWAD, PK3, DeHackEd,
+        `.txt`, `.bak.*`) inside primary `wads-dir`. It protects base IWADs, shared files (`idkfa 2024.wad`,
+        `VOICES.WAD`), escaping symlinks, and secondary `wads-dirs`.
 *   **Verified HTTP downloads and archive security**:
-    *   All outbound HTTP downloads (`engine.Installer`, `wad.Downloader`, and `wad.InstallSoundFontContext`) must use
-        `fsutil.DownloadVerified` or `fsutil.DownloadVerifiedContext` and `fsutil.UserAgent` (`"doom-cli/2.0"`),
-        enforcing bounded stream sizes and rejecting `https://` to `http://` redirect downgrades.
-    *   Every curated preset source in `catalog/preset.<id>.json` must include a verified 64-character hex `sha256`
-        digest, and `DefaultSoundFontURL` pins an immutable commit paired with `DefaultSoundFontSHA256`.
-    *   All archive extractions (`archive/zip`), direct downloads, and relative sub-path resolutions must sanitize entry
-        paths via `fsutil.CleanRel` and `fsutil.SafeJoin` and verify containment before any filesystem write.
+    *   Outbound HTTP downloads use `fsutil.DownloadVerifiedContext` and `fsutil.UserAgent` (`"doom-cli/2.0"`),
+        enforcing bounded stream sizes and rejecting `https://` to `http://` downgrades.
+    *   Every curated preset source requires a lowercase 64-character hex `sha256` digest. `DefaultSoundFontURL` pins
+        an immutable commit paired with `DefaultSoundFontSHA256`.
+    *   Archive extractions and relative sub-path lookups sanitize paths via `fsutil.CleanRel` and `fsutil.SafeJoin`,
+        verifying containment before any filesystem write.
 *   **Two-tier settings precedence and disk-as-state separation**:
-    *   **Settings hierarchy**: CLI settings (`theme`, `nerd-fonts`, `wads-dir`, `wads-dirs`, `bin-dir`, and
-        `soundfonts-dir`) resolve strictly as `config.json` over platform defaults. `DOOM_CONFIG_DIR` is the sole app
-        environment variable, with zero global persistent flags or per-setting `DOOM_*` variables.
+    *   **Settings hierarchy**: CLI settings resolve as `config.json` over platform defaults. Keys include `theme`,
+        `nerd-fonts`, `wads-dir`, `wads-dirs`, `bin-dir`, and `soundfonts-dir`.
+    *   **Single app env var**: `DOOM_CONFIG_DIR` is the sole app environment variable.
     *   **Disk-as-state game discovery**: Never store installed-game state in `config.json`. Derive optional games
-        (`heretic`, `hexen`, `strife`) from IWADs on disk via `Catalog.InstalledOptionalGames`. Accept explicit
-        `--games` and `--from` overrides on `doom setup`, `doom wads scan`, and `doom wads fetch`.
-    *   **Scoped setup and library defaults**: Default `doom setup` to 4 core steps (`--wads none`), require an explicit
-        target or `all` on `doom wads fetch`, and gate bulk `DownloadAll` runs on base IWAD presence. Default
-        `doom wads` and `doom wads list` to installed and user presets (toggling the full catalog via `--all`, `F3`, or
-        `Ctrl+T`), and guide omitted positional arguments with `exactArgsWithHint`.
+        (`heretic`, `hexen`, `strife`) via `Catalog.InstalledOptionalGames`, and accept `--games` and `--from`
+        overrides.
+    *   **Scoped setup and library defaults**:
+        *   `doom setup` defaults to 4 core steps (`--wads none`). `doom wads fetch` requires an explicit target or
+            `all`, skipping presets missing their base IWAD.
+        *   `doom wads` and `doom wads list` default to installed and user presets. Toggle the full catalog via
+            `--all`, `F3`, or `Ctrl+T`.
 *   **Doom engine selection and preset hygiene**:
-    *   **DSDA-Doom**: Default for vanilla (`2` to `4`), limit-removing, Boom (`9`), MBF (`11`), MBF21 (`21`), and ID24
-        (`21`) Doom presets where demo accuracy and 256-color software palettes matter. Examples include
-        *Alien Vendetta*, *Ancient Aliens*, *BTSX*, *Eviternity II*, *Going Down Turbo*, and *Sunlust*. OTEX is an
-        8-bit paletted texture pack and runs natively in DSDA-Doom.
-    *   **UZDoom**: Reserved for mapsets needing ZScript or UDMF (*MyHouse.pk3*) and Raven or Rogue games (*Heretic*,
-        *Hexen*, *Strife*). Also used for pre-`UMAPINFO` mapsets relying on `ZMAPINFO` and `ACS` for episode menus and
-        weather effects (*Eviternity*, which still declares `"complevel": 11` for Boom-port overrides).
-    *   **Hyphenated kebab-case JSON keys and typed launch fields**: Use hyphenated `kebab-case` across all `doom-cli`
-        JSON files (`config.json`, `catalog/*.json`, `catalog.d/*.json`, and `themes/*.json`), with
-        `DisallowUnknownFields()` on entity and theme decoders. Model launch options via typed `complevel` integers
-        (`0..17` or `21`), per-engine `engine-args` maps, and universal `args` slices rather than scraping flag strings
-        at runtime.
-    *   **Lookup safety and soundtrack hygiene**: Read and launch commands (`doom <wad>`, `wads show`, `wads fetch`)
-        use 4-tier `Catalog.Find`. Mutating or destructive commands (`set`, `reset`, `remove`, `uninstall`) must use
-        `Catalog.FindExact` or `FindEngine` without substring guessing. Enable `idkfa 2024.wad` by default only on
-        stock-MIDI presets, mark it `"disabled": true` when a preset supplies custom music, and omit it from
-        bespoke-score megawads like `legacy-of-rust`.
-    *   **Curated edition policy and taxonomy metadata**: Every curated preset must declare `genre`, `difficulty`,
-        `quality`, and `links`. `PrimaryURL()` renders as a clickable `docs/reference.md` title link, while taxonomy
-        fields surface in `doom wads list`, `doom wads show`, and the TUI browser and preview pane. When a mapset has an
-        author-sanctioned update (such as *Going Down Turbo* or `Veddge`'s 2025 *MyHouse.pk3* release), curate the
-        definitive edition and alias legacy queries via `NormalizePresetQuery`.
+    *   **DSDA-Doom**: Default for vanilla, limit-removing, Boom, MBF, MBF21, and ID24 Doom presets where demo accuracy
+        and 256-color software palettes matter. OTEX runs natively in DSDA-Doom.
+    *   **UZDoom**: Reserved for ZScript or UDMF mapsets (*MyHouse.pk3*) and Raven or Rogue games (*Heretic*, *Hexen*,
+        *Strife*). Also used for pre-`UMAPINFO` mapsets relying on `ZMAPINFO` and `ACS`, such as *Eviternity*.
+    *   **Hyphenated kebab-case JSON keys and typed launch fields**:
+        *   Use hyphenated `kebab-case` across all `doom-cli` JSON files: `config.json`, `catalog`, `catalog.d`, and
+            `themes`. Enforce `DisallowUnknownFields()` on entity and theme decoders.
+        *   Model launch options via typed `complevel`, per-engine `engine-args`, and universal `args` instead of
+            scraping flag strings at runtime.
+    *   **Lookup safety and soundtrack hygiene**:
+        *   Read and launch commands use 4-tier `Catalog.Find`. Mutating commands (`set`, `reset`, `remove`,
+            `uninstall`) must use `Catalog.FindExact` or `FindEngine`.
+        *   Enable `idkfa 2024.wad` by default only on stock-MIDI presets. Mark it `"disabled": true` for custom music
+            and omit it from bespoke scores like `legacy-of-rust`.
+    *   **Curated edition policy and taxonomy metadata**:
+        *   Every curated preset must declare `genre`, `difficulty`, `quality`, and `links`. `PrimaryURL()` renders as
+            a clickable title link in `docs/reference.md`.
+        *   For sanctioned updates like *Going Down Turbo* or *MyHouse.pk3*, curate the definitive edition. Alias legacy
+            queries via `NormalizePresetQuery`.
     *   **No duplicate IWADs and DRY game classification**: Never include the base game IWAD in `files`; specify it
-        only in `iwad`. Doom-family IWADs (`DOOM.WAD`, `DOOM2.WAD`, `TNT.WAD`, `PLUTONIA.WAD`) infer `"doom"` via
-        `catalog.InferGameFromIWAD` and omit `"game"`. Non-Doom presets must explicitly declare `"heretic"`, `"hexen"`,
-        or `"strife"`.
+        only in `iwad`. Doom-family IWADs infer `"doom"` via `catalog.InferGameFromIWAD`; non-Doom presets declare
+        `"heretic"`, `"hexen"`, or `"strife"`.
     *   **Unified launch argument and preview synthesis**: `PrepareLaunch` and `FormatLaunchPreview` share
-        `resolveEngineConfig` and `buildEngineArgs` so live execution, `doom wads show`, and the TUI command preview
-        never diverge. Shared synthesis keeps argument ordering (prefix flags, WADs, engine defaults, and preset flags),
-        `LoadMapsAfterMods` sorting, and missing optional file omission identical everywhere.
+        `resolveEngineConfig` and `buildEngineArgs` so runs and previews match. That preserves argument order, map
+        sorting, and optional file omission.
     *   **Four-tier preset readiness predicates**: Route every `FileSpec` lookup through `DirIndex.ResolveFileSpec`:
         *   `DirIndex.IsPresetInstalled`: Checks the base IWAD and required files for launch readiness and search.
         *   `DirIndex.ArePresetFilesInstalled`: Checks required files only for `wad.Downloader` (rebuilding the index
@@ -90,11 +85,13 @@ All contributions must respect the core repository invariants:
             Steam and GOG extraction during `doom wads fetch` and TUI `Ctrl+F`.
         *   `areAllPresetFilesPresent`: Checks IWAD, required, and optional files so TUI `Ctrl+F` triggers when only
             optional assets like `idkfa 2024.wad` are missing.
-    *   **Filename normalization and declarative aliases**: Maintain case-insensitive, punctuation-tolerant file
-        resolution (`catalog.NormalizeFilename`) across WAD roots, archive extraction, and storefront discovery. Pair
-        it with tiered preset lookup (`Catalog.Find`, `Catalog.FindExact`, and `catalog.NormalizePresetQuery`) across
-        WAD stems, Roman numerals, and initialisms. Declare alternate upstream filename stems once in `files[].aliases`
-        so `catalog.DirIndex` and `steam.DefaultTargetPatterns()` stay in sync.
+    *   **Filename normalization and declarative aliases**:
+        *   Keep case-insensitive file resolution (`catalog.NormalizeFilename`) across WAD roots, extraction, and
+            discovery.
+        *   Pair it with tiered preset lookup (`Catalog.Find`, `Catalog.FindExact`, `NormalizePresetQuery`) across
+            stems, numerals, and initialisms.
+        *   Declare alternate filename stems once in `files[].aliases` so `DirIndex` and `DefaultTargetPatterns()` stay
+            in sync.
     *   **Two-layer catalog**: Curated defaults in `catalog/*.json` are immutable; user engines, presets, and overrides
         layer cleanly as individual drop-in files in `<ConfigDir>/catalog.d/*.json`, while `<ConfigDir>/config.json`
         stores CLI settings only.
@@ -268,17 +265,17 @@ Because user entities in `<ConfigDir>/catalog.d/preset.<id>.json` share the exac
      ```bash
      cp ~/.config/doom-cli/catalog.d/preset.my-mapset.json catalog/preset.my-mapset.json
      ```
-     Then populate metadata fields (`author`, `release-date`, `category`, and `links`). Also set `genre`, `difficulty`,
-     `quality`, and a unique positive `sort` integer spaced by 10.
-   - **IWAD separation and optional game metadata**: Omit the base game IWAD from `files`. Omit `"game"` on
-     Doom-family presets (inferred automatically from `iwad` as `"doom"`), and set `"game"` explicitly (`"heretic"`,
-     `"hexen"`, `"strife"`) on non-Doom id Tech 1 presets.
+     Then populate `author`, `release-date`, `category`, and `links`. Also set `genre`, `difficulty`, `quality`, and a
+     unique positive `sort` integer spaced by 10.
+   - **IWAD separation and optional game metadata**: Omit the base game IWAD from `files` and `"game"` on Doom presets.
+     Set `"game"` explicitly to `"heretic"`, `"hexen"`, or `"strife"` on non-Doom presets.
    - **Canonical archive filenames and aliases**: `files[].name` must match the exact filename inside the upstream
-     `.zip` archive (such as `Eviternity II.wad`, `Sunder 2512.wad`, or `SODfinal.wad`). Reserve `files[].aliases`
-     strictly for external distribution or rerelease filename stems (`sigil.wad`, `sigil2.wad`, `sunder.wad`).
-   - **Source URLs and digests**: Every `sources[].url` must use `https://` and end in `.zip`, `.wad`, or `.pk3`.
-     Curated sources in `catalog/preset.<id>.json` also require a lowercase 64-character hex `sources[].sha256` digest
-     (`sha256` stays optional in `catalog.d/`). Place Doomworld web pages in `links[]` with `"rel": "idgames"`.
+     `.zip` archive, such as `Eviternity II.wad` or `SODfinal.wad`. Reserve `files[].aliases` for external distribution
+     or rerelease stems (`sigil.wad`, `sigil2.wad`, `sunder.wad`).
+   - **Source URLs and digests**:
+     - Every `sources[].url` must use `https://` and end in `.zip`, `.wad`, or `.pk3`.
+     - Curated sources require a lowercase 64-character hex `sha256` digest; `sha256` stays optional in `catalog.d/`.
+     - Place Doomworld web pages in `links[]` with `"rel": "idgames"`.
 2. Synchronize the `docs/reference.md` preset table and run the repository linter:
    ```bash
    go run ./cmd/doom-dev build .
@@ -291,9 +288,8 @@ Because user entities in `<ConfigDir>/catalog.d/preset.<id>.json` share the exac
 
 ### Adding or promoting a curated engine
 
-1. Create `catalog/engine.<id>.json` (or copy from `~/.config/doom-cli/catalog.d/engine.<id>.json`) with
-   `kind: "engine"`, `id`, `display-name`, `description`, and `family`. Also configure `args-style` (`"boom"` or
-   `"zdoom"`), `binary`, `badge`, and an optional `install` recipe.
+1. Create `catalog/engine.<id>.json` with `kind`, `id`, `display-name`, `description`, and `family`.
+   - Set `args-style` (`"boom"` or `"zdoom"`), `binary`, `badge`, and optional `install`.
 2. Run `go run ./cmd/doom-dev lint .` and `go test -v -race ./...`.
 
 ### Adding a built-in theme
@@ -302,10 +298,9 @@ Because user entities in `<ConfigDir>/catalog.d/preset.<id>.json` share the exac
 2. Define a new `Theme` entry in `BuiltinThemes` and `ListBuiltinThemes`:
    - **60-30-10 design principle**:
      - **60% canvas neutral**: `Muted`, `KeyDesc`, and background surfaces.
-     - **30% structural framing**: Borders (`BorderActive` and `BorderInactive`), titles (`TitleActive` and
-       `TitleInactive`), `Label`, and engine tags (`TagDSDA` and `TagUZDoom`).
-     - **10% focused accent**: Brand banner (`BrandCap`, `BrandText`, `BrandBg`), cursor (`CursorBar` and `CursorText`),
-       `Prompt`, and `Keycap`.
+     - **30% structural framing**: Borders (`BorderActive`, `BorderInactive`), titles, tags (`TagDSDA`, `TagUZDoom`),
+       and `Label`.
+     - **10% focused accent**: Brand banner (`BrandBg`), cursor (`CursorBar`, `CursorText`), `Prompt`, and `Keycap`.
    - Ensure high contrast for readability across dark terminal backgrounds.
 3. Update the built-in theme list in `docs/reference.md` and `.agents/rules/monospace-tui.md`.
 4. Test with:
@@ -324,8 +319,8 @@ after testing in-game settings on a local machine, use the maintainer command `d
    ```bash
    go run ./cmd/doom engines cfg diff
    ```
-2. Pull live tweaks back into `configs/uzdoom/autoexec.cfg` and `configs/dsda-doom/dsda-doom.cfg` (automatically
-   restoring `__RESOLUTION__`, `__REFRESH_RATE__`, and `__SOUNDFONT__` placeholder tokens):
+2. Pull live tweaks back into `configs/uzdoom/autoexec.cfg` and `configs/dsda-doom/dsda-doom.cfg`. This restores
+   `__RESOLUTION__`, `__REFRESH_RATE__`, and `__SOUNDFONT__` placeholder tokens:
    ```bash
    go run ./cmd/doom-dev cfg sync
    ```
@@ -372,10 +367,9 @@ The repository includes a `Makefile` for developer verification and local builds
 ## Go code style and quality standards
 
 *   **Formatting**: Always format code using `gofmt -s -w .` (simplifying slice and composite literal syntax).
-*   **Maximum line length (120 columns for code, 80 for comments)**: Enforce a strict 120-character line limit on Go
-    code via `.editorconfig` and Revive's `line-length-limit` rule in `revive.toml`, wrapping long strings, command
-    invocations, and error messages cleanly. Wrap Go doc and implementation comments at 80 columns so they render
-    cleanly in `go doc` and side-by-side pull request diffs.
+*   **Maximum line length (120 columns for code, 80 for comments)**: Enforce 120 characters on Go code via
+    `.editorconfig` and Revive's `line-length-limit` in `revive.toml`. Wrap Go comments at 80 columns for `go doc` and
+    side-by-side diffs.
 *   **Receiver naming**: Use short (1 to 2 letters), mnemonic receiver names consistently across methods on a type.
     Never use `this` or `self`.
 *   **Avoid identifier shadowing**: Never shadow Go built-in identifiers (such as `min`, `max`, `len`, `cap`, or
@@ -383,10 +377,10 @@ The repository includes a `Makefile` for developer verification and local builds
 *   **Documentation comments**: Start all exported package, type, interface, constant, and function doc comments with
     the symbol name in complete sentences, stating contracts and error behavior while explaining "why" in inline
     comments.
-*   **Package boundaries and file-size discipline**: Keep player-facing runtime packages strictly separated from
-    maintainer-only `internal/repolint`, use singular domain package names (`portcfg`, `wadfmt`, `fsutil`), and share
-    binary WAD lump primitives via `internal/wadfmt`. Split `.go` and `*_test.go` files before they exceed roughly
-    `900` to `1,000` lines.
+*   **Package boundaries and file-size discipline**:
+    *   Keep runtime packages separated from maintainer-only `internal/repolint`.
+    *   Use singular domain package names (`portcfg`, `wadfmt`, `fsutil`) and share WAD lump primitives in
+        `internal/wadfmt`. Split Go files before they exceed roughly `900` to `1,000` lines.
 *   **Static analysis**: Code must pass `golangci-lint run ./...` (configured in `.golangci.yml`) with zero warnings.
     Without `golangci-lint` installed, `make lint` falls back to `go vet ./...` and
     `revive -config revive.toml -formatter friendly -set_exit_status ./...`.
@@ -424,17 +418,17 @@ The repository includes a `Makefile` for developer verification and local builds
     compiler details out of all player docs.
 *   **Contributor-facing documentation**: `CONTRIBUTING.md` covers developer setup, `make` targets, code style,
     modular package maps, how-to guides, and pull request guidelines.
-*   **Agent and architectural invariants**: `AGENTS.md` encodes core architectural invariants, path tokens, safety
-    rules, and verification checklists at the repository root. Glob-scoped rules live in `.agents/rules/`
-    (`catalog-curation.md`, `documentation-style.md`, `monospace-tui.md`), contributor TUI skills live in
-    `.agents/skills/`, and [`skills/doom-cli/SKILL.md`](skills/doom-cli/SKILL.md) provides the embedded player skill
-    exposed via `doom skill`.
-*   **Mandatory synchronization and linting**: Whenever presets, engine settings, build targets, or CLI mechanics
-    change, update Go doc comments and coupled Markdown docs in the same pull request. Synchronize player docs
-    (`README.md`, `docs/`, `skills/doom-cli/SKILL.md`) alongside contributor and index surfaces (`CONTRIBUTING.md`,
-    `AGENTS.md`, `.agents/`, and `llms.txt`). Run `make docs-lint` to execute `go run ./cmd/doom-dev lint .` and
-    optional `tw-lint` checks (from [lock14/agent-skills](https://github.com/lock14/agent-skills)) using
-    [`.tw-lint.yaml`](.tw-lint.yaml).
+*   **Agent and architectural invariants**:
+    *   `AGENTS.md` encodes core invariants, path tokens, safety rules, and verification checklists at the repo root.
+    *   Glob-scoped rules live in `.agents/rules/`, contributor TUI skills live in `.agents/skills/`, and the embedded
+        player skill lives at [`skills/doom-cli/SKILL.md`](skills/doom-cli/SKILL.md).
+*   **Mandatory synchronization and linting**:
+    *   Update Go doc comments and coupled Markdown docs in the same PR when presets, settings, targets, or CLI
+        mechanics change.
+    *   Keep player docs (`README.md`, `docs/`, `skills/`) aligned with contributor files (`CONTRIBUTING.md`,
+        `AGENTS.md`, `llms.txt`).
+    *   Run `make docs-lint` to execute `go run ./cmd/doom-dev lint .` and optional `tw-lint` checks using
+        [`.tw-lint.yaml`](.tw-lint.yaml).
 
 ## Pre-completion verification checklist
 
@@ -465,9 +459,8 @@ make check
 ## Releasing
 
 Pushing an annotated `vX.Y.Z` tag on `main` triggers [`.github/workflows/release.yml`](.github/workflows/release.yml).
-The workflow runs a pre-release `verify` gate (`golangci-lint`, `doom-dev lint`, `-race` tests, and `govulncheck`),
-builds cross-platform archives (`linux`, `darwin`, and `windows` for `amd64` and `arm64`) with per-archive SPDX SBOMs
-and `checksums.txt` via GoReleaser (`.goreleaser.yaml`) and Syft, and attaches GitHub build provenance attestations:
+The workflow runs a pre-release verify gate (`golangci-lint`, `doom-dev lint`, `-race` tests, `govulncheck`), builds
+cross-platform archives via GoReleaser and Syft with SPDX SBOMs and `checksums.txt`, and attaches build attestations:
 
 ```bash
 git checkout main && git pull --ff-only origin main
