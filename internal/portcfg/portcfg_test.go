@@ -572,3 +572,59 @@ func TestHardening_SanitizeDefaultsTargetsAndMissingDiff(t *testing.T) {
 		t.Errorf("expected singular '1 DSDA-Doom override key', got %q", out.String())
 	}
 }
+
+func TestComputeLineDiff(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		exp  []string
+		act  []string
+		want []diffEdit
+	}{
+		{
+			name: "identical",
+			exp:  []string{"a", "b", "c"},
+			act:  []string{"a", "b", "c"},
+			want: nil,
+		},
+		{
+			name: "single replacement emits delete before insert",
+			exp:  []string{"a", "old", "c"},
+			act:  []string{"a", "new", "c"},
+			want: []diffEdit{{op: '-', line: "old"}, {op: '+', line: "new"}},
+		},
+		{
+			name: "insert at front and middle",
+			exp:  []string{"a", "c"},
+			act:  []string{"0", "a", "b", "c"},
+			want: []diffEdit{{op: '+', line: "0"}, {op: '+', line: "b"}},
+		},
+		{
+			name: "delete from front and end",
+			exp:  []string{"x", "a", "b", "y"},
+			act:  []string{"a", "b"},
+			want: []diffEdit{{op: '-', line: "x"}, {op: '-', line: "y"}},
+		},
+		{
+			name: "lcs picks longer common subsequence",
+			exp:  []string{"a", "b", "c", "d"},
+			act:  []string{"b", "c", "e", "d"},
+			want: []diffEdit{{op: '-', line: "a"}, {op: '+', line: "e"}},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := computeLineDiff(tc.exp, tc.act)
+			if len(got) != len(tc.want) {
+				t.Fatalf("computeLineDiff = %+v, want %+v", got, tc.want)
+			}
+			for i := range tc.want {
+				if got[i] != tc.want[i] {
+					t.Fatalf("edit[%d] = %+v, want %+v (full=%+v)", i, got[i], tc.want[i], got)
+				}
+			}
+		})
+	}
+}

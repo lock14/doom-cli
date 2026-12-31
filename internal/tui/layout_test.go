@@ -83,6 +83,16 @@ func TestModel_View_Layouts(t *testing.T) {
 					t.Errorf("expected view to contain %q, view was:\n%s", term, view)
 				}
 			}
+			sameRow := false
+			for _, line := range strings.Split(view, "\n") {
+				if strings.Contains(line, "Catalog (") && strings.Contains(line, "Preset Details") {
+					sameRow = true
+					break
+				}
+			}
+			if sameRow != tt.expectSide {
+				t.Errorf("side-by-side layout = %v, want %v (width=%d)", sameRow, tt.expectSide, tt.width)
+			}
 
 			// Verify that every line in view fits within the terminal width and
 			// has proper borders

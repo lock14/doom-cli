@@ -91,10 +91,12 @@ func exitCodeForError(ctx context.Context, err error) int {
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	if err := executeRoot(ctx, os.Args[1:], defaultCLIDeps(), os.Stdout, os.Stderr); err != nil {
-		os.Exit(exitCodeForError(ctx, err))
+		code := exitCodeForError(ctx, err)
+		stop()
+		os.Exit(code)
 	}
+	stop()
 }
 
 func executeRoot(

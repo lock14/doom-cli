@@ -170,7 +170,8 @@ func MergeUserDir(base *Catalog, userDir string) (*Catalog, error) {
 	for _, id := range engineKeys {
 		eng := base.Engines[id]
 		ec := cloneEngineConfig(eng)
-		if seenEngines[id] {
+		switch {
+		case seenEngines[id]:
 			if !eng.Overridden && eng.Layer == LayerCurated {
 				for i := range baseEnts {
 					if baseEnts[i].Engine != nil && baseEnts[i].Engine.ID == id {
@@ -179,13 +180,13 @@ func MergeUserDir(base *Catalog, userDir string) (*Catalog, error) {
 					}
 				}
 			}
-		} else if eng.Layer == LayerUser {
+		case eng.Layer == LayerUser:
 			// Preserve synthetic in-memory fixtures (Path == "") while letting
 			// disk userDir govern disk entities.
 			if eng.Path == "" && !diskUserEngines[id] && !eng.Overridden {
 				userEnts = append(userEnts, Entity{Engine: &ec, Path: eng.Path})
 			}
-		} else {
+		default:
 			baseEnts = append(baseEnts, Entity{Engine: &ec, Path: eng.Path})
 			seenEngines[id] = true
 		}

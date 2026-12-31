@@ -135,8 +135,8 @@ Settings resolve in two-tier precedence order (`config.json` takes precedence ov
 - `internal/portcfg/`: Two-layer configuration rendering with `<ConfigDir>/portcfg/` user overlays (`render.go`) and
   portable override capture (`overlay.go`). Also handles atomic deployment (`deploy.go`) plus LCS diffing and maintainer
   sync (`sync.go`).
-- `internal/repolint/`: Maintainer catalog schema and invariant linter, documentation linter, and `docs/reference.md`
-  preset table synchronizer (`lint_catalog.go`, `lint_docs.go`, `reference.go`).
+- `internal/repolint/`: Maintainer catalog schema linter, documentation linter, test-hygiene AST gate, and
+  `docs/reference.md` table synchronizer (`lint_catalog.go`, `lint_docs.go`, `lint_tests.go`, and `reference.go`).
 - `internal/steam/`: Storefront root discovery across VDF, Windows Registry, Proton, GOG, Xbox, and Epic (`vdf.go`).
   Also provides rerelease-first extraction (`discover.go`) and `idkfa 2024.wad` synthesis from `extras.wad`
   (`idkfa.go`).

@@ -10,13 +10,23 @@ import (
 	"github.com/lock14/doom-cli/internal/catalog"
 )
 
+var extractZipFuzzSeeds = []struct {
+	entryName    string
+	expectedName string
+	content      string
+}{
+	{"map.wad", "map.wad", "PWAD-DATA"},
+	{"../evil.wad", "evil.wad", "BAD"},
+	{"sub/../../escape.wad", "escape.wad", "BAD"},
+	{"sub/cool_map.wad", "cool_map.wad", "OK"},
+	{`C:\evil.wad`, "evil.wad", "BAD"},
+	{"CON.wad", "CON.wad", "BAD"},
+}
+
 func FuzzExtractFromZip(f *testing.F) {
-	f.Add("map.wad", "map.wad", "PWAD-DATA")
-	f.Add("../evil.wad", "evil.wad", "BAD")
-	f.Add("sub/../../escape.wad", "escape.wad", "BAD")
-	f.Add("sub/cool_map.wad", "cool_map.wad", "OK")
-	f.Add(`C:\evil.wad`, "evil.wad", "BAD")
-	f.Add("CON.wad", "CON.wad", "BAD")
+	for _, s := range extractZipFuzzSeeds {
+		f.Add(s.entryName, s.expectedName, s.content)
+	}
 
 	f.Fuzz(func(t *testing.T, entryName, expectedName, content string) {
 		if len(entryName) > 256 || len(expectedName) > 256 || len(content) > 4096 {
@@ -56,4 +66,53 @@ func FuzzExtractFromZip(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestFuzzExtractFromZip_SeedReachability(t *testing.T) {
+	t.Parallel()
+
+	var sawExtracted, sawRejected bool
+	for _, s := range extractZipFuzzSeeds {
+		var buf bytes.Buffer
+		zw := zip.NewWriter(&buf)
+		w, err := zw.Create(s.entryName)
+		if err != nil {
+			t.Fatalf("create zip entry %q: %v", s.entryName, err)
+		}
+		if _, err := w.Write([]byte(s.content)); err != nil {
+			t.Fatalf("write zip entry %q: %v", s.entryName, err)
+		}
+		if err := zw.Close(); err != nil {
+			t.Fatalf("close zip: %v", err)
+		}
+
+		parent := t.TempDir()
+		zipPath := filepath.Join(parent, "test.zip")
+		if err := os.WriteFile(zipPath, buf.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		wadsDir := filepath.Join(parent, "wads")
+		dl := NewDownloader([]string{wadsDir}, false, nil)
+		if err := dl.extractFromZip(zipPath, []string{s.expectedName}, catalog.Preset{Name: "Seed"}); err != nil {
+			sawRejected = true
+		} else {
+			if _, statErr := os.Stat(filepath.Join(wadsDir, s.expectedName)); statErr == nil {
+				sawExtracted = true
+			} else {
+				sawRejected = true
+			}
+		}
+		entries, err := os.ReadDir(parent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			if e.Name() != "test.zip" && e.Name() != "wads" {
+				t.Fatalf("extractFromZip escaped wadsDir and created %q in parent", e.Name())
+			}
+		}
+	}
+	if !sawExtracted || !sawRejected {
+		t.Fatalf("extractZipFuzzSeeds coverage incomplete: extracted=%v rejected=%v", sawExtracted, sawRejected)
+	}
 }

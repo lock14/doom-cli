@@ -526,11 +526,12 @@ func lintAgentFrontmatter(where, slashRel string, lines []string, addErr func(wh
 		}
 		if (strings.HasPrefix(fmLine, " ") || strings.HasPrefix(fmLine, "\t")) && lastKey != "" {
 			prev := cleanFields[lastKey]
-			if prev == ">-" || prev == ">" || prev == "|" {
+			switch {
+			case prev == ">-" || prev == ">" || prev == "|":
 				cleanFields[lastKey] = trimmed
-			} else if prev != "" {
+			case prev != "":
 				cleanFields[lastKey] = prev + " " + trimmed
-			} else {
+			default:
 				cleanFields[lastKey] = trimmed
 			}
 			continue

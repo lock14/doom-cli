@@ -7,33 +7,47 @@ import (
 	"testing"
 )
 
+var cleanRelFuzzSeeds = []string{
+	"AV.WAD",
+	"sub/foo.wad",
+	`sub\foo.wad`,
+	"packs/btsx/btsx_e1a.wad",
+	"",
+	".",
+	"..",
+	"../evil.wad",
+	`..\evil.wad`,
+	"sub/../../evil.wad",
+	"/etc/passwd",
+	`\Windows\System32`,
+	`\\server\share\foo.wad`,
+	`C:\doom\foo.wad`,
+	"C:",
+	"foo:bar",
+	"\x00foo.wad",
+	"foo\x00.wad",
+	".. ",
+	"sub./foo.wad",
+	"CON.wad",
+	".CON",
+	"LPT9",
+}
+
+var validateURLFuzzSeeds = []string{
+	"https://example.com/file.zip",
+	"http://example.com/file.zip",
+	"http://127.0.0.1:8080/file.zip",
+	"http://localhost/file.zip",
+	"http://[::1]/file.zip",
+	"file:///etc/passwd",
+	"ftp://example.com/file.zip",
+	"://bad-url",
+	"",
+	"https://",
+}
+
 func FuzzCleanRelAndSafeJoin(f *testing.F) {
-	seeds := []string{
-		"AV.WAD",
-		"sub/foo.wad",
-		`sub\foo.wad`,
-		"packs/btsx/btsx_e1a.wad",
-		"",
-		".",
-		"..",
-		"../evil.wad",
-		`..\evil.wad`,
-		"sub/../../evil.wad",
-		"/etc/passwd",
-		`\Windows\System32`,
-		`\\server\share\foo.wad`,
-		`C:\doom\foo.wad`,
-		"C:",
-		"foo:bar",
-		"\x00foo.wad",
-		"foo\x00.wad",
-		".. ",
-		"sub./foo.wad",
-		"CON.wad",
-		".CON",
-		"LPT9",
-	}
-	for _, s := range seeds {
+	for _, s := range cleanRelFuzzSeeds {
 		f.Add(s)
 	}
 
@@ -69,19 +83,7 @@ func FuzzCleanRelAndSafeJoin(f *testing.F) {
 }
 
 func FuzzValidateDownloadURL(f *testing.F) {
-	seeds := []string{
-		"https://example.com/file.zip",
-		"http://example.com/file.zip",
-		"http://127.0.0.1:8080/file.zip",
-		"http://localhost/file.zip",
-		"http://[::1]/file.zip",
-		"file:///etc/passwd",
-		"ftp://example.com/file.zip",
-		"://bad-url",
-		"",
-		"https://",
-	}
-	for _, s := range seeds {
+	for _, s := range validateURLFuzzSeeds {
 		f.Add(s)
 	}
 
@@ -108,4 +110,55 @@ func FuzzValidateDownloadURL(f *testing.F) {
 			t.Fatalf("ValidateDownloadURL accepted disallowed scheme %q in %q", scheme, rawURL)
 		}
 	})
+}
+
+func TestFuzzFsutil_SeedReachability(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	var sawValidPath, sawRejectedPath bool
+	for _, rel := range cleanRelFuzzSeeds {
+		_, err := CleanRel(rel)
+		_, joinErr := SafeJoin(root, rel)
+		if err != nil {
+			if joinErr == nil {
+				t.Fatalf("SafeJoin(%q) succeeded after CleanRel failed: %v", rel, err)
+			}
+			sawRejectedPath = true
+			continue
+		}
+		if joinErr != nil {
+			t.Fatalf("SafeJoin(%q) failed after CleanRel succeeded: %v", rel, joinErr)
+		}
+		sawValidPath = true
+	}
+	if !sawValidPath || !sawRejectedPath {
+		t.Fatalf("cleanRelFuzzSeeds coverage incomplete: valid=%v rejected=%v", sawValidPath, sawRejectedPath)
+	}
+
+	var sawHTTPS, sawLoopback, sawRejectedURL bool
+	for _, rawURL := range validateURLFuzzSeeds {
+		if err := ValidateDownloadURL(rawURL); err != nil {
+			sawRejectedURL = true
+			continue
+		}
+		parsed, err := url.Parse(strings.TrimSpace(rawURL))
+		if err != nil || parsed.Host == "" {
+			t.Fatalf("ValidateDownloadURL(%q) accepted invalid URL: err=%v", rawURL, err)
+		}
+		switch strings.ToLower(parsed.Scheme) {
+		case "https":
+			sawHTTPS = true
+		case "http":
+			sawLoopback = true
+		default:
+			t.Fatalf("ValidateDownloadURL(%q) accepted disallowed scheme %q", rawURL, parsed.Scheme)
+		}
+	}
+	if !sawHTTPS || !sawLoopback || !sawRejectedURL {
+		t.Fatalf(
+			"validateURLFuzzSeeds coverage incomplete: https=%v loopback=%v rejected=%v",
+			sawHTTPS, sawLoopback, sawRejectedURL,
+		)
+	}
 }

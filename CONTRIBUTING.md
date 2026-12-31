@@ -190,6 +190,7 @@ doom-cli/
 │   ├── repolint/           # Maintainer catalog, documentation, and reference table synchronization tooling
 │   │   ├── lint_catalog.go # Schema, reference, digest, personal-path, and template linter
 │   │   ├── lint_docs.go    # Documentation typography, relative link, anchor, and JSON block linter
+│   │   ├── lint_tests.go   # AST test-hygiene gate covering assertions, fuzzers, and examples
 │   │   └── reference.go    # Synchronizes curated catalog/*.json into docs/reference.md (doom-dev build)
 │   ├── steam/              # Storefront discovery, catalog target synthesis, and idkfa 2024.wad synthesis
 │   │   ├── vdf.go          # VDF, Windows Registry, Steam and Proton, GOG, Xbox, Epic, Flatpak, and macOS roots
@@ -397,13 +398,14 @@ The repository includes a `Makefile` for developer verification and local builds
     `-shuffle=on` (test order randomization).
 *   **Filesystem isolation**: File resolution, deployment, and extraction tests must execute within isolated
     temporary directories (`t.TempDir()` or `os.MkdirTemp`) and clean up completely.
-*   **Native Go fuzzing**: Keep `Fuzz*` targets (with built-in round-trip and containment invariants) in
-    `*_fuzz_test.go` for parsers, path confinement, archive extraction, and shell-argument round-trips. Run smoke
-    checks with `go test -fuzz=<Name> -fuzztime=3s ./internal/<pkg>` and deeper runs with `-fuzztime=30s`.
-*   **Selective mutation testing**: Run
-    `go run github.com/go-gremlins/gremlins/cmd/gremlins@latest unleash --output-statuses=l ./internal/<pkg>` on
-    high-stakes invariant cores (`fsutil`, `wadfmt`, `portcfg`, `wad`, and `catalog`) to expose assertion blind spots.
-    Ignore benign equivalent mutants and avoid overfitting tests to internal layout.
+*   **Test-hygiene AST gate**: Keep `internal/repolint` test-hygiene checks green via `doom-dev lint .`, using
+    `// testlint:ignore <rule>: <reason>` only for justified exceptions.
+*   **Native Go fuzzing and seed reachability**: Keep `Fuzz*` targets with seed-reachability tests in `*_fuzz_test.go`
+    for parsers, path confinement, archive extraction, and argument round-trips. Run smoke checks with
+    `go test -fuzz=<Name> -fuzztime=3s ./internal/<pkg>` and deeper runs with `-fuzztime=30s`.
+*   **Calibrated mutation testing**: Per-package efficacy and mutant-coverage floors live in `.gremlins.yaml` and run
+    via `.github/workflows/mutation.yml` (diff-scoped on PRs and weekly full suite). Ignore benign equivalent mutants
+    and avoid overfitting tests to internal layout.
 *   **Clean-room audit stopping rule**: Run one full repository audit plus at most one narrow diff-scoped verification
     pass on the resulting fixes, stopping once Critical and High findings reach zero.
 *   **Catalog lint, doc parity, and path invariant tests**: Every test run includes automated validation that:

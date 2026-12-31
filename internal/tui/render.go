@@ -611,13 +611,14 @@ func (m model) renderPanels(geom layoutGeometry, listLines, previewLines []strin
 
 func (m model) renderFooter(hasReadme bool) string {
 	var items []keyHelp
-	if m.fetching {
+	switch {
+	case m.fetching:
 		items = []keyHelp{
 			{"↑/↓", "Navigate"},
 			{"F1", "Help"},
 			{"Esc", "Cancel Fetch"},
 		}
-	} else if m.width >= sideBySideMinWidth {
+	case m.width >= sideBySideMinWidth:
 		items = []keyHelp{
 			{"↑/↓", "Navigate"},
 		}
@@ -643,7 +644,7 @@ func (m model) renderFooter(hasReadme bool) string {
 			keyHelp{"Enter", "Launch"},
 			keyHelp{"Esc", "Quit"},
 		)
-	} else {
+	default:
 		items = []keyHelp{
 			{"↑/↓", "Nav"},
 		}

@@ -443,11 +443,12 @@ func (ins *Installer) extractZipBinary(zipPath, targetName, dest string) error {
 		}
 		entrySlash := zipEntrySlashName(zf)
 		var relSlash string
-		if binParent == "." || binParent == "" {
+		switch {
+		case binParent == "." || binParent == "":
 			relSlash = entrySlash
-		} else if strings.HasPrefix(entrySlash, binParent+"/") {
+		case strings.HasPrefix(entrySlash, binParent+"/"):
 			relSlash = strings.TrimPrefix(entrySlash, binParent+"/")
-		} else {
+		default:
 			continue
 		}
 
