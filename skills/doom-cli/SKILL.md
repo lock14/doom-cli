@@ -20,15 +20,16 @@ SHA-256 verified community megawads and manage custom presets and overrides.
 *   **Avoid blocking game windows**: Bare `doom` and `doom <wad>` launch a graphical SDL or Vulkan game window that
     blocks until the player quits. Always pass `--dry-run` (`doom <wad> --dry-run`) or run `doom wads show <name>` when
     verifying setups or previewing flags, and omit `--dry-run` only when the user explicitly asks to launch and play.
-*   **Avoid interactive TUI views**: Bare `doom wads`, `doom engines`, and `doom config` open TUI views when attached
-    to a PTY and print plain text summaries on non-TTY streams. Prefer explicit non-interactive subcommands with
-    `--json` where available: `doom wads list [--all] [--json]`, `doom wads show <name> [--json]`,
-    `doom engines list [--json]`, `doom engines cfg diff [--exit-code]`, `doom config show [--json]`, or
-    `doom config get [key]`.
-*   **Mutate through CLI subcommands**: Never hand-edit `config.json` or `<config-dir>/catalog.d/*.json` unless
-    repairing a quarantined file. Use `doom config set` plus the `add`, `set`, `reset`, and `remove` subcommands under
-    `doom wads` and `doom engines`. Using CLI subcommands enforces `kebab-case` validation, tri-state override merging,
-    and atomic `.bak.<timestamp>` backups. Run `doom wads lint` after any manual edit to `catalog.d/`.
+*   **Avoid interactive TUI views**:
+    *   Bare `doom wads`, `doom engines`, and `doom config` open TUI views on a PTY and print plain text on non-TTY
+        streams.
+    *   Prefer non-interactive subcommands with `--json` where available: `wads list`, `wads show`, `engines list`,
+        `config show`, and `config get`. Use `engines cfg diff --exit-code` for drift checks.
+*   **Mutate through CLI subcommands**:
+    *   Never hand-edit `config.json` or `catalog.d/*.json` unless repairing a quarantined file.
+    *   Use `doom config set` and the `doom wads` or `doom engines` mutation subcommands. They enforce `kebab-case`,
+        tri-state overrides, and backups.
+    *   Run `doom wads lint` after any manual edit to `catalog.d/`.
 
 ## Setup, discovery, and preset management
 
@@ -59,27 +60,28 @@ doom wads fetch all
 *   **Optional game scoping** (`--games`): `doom setup`, `doom wads scan`, and `doom wads fetch all` default to `doom`
     plus optional games whose base IWAD is already installed on disk. Pass `--games heretic,hexen,strife` or
     `--games all` to discover and extract newly purchased Raven Software or Rogue Entertainment titles.
-*   **Custom scan directories** (`--from`): `doom setup`, `doom wads scan`, and `doom wads fetch` auto-discover Steam
-    (`steamapps/common` and Proton `compatdata`), GOG, Xbox (`XboxGames`), and Epic libraries. Discovery also checks
-    Linux launchers (Heroic, Lutris, Bottles, CrossOver, Whisky) and system WAD folders. Pass `--from <dir[,dir...]>` to
-    import commercial IWADs from an external drive, network share, or custom archive folder.
-*   **Uninstalling files versus removing presets**: `doom wads uninstall <id[,id...]>` deletes downloaded PWAD, PK3,
-    DeHackEd, and `.txt` files from primary `wads-dir` while protecting base IWADs, shared `idkfa 2024.wad` and
-    `VOICES.WAD`, and secondary read-only `wads-dirs`. `doom wads remove <id>` deletes a custom
-    `catalog.d/preset.<id>.json` definition while protecting curated presets, and `doom wads reset <id>` clears
-    persistent overrides in `catalog.d/override.preset.<id>.json`.
+*   **Custom scan directories** (`--from`):
+    *   Auto-discovers Steam (`steamapps/common` and Proton `compatdata`), GOG, Xbox (`XboxGames`), and Epic libraries.
+    *   Checks Linux launchers (Heroic, Lutris, Bottles, CrossOver, Whisky) and system WAD folders.
+    *   Pass `--from <dir[,dir...]>` to import commercial IWADs from an external drive or custom archive folder.
+*   **Uninstalling files versus removing presets**:
+    *   `doom wads uninstall <id[,id...]>` deletes downloaded PWAD, PK3, DeHackEd, and `.txt` files from primary
+        `wads-dir`. It protects base IWADs, shared `idkfa 2024.wad` and `VOICES.WAD`, and read-only `wads-dirs`.
+    *   `doom wads remove <id>` deletes a custom `catalog.d/preset.<id>.json` while protecting curated presets.
+    *   `doom wads reset <id>` clears persistent overrides in `catalog.d/override.preset.<id>.json`.
 
 ## Custom presets, overrides, and source-port hygiene
 
-*   **Exact-match lookup on mutations**: Read and launch commands (`doom <wad>`, `doom wads show`, `doom wads fetch`)
-    accept shorthand queries such as `av`, `btsx1`, `gd`, or `doom 2`. Mutating and destructive commands (`set`,
-    `reset`, `remove`, and `uninstall`) require exact canonical IDs, names, or primary WAD stems from
-    `doom wads list --all` or `doom engines list`.
-*   **Engine pairing**: Pair classic Doom mapsets (vanilla, limit-removing, Boom, MBF, MBF21, and ID24 or OTEX) with
-    `dsda-doom`. Reserve `uzdoom` for ZScript, DECORATE, PK3, or UDMF mods (*MyHouse.pk3*). Also use `uzdoom` for
-    ZDoom `ZMAPINFO` and `ACS` mapsets (*Eviternity*) and Raven or Rogue games (*Heretic*, *Hexen*, and *Strife*). When
-    registering custom engines via `doom engines add`, pass `--style boom` for `-file` and `-deh` ports (`woof`,
-    `crispy-doom`) and `--style zdoom` for `-file`-only ports (`gzdoom`).
+*   **Exact-match lookup on mutations**:
+    *   Read and launch commands accept shorthand queries such as `av`, `btsx1`, `gd`, or `doom 2`.
+    *   Mutating commands (`set`, `reset`, `remove`, `uninstall`) require exact IDs, names, or primary WAD stems from
+        `doom wads list --all` or `doom engines list`.
+*   **Engine pairing**:
+    *   Pair classic Doom mapsets with `dsda-doom` (vanilla, limit-removing, Boom, MBF, MBF21, ID24, OTEX).
+    *   Reserve `uzdoom` for ZScript, DECORATE, PK3, or UDMF mods (*MyHouse.pk3*). Also use it for `ZMAPINFO` and `ACS`
+        mapsets (*Eviternity*) and Raven or Rogue games (*Heretic*, *Hexen*, *Strife*).
+    *   With `doom engines add`, pass `--style boom` for `-file` and `-deh` ports, or `--style zdoom` for `-file`-only
+        ports.
 *   **Explicit Boom compatibility levels**: Because `dsda-doom.cfg` sets `default_compatibility_level 21`, always pass
     an explicit `--complevel` when registering a custom `dsda-doom` preset that lacks an embedded `COMPLVL` lump:
 
@@ -93,9 +95,9 @@ doom wads fetch all
 | `21` | MBF21 and ID24 (`eviternity-ii`, `overboard`, `legacy-of-rust`) |
 
 *   **IWAD separation, DeHackEd order, and three-tier flags**:
-    *   Specify the base IWAD only in `--iwad`, never inside `--files`. Supported base IWADs are Doom-family
-        (`DOOM.WAD`, `DOOM2.WAD`, `TNT.WAD`, `PLUTONIA.WAD`) and optional games (`HERETIC.WAD`, `HEXEN.WAD`,
-        `STRIFE1.WAD`).
+    *   Specify the base IWAD only in `--iwad`, never inside `--files`.
+    *   Supported Doom-family IWADs are `DOOM.WAD`, `DOOM2.WAD`, `TNT.WAD`, and `PLUTONIA.WAD`. Optional games use
+        `HERETIC.WAD`, `HEXEN.WAD`, and `STRIFE1.WAD`.
     *   Order `.deh` and `.bex` patches after map `.wad` files (`--files "mymap.wad,mymap.deh"`).
     *   Keep launch flags separated across three tiers rather than placing port-specific flags in universal `--args`:
         *   `--complevel <N>`: Boom compatibility level (`default` or `none` on `doom wads set`).
@@ -118,13 +120,16 @@ doom sunlust --dry-run
 
 ## Settings and troubleshooting
 
-*   **CLI settings and environment**: Manage persistent settings via `doom config show`, `doom config get [key]`, and
-    `doom config set <key> <value>`. Valid keys are `theme`, `nerd-fonts`, `wads-dir`, `wads-dirs` (comma-separated
-    read-only extra WAD folders), `bin-dir`, and `soundfonts-dir`. Capture personal in-game keybinds and tweaks into
-    `<config-dir>/portcfg/` via `doom engines cfg save [engine|all]` (or clear them with `doom engines cfg reset`) so
-    they survive `doom engines cfg install` and `--force` upgrades. `DOOM_CONFIG_DIR` is the sole app environment
-    variable; never invent `DOOM_*` directory variables or global `--config` flags.
-*   **Common fixes**: Resolve missing commercial IWADs with `doom wads scan`, `doom wads scan --from <dir>`, or
-    `doom config set wads-dir <path>`. Resolve missing engine binaries or silent FluidSynth MIDI with
-    `doom engines install` (pinned SHA-256-verified releases by default; pass `--latest` to opt into latest GitHub
-    Releases), and re-detect monitor resolution and refresh rate with `doom engines cfg install`.
+*   **CLI settings and environment**:
+    *   Manage settings via `doom config show`, `doom config get`, and `doom config set`.
+    *   Valid keys: `theme`, `nerd-fonts`, `wads-dir`, `wads-dirs`, `bin-dir`, and `soundfonts-dir`.
+    *   Capture personal keybinds into `<config-dir>/portcfg/` via `doom engines cfg save [engine|all]`, or clear them
+        with `doom engines cfg reset`, so they survive `doom engines cfg install` and `--force` upgrades.
+    *   `DOOM_CONFIG_DIR` is the sole app environment variable; never invent `DOOM_*` directory variables or global
+        `--config` flags.
+*   **Common fixes**:
+    *   Resolve missing commercial IWADs with `doom wads scan`, `doom wads scan --from <dir>`, or
+        `doom config set wads-dir <path>`.
+    *   Resolve missing engine binaries or silent FluidSynth MIDI with `doom engines install`, which uses pinned
+        SHA-256-verified releases by default. Pass `--latest` to opt into latest GitHub Releases.
+    *   Re-detect monitor resolution and refresh rate with `doom engines cfg install`.

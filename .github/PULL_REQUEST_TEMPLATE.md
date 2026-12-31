@@ -15,6 +15,6 @@ Explain the problem or limitation in the prior code and why you chose this desig
 
 - [ ] Ran `make format-check` (or `gofmt -s -w .`).
 - [ ] Ran `make tidy-check` (`go.mod` and `go.sum` verified).
-- [ ] Ran `make lint` (`golangci-lint`, or `go vet` and `revive` fallback, pass with zero warnings).
-- [ ] Ran `make check` (unit tests with `-race` and `-shuffle=on`, catalog lint, doc parity, and path audit).
-- [ ] Synchronized user docs (`README.md`, `docs/`, `skills/`) with `CONTRIBUTING.md`, `AGENTS.md`, `.agents/`, and `llms.txt`.
+- [ ] Ran `make lint` with zero warnings (`golangci-lint`, or `go vet` and `revive`).
+- [ ] Ran `make check` for `-race` tests, `-shuffle=on`, catalog lint, doc parity, and path audit.
+- [ ] Synchronized user docs with `CONTRIBUTING.md`, `AGENTS.md`, `.agents/`, and `llms.txt`.

@@ -25,7 +25,7 @@ Include the following details to help triage and resolve the issue:
 
 * A clear description of the vulnerability and affected subsystem.
 * Numbered steps or a minimal CLI command sequence to reproduce the issue.
-* An impact assessment (such as unintended file deletion, path traversal, or arbitrary code execution).
+* An impact assessment, such as unintended file deletion, path traversal, or arbitrary code execution.
 * Any suggested fixes or mitigations.
 
 ### Response timeline

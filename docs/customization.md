@@ -6,8 +6,8 @@ complete flag, setting, theme, and path tables.
 
 ## Themes and visual customization
 
-The interactive launcher uses a 60-30-10 semantic color palette (60% canvas neutral, 30% structural framing, 10%
-focused accent) designed for contrast across dark and light terminals. Ten built-in palettes ship with `doom-cli` (see
+The interactive launcher uses a 60-30-10 semantic color palette designed for contrast across dark and light terminals:
+60% canvas neutral, 30% structural framing, and 10% focused accent. Ten built-in palettes ship with `doom-cli` (see
 [Built-in themes](reference.md#built-in-themes)).
 
 ```bash
@@ -69,8 +69,8 @@ doom config set nerd-fonts off
 
 ## Persistent CLI settings and directories
 
-`doom-cli` stores CLI settings in `config.json` inside your platform configuration directory (`~/.config/doom-cli/` on
-Linux, `~/Library/Application Support/doom-cli/` on macOS, or `%LOCALAPPDATA%\doom-cli\` on Windows). Manage all six
+`doom-cli` stores CLI settings in `config.json` inside your platform configuration directory: `~/.config/doom-cli/` on
+Linux, `~/Library/Application Support/doom-cli/` on macOS, or `%LOCALAPPDATA%\doom-cli\` on Windows. Manage all six
 keys with `doom config`, `doom config show`, `doom config get [key]`, and `doom config set <key> <value>`:
 
 - **Appearance**: Set `theme` for the TUI palette and `nerd-fonts` for rounded capsule badges.
@@ -102,8 +102,8 @@ doom config show
 ```
 
 `DOOM_CONFIG_DIR` is the sole app environment variable and relocates `config.json`, `themes/`, `portcfg/`, and
-`catalog.d/`. Standard OS variables (`XDG_CONFIG_HOME` and `XDG_DATA_HOME` on Linux, `LOCALAPPDATA` on Windows, and
-`HOME` or `USERPROFILE` for home fallbacks) control platform defaults. See
+`catalog.d/`. Standard OS variables control platform defaults: `XDG_CONFIG_HOME` and `XDG_DATA_HOME` on Linux,
+`LOCALAPPDATA` on Windows, and `HOME` or `USERPROFILE` for home fallbacks. See
 [Environment variables](reference.md#environment-variables) and [Directory layouts](reference.md#directory-layouts) for
 exact paths.
 
@@ -114,7 +114,7 @@ exact paths.
 
 ### Add custom engines
 
-Register any installed source port (such as Woof!, Crispy Doom, GZDoom, or PrBoom+) with `doom engines add`. Configure
+Register any installed source port with `doom engines add`, such as Woof!, Crispy Doom, GZDoom, or PrBoom+. Configure
 engine identity and binary lookup with `--id`, `--binary`, `--style`, and `--description`. Customize launch defaults
 and TUI badges with `--args`, `--prefix-args`, and `--badge`:
 
@@ -177,9 +177,9 @@ cleanly alongside `config.json`, `catalog.d/`, and `themes/`.
 
 ### Add custom WADs and presets
 
-Register personal mapsets or mods in `catalog.d/preset.<id>.json` using `doom wads add` with `--id`, `-e` (`--engine`),
-`--iwad`, and `--files`. Attach optional `--complevel`, `--engine-args`, `--args`, and `--description` flags to integrate
-them into `doom wads` search and `doom <wad>` launching:
+Register personal mapsets or mods in `catalog.d/preset.<id>.json` using `doom wads add`. Pass `--id`, `-e` or
+`--engine`, `--iwad`, and `--files`. Attach optional `--complevel`, `--engine-args`, `--args`, and `--description` flags
+to integrate them into `doom wads` search and `doom <wad>` launching:
 
 ```bash
 # Register a custom mapset with required IWAD and PWAD files
@@ -196,7 +196,7 @@ Remove custom presets with `doom wads remove <name>`.
 ### Configure per-WAD launch options
 
 Override any curated or custom preset in `catalog.d/override.preset.<id>.json` with `doom wads set`. Change launch
-basics with `-e` (`--engine`), `--complevel`, `--iwad`, or `--files`. Tune flags with `--engine-args` and `--args`,
+basics with `-e`, `--engine`, `--complevel`, `--iwad`, or `--files`. Tune flags with `--engine-args` and `--args`,
 toggle optional WADs with `--include-file` and `--exclude-file`, or clear overrides with `doom wads reset`:
 
 ```bash

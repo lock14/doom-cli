@@ -236,8 +236,8 @@ environment variables, platform paths, and all 37 curated presets. For step-by-s
 
 Curated presets live in [`catalog/`](../catalog/) with their paired engine, gameplay genre, difficulty tier, quality
 rating, and primary documentation link. `doom wads` and `doom wads list` show installed presets by default; pass `--all`
-or press `F3` in the TUI to browse all 37 curated presets (including optional non-Doom id Tech 1 games *Heretic*,
-*Hexen*, and *Strife: Quest for the Sigil*). *Going Down Turbo* (`gdturbo.wad`) is the curated tenth-anniversary
+or press `F3` in the TUI to browse all 37 curated presets. That includes optional non-Doom id Tech 1 games *Heretic*,
+*Hexen*, and *Strife: Quest for the Sigil*. *Going Down Turbo* (`gdturbo.wad`) is the curated tenth-anniversary
 rebalanced edition of *Going Down*, and launching `doom gd` or `doom going-down` resolves directly to
 `going-down-turbo`:
 
