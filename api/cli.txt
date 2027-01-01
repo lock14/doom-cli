@@ -1,0 +1,88 @@
+cmd doom | use=doom [wad] [flags] | short=Direct Doom launcher and WAD, engine, and configuration manager
+  flag --dry-run (bool, default=false)
+  flag --engine -e (string, default=)
+  flag --version -v (bool, default=false)
+cmd doom config | use=config | short=Manage doom-cli user settings and TUI color themes
+cmd doom config get | use=get [key] | short=Print the effective value of one or all doom-cli settings
+cmd doom config set | use=set <key> <value> | short=Set a persistent doom-cli setting (theme, nerd-fonts, wads-dir, wads-dirs, bin-dir, soundfonts-dir)
+cmd doom config show | use=show | short=Display effective doom-cli configuration and setting sources
+  flag --json (bool, default=false)
+cmd doom config themes | use=themes | short=List all available built-in and custom TUI color themes
+cmd doom engines | use=engines | short=Manage Doom source port binaries, engine overrides, configs, and SoundFonts
+cmd doom engines add | use=add <name> | short=Register a custom Doom source port in catalog.d
+  flag --args (string, default=)
+  flag --badge (string, default=)
+  flag --binary (string, default=)
+  flag --description (string, default=)
+  flag --id (string, default=)
+  flag --prefix-args (string, default=)
+  flag --style (string, default=)
+cmd doom engines cfg | use=cfg | short=Inspect, deploy, save, or reset source port configuration files
+cmd doom engines cfg diff | use=diff | short=Compare rendered engine templates and personal overlays against live system configurations
+  flag --exit-code (bool, default=false)
+cmd doom engines cfg install | use=install | short=Deploy curated and personal overlay autoexec.cfg and dsda-doom.cfg to system directories
+cmd doom engines cfg reset | use=reset [engine|all] | short=Clear saved personal port configuration overrides from your portcfg directory
+cmd doom engines cfg save | use=save [engine|all] | short=Save personal keybinds and tweaks from live engine configs to your portcfg directory
+cmd doom engines install | use=install [engine|all] | short=Download and install portable Doom engines, engine configs, and SoundFont
+  flag --force (bool, default=false)
+  flag --latest (bool, default=false)
+cmd doom engines list | use=list | short=List all available source port engines and installation status
+  flag --json (bool, default=false)
+cmd doom engines remove | use=remove <name> | short=Remove a custom engine from user catalog
+cmd doom engines reset | use=reset <name> | short=Clear custom engine overrides for a source port
+cmd doom engines set | use=set <name> | short=Configure binary path, arguments, or metadata overrides for an engine
+  flag --args (string, default=)
+  flag --badge (string, default=)
+  flag --binary (string, default=)
+  flag --display-name (string, default=)
+  flag --prefix-args (string, default=)
+  flag --style (string, default=)
+cmd doom setup | use=setup | short=Turnkey core setup (configs, engines, soundfont, and IWADs; optional --wads, --games, and --from)
+  flag --force (bool, default=false)
+  flag --from (stringSlice, default=[])
+  flag --games (stringSlice, default=[])
+  flag --latest (bool, default=false)
+  flag --wads (stringSlice, default=[])
+cmd doom skill | use=skill | short=Print or install the embedded AI agent skill for doom-cli
+cmd doom skill install | use=install [agent] | short=Install the embedded doom-cli SKILL.md into an AI agent skills directory
+  flag --dir (string, default=)
+  flag --force (bool, default=false)
+cmd doom skill uninstall | use=uninstall [agent] | short=Remove an installed doom-cli SKILL.md and its backup files
+  flag --dir (string, default=)
+cmd doom wads | use=wads | short=Browse, launch, fetch, and configure WAD presets
+  flag --all (bool, default=false)
+cmd doom wads add | use=add <name> | short=Add a custom WAD or preset to your personal catalog
+  flag --args (string, default=)
+  flag --complevel (string, default=)
+  flag --description (string, default=)
+  flag --engine -e (string, default=dsda-doom)
+  flag --engine-args (stringArray, default=[])
+  flag --files (stringSlice, default=[])
+  flag --id (string, default=)
+  flag --iwad (string, default=DOOM2.WAD)
+cmd doom wads fetch | use=fetch <name[,name...]|all> | short=Extract commercial IWADs from Steam and GOG and download community megawads
+  flag --force (bool, default=false)
+  flag --from (stringSlice, default=[])
+  flag --games (stringSlice, default=[])
+cmd doom wads lint | use=lint [catalog-dir] | short=Validate user catalog entities and schema invariants in catalog.d
+cmd doom wads list | use=list | short=List installed WAD presets (or pass --all for the full catalog)
+  flag --all (bool, default=false)
+  flag --json (bool, default=false)
+cmd doom wads remove | use=remove <name> | short=Remove a custom WAD preset from your personal catalog
+cmd doom wads reset | use=reset <name> | short=Clear custom launch overrides for a WAD preset
+cmd doom wads scan | use=scan | short=Scan local Steam and GOG libraries to extract commercial IWADs and expansions
+  flag --force (bool, default=false)
+  flag --from (stringSlice, default=[])
+  flag --games (stringSlice, default=[])
+cmd doom wads set | use=set <name> | short=Configure per-preset overrides (engine, iwad, extra args, extra files, excluded files)
+  flag --args (string, default=)
+  flag --complevel (string, default=)
+  flag --engine -e (string, default=)
+  flag --engine-args (stringArray, default=[])
+  flag --exclude-file (stringSlice, default=[])
+  flag --files (stringSlice, default=[])
+  flag --include-file (stringSlice, default=[])
+  flag --iwad (string, default=)
+cmd doom wads show | use=show <name> | short=Display detailed metadata, file resolution, and launch preview for a WAD preset
+  flag --json (bool, default=false)
+cmd doom wads uninstall | use=uninstall <name[,name...]> | short=Remove downloaded PWAD, PK3, DeHackEd, and README files for a WAD preset

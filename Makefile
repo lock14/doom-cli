@@ -7,7 +7,7 @@ COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo "none")
 DATE ?= $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
 LDFLAGS ?= -s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.date=$(DATE)
 
-.PHONY: all build build-docs install test bench check lint docs-lint format tidy clean help format-check tidy-check
+.PHONY: all build build-docs install test bench check lint docs-lint vulncheck mutation format tidy clean help format-check tidy-check
 
 all: build
 
@@ -17,8 +17,10 @@ help:
 	@echo "  make install      - Install binary to $(PREFIX)/doom"
 	@echo "  make test         - Run full Go test suite with -race and -shuffle=on"
 	@echo "  make bench        - Run performance benchmarks with allocation tracking"
-	@echo "  make lint         - Run golangci-lint (or go vet and revive fallback)"
+	@echo "  make lint         - Run cross-OS go vet and pinned golangci-lint (tools.mod)"
 	@echo "  make docs-lint    - Run doom-dev lint and optional tw-lint docs verification"
+	@echo "  make vulncheck    - Run pinned govulncheck (tools.mod)"
+	@echo "  make mutation     - Run pinned gremlins mutation testing (tools.mod)"
 	@echo "  make build-docs   - Regenerate docs/reference.md preset table from catalog/*.json"
 	@echo "  make format       - Run gofmt -s to format all Go source files"
 	@echo "  make format-check - Verify Go source files are formatted cleanly"
@@ -52,17 +54,20 @@ tidy:
 	@go mod download
 
 lint:
-	@if command -v $(GOLANGCI_LINT) >/dev/null 2>&1; then \
-		echo "Running golangci-lint..."; \
-		$(GOLANGCI_LINT) run ./...; \
-	else \
-		echo "Running go vet..."; \
-		go vet ./...; \
-		if command -v revive >/dev/null 2>&1; then \
-			echo "Running revive..."; \
-			revive -config revive.toml -formatter friendly -set_exit_status ./...; \
-		fi; \
-	fi
+	@echo "Running cross-OS go vet..."
+	@GOOS=linux GOARCH=amd64 go vet ./...
+	@GOOS=darwin GOARCH=arm64 go vet ./...
+	@GOOS=windows GOARCH=amd64 go vet ./...
+	@echo "Running golangci-lint..."
+	@go tool -modfile=tools.mod golangci-lint run ./...
+
+vulncheck:
+	@echo "Running govulncheck..."
+	@go tool -modfile=tools.mod govulncheck ./...
+
+mutation:
+	@echo "Running gremlins mutation testing..."
+	@go tool -modfile=tools.mod gremlins unleash --schemata --test-memory-limit 512M --timeout-max 15s ./internal/...
 
 docs-lint:
 	@echo "Running catalog and documentation lint..."

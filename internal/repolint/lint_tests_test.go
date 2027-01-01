@@ -63,12 +63,28 @@ func TestLintTestHygieneNoAssertions(t *testing.T) {
 		"import \"testing\"",
 		"func helperNoAssert() { _ = 1 }",
 		"func TestEmpty(t *testing.T) { _ = t; helperNoAssert() }",
+		"func TestSkipOnly(t *testing.T) { t.Skip(\"s\") }",
+		"func TestSkipfOnly(t *testing.T) { t.Skipf(\"%s\", \"s\") }",
+		"func TestSkipNowOnly(t *testing.T) { t.SkipNow() }",
+		"func TestEmptySubtest(t *testing.T) { t.Run(\"s\", func(t *testing.T) { _ = t }) }",
+		"func TestOuterAssertEmptySub(t *testing.T) {",
+		"	t.Run(\"empty\", func(t *testing.T) { _ = t })",
+		"	t.Error(\"outer\")",
+		"}",
 		"func TestMain(m *testing.M) { _ = m }",
 	}, "\n")
 	diags := runLintTestHygiene(t, "pkg/a_test.go", bad)
-	if len(diags) != 1 || !strings.Contains(diags[0].String(), "[no-assertions]") ||
-		!strings.Contains(diags[0].String(), "TestEmpty") {
-		t.Fatalf("expected only TestEmpty [no-assertions], got:\n%v", diags)
+	if len(diags) != 7 {
+		t.Fatalf("expected 7 [no-assertions] diagnostics, got %d:\n%v", len(diags), diags)
+	}
+	for _, want := range []string{
+		"TestEmpty",
+		"TestSkipOnly",
+		"TestSkipfOnly",
+		"TestSkipNowOnly",
+		"t.Run subtest",
+	} {
+		assertHasDiagStr(t, diags, want)
 	}
 
 	good := strings.Join([]string{
@@ -87,11 +103,10 @@ func TestLintTestHygieneNoAssertions(t *testing.T) {
 		"func TestVerify(t *testing.T) { _ = t; verifyHelper() }",
 		"func TestMust(t *testing.T) { _ = t; mustHelper() }",
 		"func TestTransitive(t *testing.T) { outerHelper(t) }",
-		"func TestSubtest(t *testing.T) { t.Run(\"s\", func(t *testing.T) { t.SkipNow() }) }",
+		"func TestSubtest(t *testing.T) { t.Run(\"s\", func(t *testing.T) { t.FailNow() }) }",
+		"func TestSubtestHelperFunc(t *testing.T) { t.Run(\"h\", transitiveHelper) }",
 		"func TestError(t *testing.T) { t.Error(\"e\") }",
 		"func TestFail(t *testing.T) { t.Fail() }",
-		"func TestSkip(t *testing.T) { t.Skip(\"s\") }",
-		"func TestSkipf(t *testing.T) { t.Skipf(\"%s\", \"s\") }",
 	}, "\n")
 	if got := runLintTestHygiene(t, "pkg/b_test.go", good); len(got) != 0 {
 		t.Fatalf("expected 0 diagnostics for valid assertion forms, got:\n%v", got)
@@ -327,6 +342,18 @@ func TestLintTestHygieneExamplesIgnoresAndSkipping(t *testing.T) {
 		"	fmt.Println(\"ok\")",
 		"	// Unordered output: ok",
 		"}",
+		"func ExampleOpaqueBare() {",
+		"	fmt.Println(true, false)",
+		"	// Output: true false",
+		"}",
+		"func ExampleOpaqueBoolExpr() {",
+		"	fmt.Println(1 == 1)",
+		"	// Output: true",
+		"}",
+		"func ExampleLabeledBool() {",
+		"	fmt.Println(\"equal:\", 1 == 1)",
+		"	// Output: equal: true",
+		"}",
 		"// testlint:ignore no-assertions",
 		"func TestBadIgnore1(t *testing.T) { t.Fatal(\"x\") }",
 		"// testlint:ignore no-assertions: ",
@@ -335,7 +362,7 @@ func TestLintTestHygieneExamplesIgnoresAndSkipping(t *testing.T) {
 		"func TestBadIgnore3(t *testing.T) { t.Fatal(\"x\") }",
 		"// testlint:ignore no-assertions: valid prev-line comment",
 		"func TestIgnoredPrev(t *testing.T) { _ = t }",
-		"/* testlint:ignore no-assertions: valid block comment */",
+		"/* testlint:ignore no-assertions: block comment must not suppress */",
 		"func TestIgnoredBlock(t *testing.T) { _ = t }",
 		"// testlint:ignore unused-table-field: wrong rule",
 		"func TestWrongIgnoreRule(t *testing.T) { _ = t }",
@@ -355,20 +382,25 @@ func TestLintTestHygieneExamplesIgnoresAndSkipping(t *testing.T) {
 	})
 
 	assertHasDiagStr(t, diags, "ExampleMissing")
+	assertHasDiagStr(t, diags, "ExampleOpaqueBare")
+	assertHasDiagStr(t, diags, "ExampleOpaqueBoolExpr")
+	assertHasDiagStr(t, diags, "TestIgnoredBlock")
 	assertNoDiagRule(t, diags, "ExampleOrdered")
 	assertNoDiagRule(t, diags, "ExampleUnordered")
+	assertNoDiagRule(t, diags, "ExampleLabeledBool")
 	assertHasDiagStr(t, diags, "TestWrongIgnoreRule")
 	assertHasDiagStr(t, diags, "TestIgnoreTooFar")
 	invalidCount := 0
 	noAssertCount := 0
+	opaqueCount := 0
 	for _, d := range diags {
 		s := d.String()
 		if strings.Contains(s, ".hidden/") || strings.Contains(s, "testdata/") ||
 			strings.Contains(s, "not_a_test_file.go") {
 			t.Fatalf("unexpected diagnostic from skipped path: %s", s)
 		}
-		if strings.Contains(s, "TestIgnoredPrev") || strings.Contains(s, "TestIgnoredBlock") {
-			t.Fatalf("expected valid ignore to suppress diagnostic: %s", s)
+		if strings.Contains(s, "TestIgnoredPrev") {
+			t.Fatalf("expected valid line ignore to suppress diagnostic: %s", s)
 		}
 		if strings.Contains(s, "[invalid-ignore]") {
 			invalidCount++
@@ -376,11 +408,98 @@ func TestLintTestHygieneExamplesIgnoresAndSkipping(t *testing.T) {
 		if strings.Contains(s, "[no-assertions]") {
 			noAssertCount++
 		}
+		if strings.Contains(s, "[example-opaque-output]") {
+			opaqueCount++
+		}
 	}
 	if invalidCount != 3 {
 		t.Fatalf("expected 3 [invalid-ignore] diagnostics, got %d:\n%v", invalidCount, diags)
 	}
-	if noAssertCount != 2 {
-		t.Fatalf("expected 2 [no-assertions] diagnostics, got %d:\n%v", noAssertCount, diags)
+	if noAssertCount != 3 {
+		t.Fatalf("expected 3 [no-assertions] diagnostics, got %d:\n%v", noAssertCount, diags)
+	}
+	if opaqueCount < 2 {
+		t.Fatalf("expected at least 2 [example-opaque-output] diagnostics, got %d:\n%v", opaqueCount, diags)
+	}
+}
+
+func TestLintTestHygieneFuzzPostAssertHelpers(t *testing.T) {
+	t.Parallel()
+
+	for _, post := range []string{"assertOK()", "checkOK()", "verifyOK()", "mustOK()"} {
+		src := strings.Join([]string{
+			"package sample",
+			"import \"testing\"",
+			"func assertOK() {}",
+			"func checkOK() {}",
+			"func verifyOK() {}",
+			"func mustOK() {}",
+			"func FuzzH(f *testing.F) {",
+			"	f.Fuzz(func(t *testing.T, n int) {",
+			"		for range n { return }",
+			"		" + post,
+			"	})",
+			"}",
+		}, "\n")
+		diags := runLintTestHygiene(t, "pkg/h_test.go", src)
+		assertHasDiagStr(t, diags, "[fuzz-early-return-before-assert]")
+	}
+}
+
+func TestLintTestHygieneOpaqueOutputEdgeCases(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		in   string
+		want bool
+	}{
+		{"", false},
+		{"123:!", false},
+		{"@", false},
+		{"[", false},
+		{"`", false},
+		{"{", false},
+		{"a", true},
+		{"z", true},
+		{"A", true},
+		{"Z", true},
+	} {
+		if got := hasASCIILetter(tc.in); got != tc.want {
+			t.Fatalf("hasASCIILetter(%q) = %v, want %v", tc.in, got, tc.want)
+		}
+	}
+
+	src := strings.Join([]string{
+		"package sample",
+		"import \"fmt\"",
+		"func ExampleMultiLine() {",
+		"	fmt.Println(\"ok\")",
+		"	fmt.Println(\"done\")",
+		"	// Output:",
+		"	// ok",
+		"	// done",
+		"}",
+		"func ExampleMixedOpaque() {",
+		"	fmt.Println(\" \", 1 == 1)",
+		"	// Output: 1 true false",
+		"}",
+		"func ExampleLabeledMixed() {",
+		"	fmt.Println(\"A:\", 1 == 1)",
+		"	// Output: a=true b=false",
+		"}",
+		"func ExampleSingleValue() {",
+		"	fmt.Println(\"ok\", true)",
+		"	// Output: ok true",
+		"}",
+	}, "\n")
+	diags := runLintTestHygiene(t, "pkg/ex_test.go", src)
+	if len(diags) != 2 {
+		t.Fatalf("expected 2 [example-opaque-output] diagnostics, got %d:\n%v", len(diags), diags)
+	}
+	for _, d := range diags {
+		if !strings.Contains(d.String(), "ExampleMixedOpaque") ||
+			!strings.Contains(d.String(), "[example-opaque-output]") {
+			t.Fatalf("unexpected diagnostic:\n%v", diags)
+		}
 	}
 }
