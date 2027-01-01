@@ -353,8 +353,10 @@ The repository includes a `Makefile` for developer verification and local builds
 | `make install` | `cp bin/doom $(PREFIX)/doom` | Builds and installs binary to `~/.local/bin/doom` |
 | `make test` | `go test -v -race -shuffle=on ./...` | Runs test suite under race detector with randomized order |
 | `make bench` | `go test -bench=. -benchmem ./...` | Runs performance benchmarks with allocation tracking |
-| `make lint` | `golangci-lint` (or `go vet` and `revive`) | Runs `.golangci.yml` checks with `go vet` and Revive fallback |
+| `make lint` | cross-OS `go vet` and `golangci-lint` | Runs cross-OS `go vet` and pinned `tools.mod` `golangci-lint` |
 | `make docs-lint` | `doom-dev lint` and `tw-lint` | Runs repo lint plus optional `tw-lint docs .` using `.tw-lint.yaml` |
+| `make vulncheck` | pinned `govulncheck` | Runs vulnerability scan using `tools.mod` |
+| `make mutation` | pinned `gremlins` | Runs mutation tests using `tools.mod` |
 | `make build-docs` | `doom-dev build .` | Synchronizes curated `catalog/*.json` preset table into `docs/reference.md` |
 | `make format` | `gofmt -s -w .` | Simplifies and formats all Go source files |
 | `make format-check` | `gofmt -s -l .` | Verifies Go source formatting without modifying files |
@@ -381,9 +383,9 @@ The repository includes a `Makefile` for developer verification and local builds
     *   Keep runtime packages separated from maintainer-only `internal/repolint`.
     *   Use singular domain package names (`portcfg`, `wadfmt`, `fsutil`) and share WAD lump primitives in
         `internal/wadfmt`. Split Go files before they exceed roughly `900` to `1,000` lines.
-*   **Static analysis**: Code must pass `golangci-lint run ./...` (configured in `.golangci.yml`) with zero warnings.
-    Without `golangci-lint` installed, `make lint` falls back to `go vet ./...` and
-    `revive -config revive.toml -formatter friendly -set_exit_status ./...`.
+*   **Static analysis**: Code must pass `go tool -modfile=tools.mod golangci-lint run ./...` (configured in
+    `.golangci.yml`) with zero warnings. Local `golangci-lint`, `gremlins`, and `govulncheck` versions are pinned in
+    `tools.mod`.
 
 ## Testing conventions
 
@@ -395,11 +397,13 @@ The repository includes a `Makefile` for developer verification and local builds
 *   **Test-hygiene AST gate**: Keep `internal/repolint` test-hygiene checks green via `doom-dev lint .`, using
     `// testlint:ignore <rule>: <reason>` only for justified exceptions.
 *   **Native Go fuzzing and seed reachability**: Keep `Fuzz*` targets with seed-reachability tests in `*_fuzz_test.go`
-    for parsers, path confinement, archive extraction, and argument round-trips. Run smoke checks with
-    `go test -fuzz=<Name> -fuzztime=3s ./internal/<pkg>` and deeper runs with `-fuzztime=30s`.
+    for parsers, path confinement, archive extraction, and argument round-trips. Nightly fuzz sweeps run in
+    `.github/workflows/fuzz.yml`.
 *   **Calibrated mutation testing**: Per-package efficacy and mutant-coverage floors live in `.gremlins.yaml` and run
-    via `.github/workflows/mutation.yml` (diff-scoped on PRs and weekly full suite). Ignore benign equivalent mutants
-    and avoid overfitting tests to internal layout.
+    via `.github/workflows/mutation.yml` and `make mutation`. Pull requests fail CI if `.gremlins.yaml` floors drop,
+    `.golangci.yml` checks are weakened, or new lint suppressions are added unless labeled `allow-gate-change`.
+*   **CLI surface golden snapshot**: Keep `api/cli.txt` synchronized with `cmd/doom/cli_golden_test.go` (regenerate
+    intentional changes with `UPDATE_CLI_GOLDEN=1 go test ./cmd/doom -run TestCLISurfaceGolden`).
 *   **Clean-room audit stopping rule**: Run one full repository audit plus at most one narrow diff-scoped verification
     pass on the resulting fixes, stopping once Critical and High findings reach zero.
 *   **Catalog lint, doc parity, and path invariant tests**: Every test run includes automated validation that:
