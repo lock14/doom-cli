@@ -2,34 +2,29 @@
 
 ## Supported versions
 
-Security updates apply to the following versions of `doom-cli`:
+While `doom-cli` is pre-1.0, security fixes apply only to the latest minor release and `main`. Earlier `0.x` releases
+do not receive backports:
 
 | Version | Supported |
 | :--- | :--- |
-| Current release | Yes |
-| < 1.0 | No |
+| Latest `0.x` release | Yes |
+| `main` branch | Yes |
+| Earlier `0.x` releases | No |
 
 ## Reporting a vulnerability
 
-If you discover a security vulnerability in `doom-cli`, report it privately using these steps:
+Report suspected security vulnerabilities privately rather than opening public GitHub issues or discussions. Submit a
+report through [GitHub Private Vulnerability Reporting](https://github.com/lock14/doom-cli/security/advisories/new).
 
-1. Avoid reporting security vulnerabilities through public GitHub issues or discussions.
-2. Submit a report through
-   [GitHub Private Vulnerability Reporting](https://github.com/lock14/doom-cli/security/advisories/new) on this
-   repository.
-3. If private vulnerability reporting is unavailable, contact the maintainer directly.
+### Helpful details
 
-### What to include in your report
+Include any of the following details that help reproduce and triage the issue:
 
-Include the following details to help triage and resolve the issue:
+- Affected subsystem and a brief description of the problem.
+- Minimal CLI command sequence or steps to reproduce.
+- Expected impact such as unintended file deletion, path traversal, or arbitrary code execution.
 
-* A clear description of the vulnerability and affected subsystem.
-* Numbered steps or a minimal CLI command sequence to reproduce the issue.
-* An impact assessment, such as unintended file deletion, path traversal, or arbitrary code execution.
-* Any suggested fixes or mitigations.
+### Response expectations
 
-### Response timeline
-
-* Maintainers acknowledge receipt of a vulnerability report within 48 hours.
-* Maintainers provide a status update and estimated fix timeline within 7 days.
-* After verifying a fix, maintainers publish a patch release and security advisory.
+Reports are reviewed on a best-effort basis with no fixed response SLA. Confirmed fixes land on `main` and ship in the
+next release.
